@@ -92,7 +92,7 @@ func RenderMP4(plan *VideoPlan, opts RenderOptions) (*RenderStats, error) {
 	if opts.AudioPath != "" {
 		ffArgs = append(ffArgs, "-i", opts.AudioPath)
 		if !opts.Preview {
-			ffArgs = append(ffArgs, "-af", "loudnorm=I=-14:TP=-1.0:LRA=11")
+			ffArgs = append(ffArgs, "-af", "loudnorm=I=-14:TP=-1.0:LRA=11", "-ar", "48000")
 		}
 		ffArgs = append(ffArgs, "-c:a", "aac", "-b:a", "192k", "-shortest")
 	}

@@ -212,10 +212,14 @@ func (lc LayoutContext) LayoutSceneVisuals(visuals []*openui.ComponentValue, lay
 	var flowGroups = make(map[string][]*openui.ComponentValue)
 	var groupOrder []string
 
-	isBackgroundOrOverlay := func(t string) bool {
+	isBackgroundOrOverlay := func(t string, c *openui.ComponentValue) bool {
 		switch t {
 		case "GridPulse", "Captions", "Cursor", "LowerThird", "UnderlineDraw", "CameraFocus", "Annotate":
 			return true
+		case "ZoomLens":
+			if _, isRef := c.Props["target"].(string); isRef {
+				return true
+			}
 		}
 		return false
 	}
@@ -224,7 +228,7 @@ func (lc LayoutContext) LayoutSceneVisuals(visuals []*openui.ComponentValue, lay
 		if c == nil {
 			continue
 		}
-		if isBackgroundOrOverlay(c.Type) {
+		if isBackgroundOrOverlay(c.Type, c) {
 			anchor := strProp(c.Props, "anchor", "center")
 			cx, cy, mw, mh := lc.AnchorBox(anchor)
 			placed = append(placed, PlacedComponent{
@@ -244,15 +248,51 @@ func (lc LayoutContext) LayoutSceneVisuals(visuals []*openui.ComponentValue, lay
 		flowGroups[anchor] = append(flowGroups[anchor], c)
 	}
 
+	// Reserve occupied top/bottom bands so "center" components never overlap explicit top/bottom headers.
+	topClearY := lc.Safe.Y
+	bottomClearY := lc.Safe.Y + lc.Safe.H
+	for _, gAnchor := range []string{"top", "top-left", "top-right"} {
+		if grp := flowGroups[gAnchor]; len(grp) > 0 {
+			_, cy, mw, mh := lc.AnchorBox(gAnchor)
+			hSum := 0.0
+			for _, c := range grp {
+				hSum += lc.estimateComponentHeight(c, mw, mh/float64(len(grp)))
+			}
+			bot := clampBoxY(cy-hSum/2, hSum, lc.Safe) + hSum + 18*lc.Scale
+			if bot > topClearY {
+				topClearY = bot
+			}
+		}
+	}
+	for _, gAnchor := range []string{"bottom", "bottom-left", "bottom-right"} {
+		if grp := flowGroups[gAnchor]; len(grp) > 0 {
+			_, cy, mw, mh := lc.AnchorBox(gAnchor)
+			hSum := 0.0
+			for _, c := range grp {
+				hSum += lc.estimateComponentHeight(c, mw, mh/float64(len(grp)))
+			}
+			top := clampBoxY(cy-hSum/2, hSum, lc.Safe) - 18*lc.Scale
+			if top < bottomClearY {
+				bottomClearY = top
+			}
+		}
+	}
+
 	for _, anchor := range groupOrder {
 		group := flowGroups[anchor]
 		cx, cy, maxW, maxH := lc.AnchorBox(anchor)
+		regionSafe := lc.Safe
+		if anchor == "center" && (topClearY > lc.Safe.Y || bottomClearY < lc.Safe.Y+lc.Safe.H) && bottomClearY-topClearY > 160*lc.Scale {
+			regionSafe = Rect{X: lc.Safe.X, Y: topClearY, W: lc.Safe.W, H: bottomClearY - topClearY}
+			cy = regionSafe.Y + regionSafe.H/2
+			maxH = regionSafe.H
+		}
 		if len(group) == 1 {
 			h := lc.estimateComponentHeight(group[0], maxW, maxH)
 			placed = append(placed, PlacedComponent{
 				Comp:   group[0],
 				Anchor: anchor,
-				Box:    Rect{X: cx - maxW/2, Y: clampBoxY(cy-h/2, h, lc.Safe), W: maxW, H: h},
+				Box:    Rect{X: cx - maxW/2, Y: clampBoxY(cy-h/2, h, regionSafe), W: maxW, H: h},
 			})
 			continue
 		}
@@ -276,7 +316,7 @@ func (lc LayoutContext) LayoutSceneVisuals(visuals []*openui.ComponentValue, lay
 			}
 			totalH += gap * float64(len(group)-1)
 		}
-		y := clampBoxY(cy-totalH/2, totalH, lc.Safe)
+		y := clampBoxY(cy-totalH/2, totalH, regionSafe)
 		for i, c := range group {
 			placed = append(placed, PlacedComponent{
 				Comp:   c,
@@ -312,21 +352,26 @@ func (lc LayoutContext) estimateComponentHeight(c *openui.ComponentValue, maxW, 
 	case "Icon", "Emoji":
 		sz := numProp(c.Props, "size", 64) * lc.Scale
 		return math.Min(maxH, sz+16*lc.Scale)
-	case "BigStat", "Counter":
-		return math.Min(maxH, 170*lc.Scale)
-	case "KineticText", "TypewriterText", "WordHighlight":
+	case "BigStat", "Counter", "Odometer", "WordMorph":
+		return math.Min(maxH, 185*lc.Scale)
+	case "KineticText", "TypewriterText", "WordHighlight", "MaskText", "CipherText", "MarkerHighlight":
 		text := strProp(c.Props, "text", "")
 		tier := strProp(c.Props, "size", "xl")
 		if c.Type == "TypewriterText" && strProp(c.Props, "size", "") == "" {
 			tier = "lg"
 		}
 		ft := lc.FitText(text, assets.FontInterBold, lc.FontSizePixels(tier), 18*lc.Scale, maxW*0.92, maxH*0.85)
-		return math.Min(maxH, ft.TotalH+24*lc.Scale)
+		return math.Min(maxH, ft.TotalH+28*lc.Scale)
 	case "BulletList":
 		items, _ := c.Props["items"].([]any)
 		return math.Min(maxH, float64(len(items)*48+64)*lc.Scale)
-	case "Card", "BrowserFrame", "PhoneMockup", "CodeBlock", "TerminalWindow", "BarChart", "LineChart", "Image":
-		return math.Min(maxH, lc.Safe.H*0.62)
+	case "SplitBar":
+		return math.Min(maxH, 250*lc.Scale)
+	case "PathDraw":
+		return math.Min(maxH, 280*lc.Scale)
+	case "Card", "BrowserFrame", "PhoneMockup", "CodeBlock", "TerminalWindow", "BarChart", "LineChart", "Image",
+		"DeviceFrame", "BentoGrid", "NodeGraph", "AreaChart", "DonutChart", "CodeDiff", "CompareSlider", "ZoomLens", "VideoClip":
+		return math.Min(maxH, lc.Safe.H*0.78)
 	case "ChatBubble":
 		return math.Min(maxH, 110*lc.Scale)
 	default:

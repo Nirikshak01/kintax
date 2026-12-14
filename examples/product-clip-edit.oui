@@ -1,0 +1,27 @@
+root = Video([intro, device_scene, zoom_scene, kb_scene], music, "16:9", 30, null, null, "nothing-light", true)
+music = Bgm("focus-beat", 0.18, 0.4, 0.8)
+
+intro = Scene([bg, hero, lt, sfx1], 2.5, "fade")
+bg = GridPulse("#0A0A0A", 0.06)
+hero = MaskText("Hybrid Video + Motion Editing", "center", "xl", null, 0.05, "up")
+lt = LowerThird("KINTAX v0.0.2", "Screen recordings & Ken Burns stills", "bottom-left")
+sfx1 = Sfx("dsp_air_whoosh", 0.0)
+
+device_scene = Scene([bg, dev, ann1, v1, cap1, sfx2], "auto", "slide-up")
+dev = DeviceFrame("macbook-pro-14", [clip1], "product-demo.mp4", "center")
+clip1 = VideoClip("examples/demo-clip.mp4", 0.0, 3.0, 1.0, 0.7, "cover", 8, "center")
+ann1 = Annotate("arrow", "dev", null, "top-right", 0.4, "Real clip")
+v1 = Voice("Stream any recording inside a MacBook bezel cleanly.")
+cap1 = Captions("karaoke", "bottom", "sm", 6)
+sfx2 = Sfx("dsp_bubble_pop", 0.2)
+
+zoom_scene = Scene([fullclip, lens, badge1, sfx3], 2.5, "cut")
+fullclip = VideoClip("examples/demo-clip.mp4", 0.5, 3.0, 1.2, 0.5, "cover", 0, "center")
+lens = ZoomLens("fullclip", 1.75, 0.30, 0.45, 0.72, 0.52, 92, "center", 0.1)
+badge1 = Badge("1.2x SPEED + ZOOM LENS", "accent", "top-right")
+sfx3 = Sfx("dsp_radar_ping", 0.3)
+
+kb_scene = Scene([bg, shot, badge2, sfx4], 2.5, "fade")
+shot = Image("examples/demo-shot.png", "cover", "Ken Burns zoom & pan across screenshots", "center", "fade-in", 0.0, 1.0, 1.18, 28, -14, 16)
+badge2 = Badge("NOTHING-LIGHT THEME", "accent", "top-left")
+sfx4 = Sfx("dsp_success_chord", 0.15)

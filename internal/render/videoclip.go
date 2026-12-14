@@ -107,6 +107,13 @@ func parseFPSFraction(frac string) float64 {
 	return 0
 }
 
+const videoRingSlots = 8
+
+type videoRingFrame struct {
+	tSec float64
+	img  *image.RGBA
+}
+
 type videoPipeStream struct {
 	mu      sync.Mutex
 	src     string
@@ -116,6 +123,8 @@ type videoPipeStream struct {
 	stdout  io.ReadCloser
 	curTime float64
 	lastImg *image.RGBA
+	ring    [videoRingSlots]videoRingFrame
+	ringIdx int
 }
 
 var (
@@ -147,7 +156,7 @@ func decodeVideoFrameAt(src string, w, h, fps int, tSec float64) *image.RGBA {
 	videoStreamsMu.Lock()
 	st, ok := videoStreams[streamKey]
 	if !ok {
-		if len(videoStreams) >= 8 {
+		if len(videoStreams) >= 4 {
 			for k, old := range videoStreams {
 				old.mu.Lock()
 				old.closeLocked()
@@ -165,12 +174,15 @@ func decodeVideoFrameAt(src string, w, h, fps int, tSec float64) *image.RGBA {
 	defer st.mu.Unlock()
 
 	dt := 1.0 / float64(fps)
-	// Reuse existing frame if same quantized timestamp
-	if st.lastImg != nil && math.Abs(tSec-st.curTime) < dt*0.45 {
-		return st.lastImg
+	// Check 8-slot recent ring buffer first (prevents multi-worker out-of-order ffmpeg respawns!)
+	for i := range st.ring {
+		rf := &st.ring[i]
+		if rf.img != nil && math.Abs(tSec-rf.tSec) < dt*0.48 {
+			return rf.img
+		}
 	}
 
-	// If backwards jump or large forward jump, reopen scoped stream cleanly at tSec
+	// If backwards jump outside ring buffer or large forward jump, reopen scoped stream cleanly at tSec
 	if st.cmd == nil || tSec < st.curTime-dt*0.4 || tSec-st.curTime > 1.2 {
 		st.closeLocked()
 		vf := fmt.Sprintf("fps=%d,scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d", fps, w, h, w, h)
@@ -205,6 +217,8 @@ func decodeVideoFrameAt(src string, w, h, fps int, tSec float64) *image.RGBA {
 		img := image.NewRGBA(image.Rect(0, 0, w, h))
 		copy(img.Pix, buf)
 		st.lastImg = img
+		st.ring[st.ringIdx] = videoRingFrame{tSec: st.curTime, img: img}
+		st.ringIdx = (st.ringIdx + 1) % videoRingSlots
 	}
 	return st.lastImg
 }

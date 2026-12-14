@@ -466,8 +466,8 @@ func drawNodeGraph(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Place
 		nodeIdx[lbl] = i
 	}
 
-	nodeW := math.Min(164*lc.Scale, plotW/(float64(cols)*1.32))
-	nodeH := math.Min(64*lc.Scale, plotH/(float64(rows)*1.55))
+	nodeW := math.Min(195*lc.Scale, plotW/(float64(cols)*1.24))
+	nodeH := math.Min(78*lc.Scale, plotH/(float64(rows)*1.45))
 
 	// Draw edges + glowing traveling data packets
 	edgeP := motion.Ease("ease-out", motion.Progress(localT, delay+0.25, 0.55))
@@ -520,7 +520,7 @@ func drawNodeGraph(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Place
 	}
 
 	// Draw nodes
-	nFace := lc.Fonts.FaceByID(plan.Palette.BodyFont, "700", math.Min(16*lc.Scale, nodeH*0.32))
+	nFace := lc.Fonts.FaceByID(plan.Palette.BodyFont, "700", math.Max(14*lc.Scale, math.Min(17*lc.Scale, nodeH*0.30)))
 	dc.SetFontFace(nFace)
 	for i, nd := range nodes {
 		np := motion.Ease("snappy", motion.Progress(localT, delay+float64(i)*0.09, 0.45))
@@ -723,7 +723,7 @@ func drawSplitBar(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Placed
 
 	maxV := math.Max(1, math.Max(lVal, rVal))
 	boxW := math.Min(item.Box.W, lc.Safe.W*0.86)
-	boxH := math.Min(item.Box.H, 230*lc.Scale)
+	boxH := math.Min(item.Box.H, 250*lc.Scale)
 	cx, cy := item.Box.Center()
 	x := cx - boxW/2
 	y := cy - boxH/2
@@ -738,20 +738,25 @@ func drawSplitBar(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Placed
 	dc.SetLineWidth(1.5 * lc.Scale)
 	dc.Stroke()
 
+	topPad := 20 * lc.Scale
 	if title != "" {
-		tf := lc.Fonts.FaceByID(plan.Palette.DisplayFont, "700", 22*lc.Scale)
+		topPad = 56 * lc.Scale
+		tf := lc.Fonts.FaceByID(plan.Palette.DisplayFont, "700", 20*lc.Scale)
 		dc.SetFontFace(tf)
 		dc.SetColor(ColorWithAlpha(plan.Palette.Text, alpha))
-		dc.DrawString(title, x+28*lc.Scale, y+38*lc.Scale)
+		dc.DrawString(title, x+28*lc.Scale, y+34*lc.Scale)
 	}
 
 	barP := motion.Ease("ease-out-expo", motion.Progress(localT, delay+0.2, 0.85))
 	trackX := x + 28*lc.Scale
 	trackW := boxW - 56*lc.Scale
-	barH := 30 * lc.Scale
+	availH := boxH - topPad - 18*lc.Scale
+	barH := math.Min(30*lc.Scale, math.Max(16*lc.Scale, availH*0.24))
+	row1Y := y + topPad + availH*0.28
+	row2Y := y + topPad + availH*0.72
 
-	lblF := lc.Fonts.FaceByID(plan.Palette.BodyFont, "700", 16*lc.Scale)
-	valF := lc.Fonts.FaceByID(plan.Palette.MonoFont, "700", 16*lc.Scale)
+	lblF := lc.Fonts.FaceByID(plan.Palette.BodyFont, "700", 15*lc.Scale)
+	valF := lc.Fonts.FaceByID(plan.Palette.MonoFont, "700", 15*lc.Scale)
 
 	rows := []struct {
 		lbl string
@@ -759,8 +764,8 @@ func drawSplitBar(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Placed
 		col color.RGBA
 		ry  float64
 	}{
-		{lLabel, lVal, plan.Palette.Accent, y + 84*lc.Scale},
-		{rLabel, rVal, plan.Palette.Muted, y + 150*lc.Scale},
+		{lLabel, lVal, plan.Palette.Accent, row1Y},
+		{rLabel, rVal, plan.Palette.Muted, row2Y},
 	}
 
 	for _, r := range rows {

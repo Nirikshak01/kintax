@@ -1,8 +1,8 @@
 # KINTAX (`kintax`)
 
-**A lightweight, CLI-only [OpenUI Lang 1.0](https://github.com/thesysdev/openui) motion-graphics video engine in Go.**
+**A lightweight, CLI-first [OpenUI Lang 1.0](https://github.com/thesysdev/openui) motion-graphics AND video-editing engine in Go.**
 
-An `.oui` program goes in, a deterministic MP4 with 48kHz stereo audio and `CREDITS.txt` comes out. Built for both humans and AI coding agents — zero browsers, zero GPU requirements, zero PNG sequences on disk, and zero API keys required for rendering.
+An `.oui` program (plus optional screenshots or screen recordings) goes in; a broadcast-mastered MP4 (`-14 LUFS`, 48 kHz stereo audio, `bt709` color, `CREDITS.txt`, and optional `.srt`) comes out. Built for both humans and AI coding agents — zero headless browsers, zero GPU requirements, zero PNG sequences on disk, and zero API keys required for rendering.
 
 ![KINTAX Demo](docs/demo.gif)
 
@@ -14,7 +14,7 @@ An `.oui` program goes in, a deterministic MP4 with 48kHz stereo audio and `CRED
 curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh | sh
 ```
 
-Requires `ffmpeg` on `PATH` for final H.264/AAC encoding. Builds and runs as a single static binary (`CGO_ENABLED=0`) on Linux and macOS (`amd64` / `arm64`).
+Requires `ffmpeg` (and `ffprobe`) on `PATH` for final H.264/AAC encoding and streaming media clips. Builds and runs as a single static binary (`CGO_ENABLED=0`) on Linux and macOS (`amd64` / `arm64`).
 
 Or build from source:
 
@@ -24,61 +24,77 @@ CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ~/.local/bin/kintax ./cmd/k
 
 ---
 
-## Quickstart
+## Quickstart & Asset Search
 
 ```sh
-kintax init video.oui
-kintax validate video.oui
+kintax init video.oui --pull-starter   # Pulls ~21 MB CC0 SFX (337 sounds), mockups, vectors & grain
+kintax assets search whoosh --type sfx --json
+kintax validate video.oui --json
 kintax preview-sheet video.oui -o sheet.png
-kintax render video.oui -o video.mp4
+kintax render video.oui -o video.mp4 --preset youtube --srt
 ```
+
+- **Agent-friendly discovery:** AI agents never need to read raw manifests. `kintax assets search <query>` indexes all 337+ pack SFX, 35 direct CC0 SFX, 8 DSP recipes, 20 BGM tracks, 20 fonts, 5 icon collections, 3 emoji sets, 15 vectors/mockups, 6 textures, and 5 themes into compact snippets.
+- **Auto-fetch & attribution:** Uncached manifest assets encountered in `.oui` files are fetched on demand (unless `--offline`) to `~/.kintax/cache` and written automatically to `CREDITS.txt` beside the rendered MP4.
 
 ---
 
-## 3 Examples
+## 5 Built-In Design System Themes
 
-### 1. 10-line Launch Intro (`examples/launch-15s.oui` — 15s, 720p30)
+Apply with `Video([scenes], music, "16:9", 30, null, null, "nothing-light")` or `--theme <name>`:
+
+| Theme ID | Look & Polarity | Accent | Typography Pairing (Embedded Offline) |
+| --- | --- | --- | --- |
+| `linear-dark` (default) | Deep dark `#08090A`, crisp borders | `#5E6AD2` | Inter + JetBrains Mono |
+| `nothing-light` | Warm off-white `#F7F7F5`, dot-matrix accent | `#FF3B30` | Doto + Geist Sans |
+| `anthropic-editorial` | Cream paper `#FAF9F5`, editorial serif | `#D97757` | Instrument Serif + Inter + JetBrains Mono |
+| `swiss-bold` | Warm stone `#F4F3EF`, stark ink borders | `#E62E2D` | Space Grotesk (on-demand) + Inter |
+| `terminal-mono` | True black `#000000`, phosphor terminal | `#00FF66` | JetBrains Mono |
+
+---
+
+## Showcase Examples
+
+### 1. Pro Studio Technical Explainer (`examples/how-llms-work-v2.oui`)
+
+Uses `linear-dark`, free `edge-tts` neural voiceover (`WordBoundary` timestamps), active-word karaoke `Captions`, `MaskText`, `WordMorph`, sliding-highlight `CodeBlock`, `NodeGraph` with animated data packets + `CameraFocus` + `Annotate`, `BentoGrid` (`Odometer` + `AreaChart`), `SplitBar`, blue-noise film grain, and CC0 SFX (`~674` tokens — **74% fewer tokens** than equivalent Remotion JSX).
+
+### 2. Hybrid User Video + Motion Editing (`examples/product-clip-edit.oui`)
+
+Combines real user `.mp4` footage (`VideoClip` streamed directly via scoped `ffmpeg` RGBA/PCM pipes) inside `DeviceFrame("macbook-pro-14", [clip1])`, overlaid `ZoomLens`, `Annotate`, karaoke `Captions`, and Ken Burns pan/zoom `Image` stills (`~380` tokens — **81% fewer tokens** than Remotion JSX):
 
 ```openui
-root = Video([intro, proof], music, "16:9", 30)
-music = Bgm("tech-pulse", 0.2)
-intro = Scene([bg, title, voice, hit], "auto", "fade")
-bg = GridPulse("#ffffff", 0.08)
-title = KineticText("Ship videos in 10 lines.", "center", "xl", "spring-pop")
-voice = Voice("Ship videos in ten lines.")
-hit = Sfx("whoosh-fast", 0.0)
-proof = Scene([stat], 4, "slide-up")
-stat = BigStat("60s", "from one file", "center")
+root = Video([intro, device_scene, zoom_scene, kb_scene], music, "16:9", 30, null, null, "nothing-light", true)
+device_scene = Scene([bg, dev, ann1, v1, cap1, sfx2], "auto", "slide-up")
+dev = DeviceFrame("macbook-pro-14", [clip1], "product-demo.mp4", "center")
+clip1 = VideoClip("examples/demo-clip.mp4", 0.0, 3.0, 1.0, 0.7, "cover", 8, "center")
+zoom_scene = Scene([fullclip, lens, badge1, sfx3], 2.5, "cut")
+lens = ZoomLens("fullclip", 1.75, 0.30, 0.45, 0.72, 0.52, 92, "center", 0.1)
 ```
 
-Full 15-second multi-scene launch reel: [`examples/launch-15s.oui`](examples/launch-15s.oui) (~376 tokens).
+### 3. 10-line Launch Intro & 60s Classic Explainer
 
-### 2. 60-second Product Explainer (`examples/explainer-60s.oui` — 60s, 720p30)
-
-Uses `Voice`, `Captions`, `CodeBlock`, `TerminalWindow`, `BarChart`, `LineChart`, `Card`, `ChatBubble`, `BrowserFrame`, `PhoneMockup`, `Counter`, `Keycap`, `Cursor`, `Icon`, `Emoji`, and `UnderlineDraw`: [`examples/explainer-60s.oui`](examples/explainer-60s.oui) (~1,092 tokens).
-
-### 3. Vertical Social Reel (`examples/social-10s.oui` — 10s, 9:16)
-
-Same component language adapted automatically to vertical `9:16` (`720x1280` or `1080x1920`) via safe margins, anchors, and auto-fit typography: [`examples/social-10s.oui`](examples/social-10s.oui).
+- [`examples/launch-15s.oui`](examples/launch-15s.oui) — 15s (`~378` tokens vs `~2,125` Remotion JSX, **82% fewer**)
+- [`examples/explainer-60s.oui`](examples/explainer-60s.oui) — 60s (`~1,098` tokens vs `~5,260` Remotion JSX, **79% fewer**)
+- [`examples/social-10s.oui`](examples/social-10s.oui) — 10s `9:16` vertical social reel
 
 ---
 
-## AI Agent Setup
+## AI Agent Integration (`SKILL.md` + MCP)
 
-KINTAX embeds `SKILL.md` inside the binary (`write -> validate -> preview-sheet -> fix -> render`) and prints its OpenUI 1.0 schema prompt via `kintax prompt`.
+KINTAX ships an embedded Director Playbook (`internal/agent/SKILL.md`) covering asset discovery rules, motion pacing beats, layered SFX design, user footage editing, and mandatory visual contact-sheet QA:
 
 ```sh
 # Detect Claude Code, Antigravity, Codex, OpenCode, or Cursor and install SKILL.md
-# (asks for confirmation and backs up any existing SKILL.md before overwriting)
+# (asks confirmation and creates backups before overwriting)
 kintax agent --install
 
-# Non-interactive install for a specific agent
-kintax agent --install --target claude --yes
-
-# Print the machine-generated OpenUI 1.0 system prompt
+# Print the machine-generated OpenUI 1.0 system prompt (~25.3 KB / ~6,337 tokens)
 kintax prompt
 
-# Run the built-in stdio MCP server
+# Start the stdio JSON-RPC 2.0 MCP server (10 tools: kintax_search_assets,
+# kintax_pull_assets, kintax_probe_media, kintax_schema, kintax_validate,
+# kintax_patch, kintax_cut, kintax_hook, kintax_preview_sheet, kintax_render)
 kintax mcp
 ```
 
@@ -88,53 +104,46 @@ kintax mcp
 
 | Command | Description |
 | --- | --- |
-| `kintax init [file.oui]` | Create a starter `.oui` file and default `~/.kintax/config.json` (`0600`) |
-| `kintax doctor` | Check `ffmpeg`, `ffprobe`, `espeak-ng`, fonts, cache, config permissions, env keys |
-| `kintax new [file.oui]` | Generate a starter template (`--template launch\|explainer\|social`) |
+| `kintax init [file.oui]` | Initialize starter `.oui`, `~/.kintax/config.json` (`0600`), optional `--pull-starter` |
+| `kintax doctor` | Check `ffmpeg`, `ffprobe`, `espeak-ng`, embedded fonts, cache, config, keys |
+| `kintax new [file.oui]` | Create from template (`--template launch\|explainer\|social\|minimal`) |
 | `kintax gen "<prompt>"` | Generate `.oui` via configured LLM provider (`-o out.oui`) |
-| `kintax -e "<prompt>" -f file.oui` | Edit an existing `.oui` file via LLM OpenUI edit-mode patch |
-| `kintax patch file.oui --set ...` | Deterministically merge OpenUI statements (`name=null` deletes) without an LLM |
-| `kintax cut file.oui` | `--remove`, `--reorder`, `--trim` scenes without an LLM |
-| `kintax hook file.oui` | Attach `--sfx`, `--bgm`, or `--transition` without an LLM |
+| `kintax -e "<prompt>" -f file.oui` | Edit `.oui` via LLM OpenUI edit-mode patch |
+| `kintax patch file.oui --set ...` | Merge statements deterministically without an LLM (`name=null` deletes) |
+| `kintax cut file.oui` | Trim, `--split scene=sec`, `--speed scene=1.5`, `--clip-trim clip=start:end`, remove, reorder |
+| `kintax hook file.oui` | Attach `--sfx`, `--bgm`, `--transition`, `--zoom`, `--annotate`, `--captions` |
+| `kintax probe <media_file>` | Inspect video/image/audio resolution, fps, duration, codecs |
 | `kintax validate <file.oui>` | Validate syntax, component prop order, and references |
-| `kintax render <file.oui>` | Render MP4 (`--1080p`, `--fps`, `--aspect 16:9\|9:16\|1:1`, `--no-cache`) |
-| `kintax frame <file.oui> --at 2.5s` | Render a single PNG frame at timestamp |
-| `kintax preview-sheet <file.oui>` | Render a multi-frame contact sheet PNG for layout review |
-| `kintax assets` | List the 20 offline SFX, 4 loopable BGM tracks, and optional external packs |
-| `kintax config [show\|set\|path]` | Manage `~/.kintax/config.json` (mode `0600`; keys never printed unmasked) |
-| `kintax prompt` | Print the OpenUI 1.0 system prompt generated from KINTAX's `LibrarySpec` |
-| `kintax agent` | Detect coding agents and install `SKILL.md` |
-| `kintax mcp` | Start stdio JSON-RPC 2.0 MCP server |
-
-All commands support `--json` and deterministic exit codes (`0` = ok, `1` = validation/runtime error, `2` = usage/IO error).
-
----
-
-## Architecture & Measured Benchmarks
-
-- **2D Renderer (`fogleman/gg`):** Chosen over `tdewolff/canvas` after spiking both. `fogleman/gg` builds cleanly with `CGO_ENABLED=0`, has zero X11/TeX/PDF/multi-MB font bundle dependencies, exposes `*image.RGBA.Pix` directly for raw RGBA piping to `ffmpeg` stdin, and pairs cleanly with `srwiley/oksvg` for Iconify and Twemoji SVGs.
-- **Bounded Worker Pool & Scene Cache:** Frames render concurrently across up to `min(NumCPU, 4)` workers, stream in exact frame order into `ffmpeg`, and cache compressed scene frames by content SHA-256 in `~/.kintax/cache/scenes/`.
-- **Offline Audio Engine:** 20 synthesized SFX + 4 loopable synth BGM tracks mixed at 48kHz stereo with voice ducking, fades, and soft-knee brickwall limiting. Cursor clicks and typing components auto-trigger matching SFX.
-- **Measured 60s Render (`examples/explainer-60s.oui`, 1280x720 @ 30fps, 1800 frames, audio mixed):**
-  - Render time: **53.43s** (`53.76s` wall time, cold cache)
-  - Peak RSS RAM (`kintax` process): **158.9 MB**
-- **Measured Prompt & Example Token Counts (approx. `len(bytes)/4`):**
-  - System prompt (`kintax prompt`): `13,008` bytes (~`3,252` tokens)
-  - `examples/launch-15s.oui`: `1,504` bytes (~`376` tokens)
-  - `examples/explainer-60s.oui`: `4,368` bytes (~`1,092` tokens)
+| `kintax render <file.oui>` | Render MP4 (`--1080p`, `--fps`, `--aspect`, `--theme`, `--preset youtube\|reels\|x`, `--srt`, `--preview`, `--offline`) |
+| `kintax thumb <file.oui>` | Export high-contrast PNG thumbnail (`--at 1.5s`, `-o thumb.png`) |
+| `kintax frame <file.oui> --at 2.5s` | Render single PNG frame at timestamp |
+| `kintax preview-sheet <file.oui>` | Render multi-frame contact sheet PNG for layout QA |
+| `kintax stats <file.oui>` | Report scene/component counts and `.oui` vs Remotion JSX token savings |
+| `kintax assets search\|pull\|list` | Search indexed manifest/cache assets and install starter/optional packs |
+| `kintax config [show\|set\|path]` | Manage `~/.kintax/config.json` (`0600`; keys masked cleanly) |
+| `kintax prompt` | Print OpenUI 1.0 system prompt generated from `LibrarySpec` |
+| `kintax agent` / `kintax mcp` | Install agent `SKILL.md` or run stdio MCP server |
 
 ---
 
-## OpenUI 1.0 Conformance & Limits
+## Architecture, Measured Benchmarks & Limits
 
-- **Conformance Fixtures (`testdata/openui-1.0`):**
-  - **Level-1 program & validation suite:** **59 / 59 passing** (`grammar`, `entry`, `evaluation`, `errors`, `streaming`, `editing`, `state`, `actions` program-level checks).
-  - **Level-2 `interactions.json` (interactive UI click/input/tool replay):** **Not applicable (0 run)** — KINTAX renders deterministic video timelines rather than interactive DOM forms.
-- **Queries / Mutations / Actions:** Parsed cleanly without crashing per OpenUI 1.0 grammar (`Query` resolves to its default arg, `Mutation` resolves to `{status: "idle", data: null, error: null}`, `Action` values pass through), and do not execute network side effects during video rendering.
-- **No Web UI / No TUI in v0.0.1:** CLI and stdio MCP only.
+- **2D Renderer (`fogleman/gg` + `srwiley/oksvg`):** Pure Go (`CGO_ENABLED=0`), direct `*image.RGBA.Pix` piping to `ffmpeg` stdin, multi-pass soft card shadows, 2.5% tileable blue-noise grain, and vignette.
+- **Zero-Disk `VideoClip` Streaming:** Scoped `ffmpeg` RGBA/PCM pipe reader with an 8-slot worker ring buffer streams user video frames cleanly without extracting PNG sequences to disk.
+- **Audio Engine:** 48 kHz stereo mixer with decoded CC0 `.ogg`/`.wav`/`.mp3` packs, deterministic `±4%` pitch / `±1.5 dB` gain micro-variation on UI clicks/taps, 8 procedural DSP recipes + 20 built-in SFX + 4 BGM loops, 35ms/350ms sidechain ducking (`-11 dB` under voice), brickwall limiter, and `-14 LUFS` `loudnorm` mastering.
+- **TTS & Captions:** Default free `edge-tts` (Sec-MS-GEC v2 with native millisecond `WordBoundary` karaoke alignment), plus `openai-compat` (`/v1/audio/speech` for DeepInfra Kokoro-82M, Groq Orpheus, OpenAI, local Kokoro-FastAPI), `elevenlabs` (`/with-timestamps`), and offline `espeak-ng`.
+- **Measured Benchmarks (Linux amd64, 2-core i5):**
+  - `examples/explainer-60s.oui` (60s, 1280x720 @ 30fps, 1800 frames, cold cache): **53.43s** render time, **158.9 MB** peak `kintax` RSS.
+  - `examples/how-llms-work-v2.oui` (32.24s with live `edge-tts`, 967 frames, `bt709`, `--preset youtube --srt`, cold cache): **98.16s** render time (`136.14s` total incl. live neural TTS & `-14 LUFS` pass; **-15.3 LUFS** measured via `ebur128`; **760.0 MB** combined child+x264 lookahead RSS).
+  - `examples/product-clip-edit.oui` (11.34s hybrid clip+DevFrame+ZoomLens+KenBurns, 340 frames, `bt709`): **76.81s** render time (**799.3 MB** combined child+ffmpeg RSS).
+  - `kintax assets pull --starter`: **21.2 MB** (`23 MB` on disk) across 19 cached starter assets (`barty-motion-sfx`, `brag-kenney-sfx`, device mockups, vectors, textures; external `incompetech.com`/`freepd.com` URLs fall back cleanly to built-in BGM when offline or rate-limited).
+- **OpenUI 1.0 Conformance (`testdata/openui-1.0`):**
+  - **Level-1 program & validation suite:** **59 / 59 passing**.
+  - **Level-2 `interactions.json` (DOM click/input replay):** Not applicable (`0` run) — renders deterministic video timelines.
+  - Queries/Mutations/Actions parse cleanly without crashing and perform no network side effects during render.
 
 ---
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Embedded fonts (`Inter`, `JetBrains Mono`) are licensed under SIL OFL 1.1; every `kintax render` writes `CREDITS.txt` next to the output MP4.
+MIT — see [LICENSE](LICENSE). Embedded starter fonts (`Inter`, `Geist Sans`, `JetBrains Mono`, `Instrument Serif`, `Doto`) are licensed under SIL OFL 1.1; every `kintax render` writes `CREDITS.txt` next to the output MP4. Default emojis use Noto Emoji (Apache-2.0) with optional Twemoji (`CC-BY-4.0`) and OpenMoji (`CC-BY-SA-4.0`) prefixes.

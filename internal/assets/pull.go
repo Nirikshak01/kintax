@@ -10,7 +10,10 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 )
+
+var pullHTTPClient = &http.Client{Timeout: 60 * time.Second}
 
 // PullOptions configures which manifest assets to download and cache.
 type PullOptions struct {
@@ -284,8 +287,8 @@ func downloadFileCached(url, destPath string) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	req.Header.Set("User-Agent", "kintax/0.0.2")
-	resp, err := httpClient.Do(req)
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; kintax/0.0.2; +https://github.com/Nirikshak01/kintax)")
+	resp, err := pullHTTPClient.Do(req)
 	if err != nil {
 		return 0, err
 	}
