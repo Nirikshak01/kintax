@@ -222,14 +222,24 @@ func drawCaptions(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePl
 		dc.Stroke()
 	}
 
-	if style == "karaoke" && len(ft.Lines) == 1 {
+	if (style == "karaoke" || style == "pill") && len(ft.Lines) == 1 {
 		spaceW := measureString(ft.Face, " ")
 		xCur := cx - ft.TotalW/2
 		ly := cy + ft.FontSize*0.32
 		for i, cue := range chunk {
 			ww := measureString(ft.Face, cue.Word)
-			if activeChunkStart+i == activeIdx {
-				dc.SetColor(plan.Palette.Accent)
+			isActive := activeChunkStart+i == activeIdx
+			if isActive {
+				pop := 1.0
+				dur := math.Max(0.08, cue.EndSec-cue.StartSec)
+				pWord := motion.Clamp01((localT - cue.StartSec) / math.Min(0.12, dur))
+				pop = motion.Lerp(0.94, 1.08, motion.Ease("overshoot", pWord))
+				padX := 7 * lc.Scale * pop
+				padY := 4 * lc.Scale * pop
+				dc.SetColor(ColorWithAlpha(plan.Palette.Accent, 0.92))
+				dc.DrawRoundedRectangle(xCur-padX, cy-ft.FontSize*0.62-padY, ww+padX*2, ft.FontSize*1.24+padY*2, 7*lc.Scale)
+				dc.Fill()
+				dc.SetColor(plan.Palette.AccentFg)
 			} else if activeChunkStart+i < activeIdx {
 				dc.SetColor(plan.Palette.Text)
 			} else {

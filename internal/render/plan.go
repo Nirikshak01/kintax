@@ -28,6 +28,7 @@ type VideoPlan struct {
 	FPS           int
 	Aspect        string
 	ThemeName     string
+	Grain         bool
 	Offline       bool
 	Palette       ThemePalette
 	TotalDuration float64
@@ -35,6 +36,14 @@ type VideoPlan struct {
 	ProgramHash   string
 	Music         *BgmPlan
 	Scenes        []ScenePlan
+}
+
+// CameraFocusPlan zooms the camera toward TargetID during [StartSec, EndSec].
+type CameraFocusPlan struct {
+	TargetID string
+	Zoom     float64
+	StartSec float64
+	EndSec   float64
 }
 
 // BgmPlan configures background music.
@@ -79,6 +88,7 @@ type ScenePlan struct {
 	Transition    string
 	TransitionDur float64
 	Camera        string
+	CameraFocuses []CameraFocusPlan
 	BgHex         string
 	Layout        string
 	ContentHash   string
@@ -140,12 +150,18 @@ func BuildPlan(res *openui.EvalResult, opts PlanOptions) (*VideoPlan, error) {
 	bgHex := strProp(props, "bg", "")
 	palette := DefaultPalette(theme, accentHex, bgHex)
 
+	grain := true
+	if gVal, ok := props["grain"].(bool); ok {
+		grain = gVal
+	}
+
 	plan := &VideoPlan{
 		Width:     w,
 		Height:    h,
 		FPS:       fps,
 		Aspect:    aspect,
-		ThemeName: theme,
+		ThemeName: palette.Name,
+		Grain:     grain,
 		Offline:   opts.Offline,
 		Palette:   palette,
 	}
@@ -239,6 +255,17 @@ func buildScenePlan(idx int, sc *openui.ComponentValue, startSec float64, vp *Vi
 				At:     numProp(comp.Props, "at", 0.0),
 				Volume: numProp(comp.Props, "volume", 0.7),
 			})
+		case "CameraFocus":
+			zoom := numProp(comp.Props, "zoom", 1.35)
+			if zoom < 1.0 {
+				zoom = 1.0
+			}
+			sp.CameraFocuses = append(sp.CameraFocuses, CameraFocusPlan{
+				TargetID: strProp(comp.Props, "targetId", ""),
+				Zoom:     zoom,
+				StartSec: numProp(comp.Props, "startSec", 0.3),
+				EndSec:   numProp(comp.Props, "endSec", 0.0),
+			})
 		default:
 			sp.Visuals = append(sp.Visuals, comp)
 		}
@@ -257,18 +284,24 @@ func buildScenePlan(idx int, sc *openui.ComponentValue, startSec float64, vp *Vi
 	// Content hash for scene-level caching (independent of StartSec).
 	hashPayload, _ := json.Marshal(struct {
 		Visuals    []*openui.ComponentValue
+		Focus      []CameraFocusPlan
 		Dur        float64
 		Camera     string
 		BgHex      string
 		Layout     string
+		Theme      string
+		Grain      bool
 		W, H, FPS  int
 		Accent, Bg string
 	}{
 		Visuals: sp.Visuals,
+		Focus:   sp.CameraFocuses,
 		Dur:     sp.DurationSec,
 		Camera:  sp.Camera,
 		BgHex:   sp.BgHex,
 		Layout:  sp.Layout,
+		Theme:   vp.ThemeName,
+		Grain:   vp.Grain,
 		W:       vp.Width,
 		H:       vp.Height,
 		FPS:     vp.FPS,

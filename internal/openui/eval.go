@@ -1115,6 +1115,7 @@ func (e *evaluator) evalComponentOrReservedCall(call *CallExpr, stmtID string, v
 	}
 
 	return &ComponentValue{
+		ID:    stmtID,
 		Type:  cs.Name,
 		Props: props,
 	}

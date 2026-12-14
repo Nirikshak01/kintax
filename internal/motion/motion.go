@@ -28,7 +28,7 @@ func Progress(t, delay, duration float64) float64 {
 	return Clamp01((t - delay) / duration)
 }
 
-// Ease applies a named easing or spring preset to p in [0, 1].
+// Ease applies a named easing, cubic bezier, or spring preset to p in [0, 1].
 func Ease(preset string, p float64) float64 {
 	p = Clamp01(p)
 	switch preset {
@@ -45,8 +45,24 @@ func Ease(preset string, p float64) float64 {
 		}
 		inv := -2*p + 2
 		return 1 - (inv*inv*inv)/2
+	case "easeOutExpo", "ease-out-expo":
+		return CubicBezier(0.16, 1, 0.3, 1, p)
+	case "easeInOutQuart", "ease-in-out-quart":
+		return CubicBezier(0.76, 0, 0.24, 1, p)
+	case "overshoot":
+		return CubicBezier(0.34, 1.56, 0.64, 1, p)
+	case "snappy":
+		return Spring(p, 320, 24)
+	case "bouncy":
+		return Spring(p, 220, 14)
+	case "smooth":
+		return Spring(p, 160, 22)
+	case "cinematic":
+		return Spring(p, 120, 20)
+	case "gentle":
+		return Spring(p, 100, 18)
 	case "spring-pop", "spring":
-		return Spring(p, 180, 16)
+		return Spring(p, 210, 16)
 	case "back-out":
 		const c1 = 1.70158
 		const c3 = c1 + 1
@@ -56,6 +72,44 @@ func Ease(preset string, p float64) float64 {
 		inv := 1 - p
 		return 1 - inv*inv*inv
 	}
+}
+
+// CubicBezier evaluates CSS-style cubic-bezier(x1, y1, x2, y2) at input progress x in [0, 1].
+func CubicBezier(x1, y1, x2, y2, x float64) float64 {
+	if x <= 0 {
+		return 0
+	}
+	if x >= 1 {
+		return 1
+	}
+	sampleX := func(t float64) float64 {
+		u := 1 - t
+		return 3*u*u*t*x1 + 3*u*t*t*x2 + t*t*t
+	}
+	sampleY := func(t float64) float64 {
+		u := 1 - t
+		return 3*u*u*t*y1 + 3*u*t*t*y2 + t*t*t
+	}
+	lo, hi := 0.0, 1.0
+	t := x
+	for i := 0; i < 16; i++ {
+		t = 0.5 * (lo + hi)
+		if sampleX(t) < x {
+			lo = t
+		} else {
+			hi = t
+		}
+	}
+	return sampleY(t)
+}
+
+// ContinuousDrift returns a subtle gentle ambient scale multiplier [1.00 .. 1.022] over a scene.
+func ContinuousDrift(t, dur float64) float64 {
+	if dur <= 0 {
+		return 1.0
+	}
+	p := Clamp01(t / dur)
+	return 1.0 + 0.022*CubicBezier(0.25, 0.1, 0.25, 1.0, p)
 }
 
 // Spring evaluates an underdamped spring curve at normalized progress p in [0, 1].

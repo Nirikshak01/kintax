@@ -12,7 +12,7 @@ import (
 	"github.com/fogleman/gg"
 )
 
-func drawCodeBlock(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item PlacedComponent, anim string, rawP, eased float64) {
+func drawCodeBlock(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item PlacedComponent, localT float64, anim string, rawP, eased float64) {
 	c := item.Comp
 	code := strProp(c.Props, "code", "")
 	lang := strProp(c.Props, "lang", "")
@@ -57,6 +57,7 @@ func drawCodeBlock(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Place
 
 	dc.Push()
 	alpha := applyEntranceTransform(dc, lc, item.Box, anim, rawP, eased)
+	DrawCardShadow(dc, x, y, boxW, boxH, 14*lc.Scale, alpha, lc.Scale, plan.Palette.IsDark)
 	dc.SetColor(ColorWithAlpha(plan.Palette.Surface, alpha))
 	dc.DrawRoundedRectangle(x, y, boxW, boxH, 14*lc.Scale)
 	dc.FillPreserve()
@@ -80,13 +81,46 @@ func drawCodeBlock(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Place
 	bodyY := y + headerH + 22*lc.Scale
 	gutterW := 44 * lc.Scale
 
+	// Support sliding active-line highlight across lines in highlightLines list over time!
+	delay := numProp(c.Props, "delay", 0.0)
+	orderedHi := parseOrderedHighlightLines(c.Props["highlightLines"])
+	activeSingle := -1
+	if len(orderedHi) > 1 {
+		stepDur := 1.15
+		elapsed := math.Max(0, localT-delay-0.3)
+		idxF := elapsed / stepDur
+		idx0 := int(math.Floor(idxF))
+		if idx0 >= len(orderedHi) {
+			idx0 = len(orderedHi) - 1
+		}
+		idx1 := idx0 + 1
+		if idx1 >= len(orderedHi) {
+			idx1 = idx0
+		}
+		frac := motion.Ease("ease-in-out", idxF-math.Floor(idxF))
+		if idx0 == idx1 {
+			frac = 0
+		}
+		targetLine := float64(orderedHi[idx0])*(1-frac) + float64(orderedHi[idx1])*frac
+		barY := bodyY + (targetLine-1)*lh - fontSize*0.9
+		dc.SetColor(ColorWithAlpha(plan.Palette.Accent, 0.16*alpha))
+		dc.DrawRectangle(x+2*lc.Scale, barY, boxW-4*lc.Scale, lh)
+		dc.Fill()
+		dc.SetColor(ColorWithAlpha(plan.Palette.Accent, alpha))
+		dc.DrawRectangle(x+2*lc.Scale, barY, 4*lc.Scale, lh)
+		dc.Fill()
+		activeSingle = orderedHi[idx0]
+	}
+
+	hasAnyHighlight := len(hiLines) > 0
 	for i, ln := range lines {
 		lineNo := i + 1
 		ly := bodyY + float64(i)*lh
 		if ly+lh > y+boxH-10*lc.Scale {
 			break
 		}
-		if hiLines[lineNo] {
+		isHi := hiLines[lineNo]
+		if len(orderedHi) <= 1 && isHi {
 			dc.SetColor(ColorWithAlpha(plan.Palette.Accent, 0.16*alpha))
 			dc.DrawRectangle(x+2*lc.Scale, ly-fontSize*0.9, boxW-4*lc.Scale, lh)
 			dc.Fill()
@@ -94,19 +128,39 @@ func drawCodeBlock(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Place
 			dc.DrawRectangle(x+2*lc.Scale, ly-fontSize*0.9, 4*lc.Scale, lh)
 			dc.Fill()
 		}
-		dc.SetColor(ColorWithAlpha(plan.Palette.Muted, 0.7*alpha))
+		lineAlpha := alpha
+		if hasAnyHighlight {
+			if len(orderedHi) > 1 && lineNo != activeSingle {
+				lineAlpha = alpha * 0.45
+			} else if len(orderedHi) <= 1 && !isHi {
+				lineAlpha = alpha * 0.45
+			}
+		}
+		dc.SetColor(ColorWithAlpha(plan.Palette.Muted, 0.7*lineAlpha))
 		dc.DrawStringAnchored(fmt.Sprintf("%2d", lineNo), x+gutterW-10*lc.Scale, ly, 1.0, 0)
 
-		// Monochrome + single-accent comment/keyword coloring
 		trimmed := strings.TrimSpace(ln)
 		if strings.HasPrefix(trimmed, "//") || strings.HasPrefix(trimmed, "#") {
-			dc.SetColor(ColorWithAlpha(plan.Palette.Muted, alpha))
+			dc.SetColor(ColorWithAlpha(plan.Palette.Muted, lineAlpha))
 		} else {
-			dc.SetColor(ColorWithAlpha(plan.Palette.Text, alpha))
+			dc.SetColor(ColorWithAlpha(plan.Palette.Text, lineAlpha))
 		}
 		dc.DrawString(ln, x+gutterW+10*lc.Scale, ly)
 	}
 	dc.Pop()
+}
+
+func parseOrderedHighlightLines(v any) []int {
+	var out []int
+	if arr, ok := v.([]any); ok {
+		for _, el := range arr {
+			n := int(openui.ToNumber(el))
+			if n > 0 {
+				out = append(out, n)
+			}
+		}
+	}
+	return out
 }
 
 func parseHighlightLines(v any) map[int]bool {
@@ -234,6 +288,7 @@ func drawBrowserFrame(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *Sce
 
 	dc.Push()
 	alpha := applyEntranceTransform(dc, lc, item.Box, anim, rawP, eased)
+	DrawCardShadow(dc, x, y, boxW, boxH, 14*lc.Scale, alpha, lc.Scale, plan.Palette.IsDark)
 	dc.SetColor(ColorWithAlpha(plan.Palette.Surface, alpha))
 	dc.DrawRoundedRectangle(x, y, boxW, boxH, 16*lc.Scale)
 	dc.FillPreserve()
@@ -287,6 +342,7 @@ func drawPhoneMockup(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *Scen
 
 	dc.Push()
 	alpha := applyEntranceTransform(dc, lc, item.Box, anim, rawP, eased)
+	DrawCardShadow(dc, x, y, phoneW, phoneH, 32*lc.Scale, alpha, lc.Scale, plan.Palette.IsDark)
 	dc.SetColor(ColorWithAlpha(plan.Palette.Surface, alpha))
 	dc.DrawRoundedRectangle(x, y, phoneW, phoneH, 32*lc.Scale)
 	dc.FillPreserve()

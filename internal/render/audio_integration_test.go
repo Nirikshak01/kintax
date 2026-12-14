@@ -67,7 +67,7 @@ em = Emoji("🚀", 48)`
 		t.Fatalf("read CREDITS.txt: %v", err)
 	}
 	cStr := string(creditsBytes)
-	for _, expect := range []string{"Inter", "JetBrains Mono", "tech-pulse", "whoosh-fast", "Twemoji 16.0.1", "Iconify"} {
+	for _, expect := range []string{"Inter", "JetBrains Mono", "tech-pulse", "whoosh-fast", "Noto Emoji", "Iconify"} {
 		if !strings.Contains(cStr, expect) {
 			t.Fatalf("CREDITS.txt missing %q:\n%s", expect, cStr)
 		}

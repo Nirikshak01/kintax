@@ -42,13 +42,15 @@ func RenderFrame(plan *VideoPlan, t float64, fonts *assets.FontCache) *image.RGB
 		localT = 0
 	}
 
-	// Check incoming transition from previous scene.
+	// Check incoming transition from previous scene (supports shared-element morphId match-cuts).
 	if sceneIdx > 0 && cur.Transition != "cut" && cur.TransitionDur > 0 && localT < cur.TransitionDur {
 		prev := &plan.Scenes[sceneIdx-1]
 		prevImg := RenderSceneFrame(plan, prev, prev.DurationSec, fonts)
 		curImg := RenderSceneFrame(plan, cur, localT, fonts)
 		p := motion.Ease("ease-in-out", localT/cur.TransitionDur)
-		return compositeTransition(prevImg, curImg, cur.Transition, p, plan.Palette.Bg)
+		out := compositeTransition(prevImg, curImg, cur.Transition, p, plan.Palette.Bg)
+		compositeMorphElements(out, plan, prev, cur, p, localT, fonts)
+		return out
 	}
 
 	return RenderSceneFrame(plan, cur, localT, fonts)
@@ -67,13 +69,14 @@ func RenderSceneFrame(plan *VideoPlan, sc *ScenePlan, localT float64, fonts *ass
 	dc.Clear()
 
 	lc := NewLayoutContext(plan.Width, plan.Height, fonts)
-
-	// Apply scene-level camera transform around center.
-	dc.Push()
-	applyCameraTransform(dc, sc, localT, lc)
-
-	// Draw GridPulse backgrounds first, main components in the middle, overlays (LowerThird, Captions, Cursor) on top.
+	lc.Fonts.SetOffline(plan.Offline, DefaultCacheDir())
 	placed := lc.LayoutSceneVisuals(sc.Visuals, sc.Layout)
+
+	// Apply scene-level camera transform + CameraFocus targets around placed boxes.
+	dc.Push()
+	applySceneCameraAndFocus(dc, sc, placed, localT, lc)
+
+	// Draw GridPulse backgrounds first, main components in the middle, overlays/annotations on top.
 	for _, item := range placed {
 		if item.Comp.Type == "GridPulse" {
 			drawComponent(dc, lc, plan, sc, item, localT)
@@ -81,49 +84,28 @@ func RenderSceneFrame(plan *VideoPlan, sc *ScenePlan, localT float64, fonts *ass
 	}
 	for _, item := range placed {
 		t := item.Comp.Type
-		if t != "GridPulse" && t != "LowerThird" && t != "Captions" && t != "Cursor" {
+		if t != "GridPulse" && !isOverlayLayerType(t) {
 			drawComponent(dc, lc, plan, sc, item, localT)
 		}
 	}
 	for _, item := range placed {
-		t := item.Comp.Type
-		if t == "LowerThird" || t == "Captions" || t == "Cursor" {
+		if isOverlayLayerType(item.Comp.Type) {
 			drawComponent(dc, lc, plan, sc, item, localT)
 		}
 	}
 	dc.Pop()
 
-	return dc.Image().(*image.RGBA)
+	img := dc.Image().(*image.RGBA)
+	ApplyFilmFinish(img, plan, int(math.Round(localT*float64(plan.FPS))))
+	return img
 }
 
-func applyCameraTransform(dc *gg.Context, sc *ScenePlan, localT float64, lc LayoutContext) {
-	if sc.Camera == "" || sc.Camera == "none" {
-		return
+func isOverlayLayerType(t string) bool {
+	switch t {
+	case "LowerThird", "Captions", "Cursor", "Annotate", "ZoomLens":
+		return true
 	}
-	p := motion.Clamp01(localT / math.Max(sc.DurationSec, 0.001))
-	cx, cy := lc.W/2, lc.H/2
-	dc.Translate(cx, cy)
-	switch sc.Camera {
-	case "zoom-in":
-		s := motion.Lerp(1.0, 1.08, p)
-		dc.Scale(s, s)
-	case "zoom-out":
-		s := motion.Lerp(1.08, 1.0, p)
-		dc.Scale(s, s)
-	case "pan-left":
-		dx := motion.Lerp(lc.W*0.02, -lc.W*0.02, p)
-		dc.Translate(dx, 0)
-	case "pan-right":
-		dx := motion.Lerp(-lc.W*0.02, lc.W*0.02, p)
-		dc.Translate(dx, 0)
-	case "shake":
-		// Deterministic frame-rate quantized shake
-		tick := int(math.Floor(localT * 24))
-		rng := motion.SeededRNG(sc.ContentHash, string(rune(tick)))
-		amp := 5.0 * lc.Scale * (1.0 - p*0.6)
-		dc.Translate((rng.Float64()*2-1)*amp, (rng.Float64()*2-1)*amp)
-	}
-	dc.Translate(-cx, -cy)
+	return false
 }
 
 func compositeTransition(prev, cur *image.RGBA, kind string, p float64, bg color.RGBA) *image.RGBA {
@@ -190,6 +172,37 @@ func drawComponent(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *SceneP
 	animT := motion.Progress(localT, delay, 0.55)
 	eased := motion.Ease(anim, animT)
 
+	// Optional exit animation in the final 0.40s of the scene.
+	exitAnim := strProp(c.Props, "exit", "none")
+	didPush := false
+	if exitAnim != "" && exitAnim != "none" && sc.DurationSec > 0.6 && localT > sc.DurationSec-0.40 {
+		ep := motion.Ease("ease-in", motion.Clamp01((localT-(sc.DurationSec-0.40))/0.40))
+		if ep >= 0.99 {
+			return
+		}
+		dc.Push()
+		didPush = true
+		cx, cy := item.Box.Center()
+		dc.Translate(cx, cy)
+		switch exitAnim {
+		case "slide-up":
+			dc.Translate(0, -32*lc.Scale*ep)
+		case "slide-down":
+			dc.Translate(0, 32*lc.Scale*ep)
+		case "slide-left":
+			dc.Translate(-40*lc.Scale*ep, 0)
+		case "slide-right":
+			dc.Translate(40*lc.Scale*ep, 0)
+		case "zoom-out", "zoom-in", "spring-pop":
+			s := motion.Lerp(1.0, 0.85, ep)
+			dc.Scale(s, s)
+		}
+		dc.Translate(-cx, -cy)
+	}
+	if didPush {
+		defer dc.Pop()
+	}
+
 	switch c.Type {
 	case "GridPulse":
 		drawGridPulse(dc, lc, plan, c, localT)
@@ -212,7 +225,7 @@ func drawComponent(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *SceneP
 	case "Badge":
 		drawBadge(dc, lc, plan, item, anim, animT, eased)
 	case "CodeBlock":
-		drawCodeBlock(dc, lc, plan, item, anim, animT, eased)
+		drawCodeBlock(dc, lc, plan, item, localT, anim, animT, eased)
 	case "TerminalWindow":
 		drawTerminalWindow(dc, lc, plan, item, localT, anim, animT, eased)
 	case "BrowserFrame":
@@ -239,6 +252,39 @@ func drawComponent(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *SceneP
 		drawImage(dc, lc, plan, item, anim, animT, eased)
 	case "UnderlineDraw":
 		drawUnderlineDraw(dc, lc, plan, item, localT)
+	// M3 Pro Components
+	case "MaskText":
+		drawMaskText(dc, lc, plan, item, localT)
+	case "CipherText":
+		drawCipherText(dc, lc, plan, item, localT)
+	case "MarkerHighlight":
+		drawMarkerHighlight(dc, lc, plan, item, localT)
+	case "WordMorph":
+		drawWordMorph(dc, lc, plan, item, localT)
+	case "PathDraw":
+		drawPathDraw(dc, lc, plan, item, localT)
+	case "Annotate":
+		drawAnnotate(dc, lc, plan, sc, item, localT)
+	case "NodeGraph":
+		drawNodeGraph(dc, lc, plan, item, localT, anim, animT, eased)
+	case "Odometer":
+		drawOdometer(dc, lc, plan, item, localT, anim, animT, eased)
+	case "AreaChart":
+		drawAreaChart(dc, lc, plan, item, localT, anim, animT, eased)
+	case "DonutChart":
+		drawDonutChart(dc, lc, plan, item, localT, anim, animT, eased)
+	case "SplitBar":
+		drawSplitBar(dc, lc, plan, item, localT, anim, animT, eased)
+	case "BentoGrid":
+		drawBentoGrid(dc, lc, plan, sc, item, localT, anim, animT, eased)
+	case "CodeDiff":
+		drawCodeDiff(dc, lc, plan, item, localT, anim, animT, eased)
+	case "CompareSlider":
+		drawCompareSlider(dc, lc, plan, sc, item, localT, anim, animT, eased)
+	case "ZoomLens":
+		drawZoomLens(dc, lc, plan, sc, item, localT)
+	case "DeviceFrame":
+		drawDeviceFrame(dc, lc, plan, sc, item, localT, anim, animT, eased)
 	default:
 		drawFallbackBox(dc, lc, plan, item, eased)
 	}
@@ -305,7 +351,7 @@ func drawKineticText(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Pla
 		}
 	}
 
-	ft := lc.FitText(text, assets.FontInterBold, lc.FontSizePixels(tier), 18*lc.Scale, item.Box.W*0.95, item.Box.H)
+	ft := lc.FitTextByID(text, plan.Palette.DisplayFont, "700", lc.FontSizePixels(tier), 18*lc.Scale, item.Box.W*0.95, item.Box.H)
 
 	dc.Push()
 	alpha := applyEntranceTransform(dc, lc, item.Box, anim, rawP, eased)
@@ -331,8 +377,8 @@ func drawBigStat(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item PlacedC
 		}
 	}
 
-	valFit := lc.FitText(value, assets.FontInterBold, 112*lc.Scale, 36*lc.Scale, item.Box.W*0.9, item.Box.H*0.65)
-	lblFit := lc.FitText(label, assets.FontInterRegular, 30*lc.Scale, 16*lc.Scale, item.Box.W*0.85, item.Box.H*0.25)
+	valFit := lc.FitTextByID(value, plan.Palette.DisplayFont, "700", 112*lc.Scale, 36*lc.Scale, item.Box.W*0.9, item.Box.H*0.65)
+	lblFit := lc.FitTextByID(label, plan.Palette.BodyFont, "400", 30*lc.Scale, 16*lc.Scale, item.Box.W*0.85, item.Box.H*0.25)
 
 	dc.Push()
 	alpha := applyEntranceTransform(dc, lc, item.Box, anim, rawP, eased)

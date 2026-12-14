@@ -98,47 +98,99 @@ func iconifyKnownLicense(prefix string) string {
 	}
 }
 
-// ResolveEmoji loads a Twemoji 16.0.1 SVG from cache or fetches it from jsDelivr.
+// ResolveEmoji loads a Noto Emoji (Apache-2.0, default) or Twemoji/OpenMoji SVG from cache or CDN.
+// Prefix with "twemoji:" or "openmoji:" to override the default Noto Emoji set.
 func ResolveEmoji(ch, cacheDir string) ([]byte, *AssetCredit, error) {
-	cp := emojiCodepoints(ch)
-	if cp == "" {
-		return nil, nil, fmt.Errorf("empty emoji")
+	url, cp, credit, err := emojiURLAndCredit(ch)
+	if err != nil {
+		return nil, nil, err
 	}
-	url := fmt.Sprintf("https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/%s.svg", cp)
-	cachePath := filepath.Join(cacheDir, "emoji", cp+".svg")
-	credit := &AssetCredit{
-		Kind:        "emoji",
-		Name:        ch + " (" + cp + ")",
-		SourceURL:   url,
-		License:     "CC-BY 4.0",
-		Attribution: "Twemoji 16.0.1 (https://github.com/jdecked/twemoji)",
-	}
+	cachePath := filepath.Join(cacheDir, "emoji", credit.Kind+"-"+cp+".svg")
 
 	if b, err := os.ReadFile(cachePath); err == nil && len(b) > 0 {
-		return b, credit, nil
+		cr := credit
+		cr.Kind = "emoji"
+		return b, &cr, nil
 	}
+	credit.Kind = "emoji"
 
 	resp, err := httpClient.Get(url)
 	if err != nil {
-		return nil, credit, err
+		return nil, &credit, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, credit, fmt.Errorf("twemoji HTTP %d", resp.StatusCode)
+		return nil, &credit, fmt.Errorf("emoji HTTP %d", resp.StatusCode)
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 512*1024))
 	if err != nil {
-		return nil, credit, err
+		return nil, &credit, err
 	}
 	if !bytes.Contains(b, []byte("<svg")) {
-		return nil, credit, fmt.Errorf("invalid svg response")
+		return nil, &credit, fmt.Errorf("invalid svg response")
 	}
 	_ = os.MkdirAll(filepath.Dir(cachePath), 0755)
 	_ = os.WriteFile(cachePath, b, 0644)
-	return b, credit, nil
+	return b, &credit, nil
 }
 
-func emojiCodepoints(s string) string {
+func emojiURLAndCredit(raw string) (string, string, AssetCredit, error) {
+	set := "noto"
+	ch := strings.TrimSpace(raw)
+	if strings.HasPrefix(ch, "twemoji:") {
+		set = "twemoji"
+		ch = strings.TrimPrefix(ch, "twemoji:")
+	} else if strings.HasPrefix(ch, "openmoji:") {
+		set = "openmoji"
+		ch = strings.TrimPrefix(ch, "openmoji:")
+	} else if strings.HasPrefix(ch, "noto:") {
+		ch = strings.TrimPrefix(ch, "noto:")
+	}
+
+	switch set {
+	case "twemoji":
+		cp := emojiCodepoints(ch, "-", true)
+		if cp == "" {
+			return "", "", AssetCredit{}, fmt.Errorf("empty emoji")
+		}
+		url := fmt.Sprintf("https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/%s.svg", cp)
+		return url, "tw-" + cp, AssetCredit{
+			Kind:        "twemoji",
+			Name:        ch + " (" + cp + ")",
+			SourceURL:   url,
+			License:     "CC-BY 4.0",
+			Attribution: "Twemoji 16.0.1 (https://github.com/jdecked/twemoji)",
+		}, nil
+	case "openmoji":
+		cp := strings.ToUpper(emojiCodepoints(ch, "-", true))
+		if cp == "" {
+			return "", "", AssetCredit{}, fmt.Errorf("empty emoji")
+		}
+		url := fmt.Sprintf("https://cdn.jsdelivr.net/gh/hfg-gmuend/openmoji@latest/color/svg/%s.svg", cp)
+		return url, "om-" + cp, AssetCredit{
+			Kind:        "openmoji",
+			Name:        ch + " (" + cp + ")",
+			SourceURL:   url,
+			License:     "CC-BY-SA-4.0",
+			Attribution: "OpenMoji (https://openmoji.org)",
+		}, nil
+	default: // Noto Emoji (Apache-2.0)
+		cp := emojiCodepoints(ch, "_", false)
+		if cp == "" {
+			return "", "", AssetCredit{}, fmt.Errorf("empty emoji")
+		}
+		url := fmt.Sprintf("https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@main/svg/emoji_u%s.svg", cp)
+		return url, "noto-" + cp, AssetCredit{
+			Kind:        "noto",
+			Name:        ch + " (" + cp + ")",
+			SourceURL:   url,
+			License:     "Apache-2.0",
+			Attribution: "Noto Emoji by Google (https://github.com/googlefonts/noto-emoji)",
+		}, nil
+	}
+}
+
+func emojiCodepoints(s, sep string, keepFE0FWithZWJ bool) string {
 	runes := []rune(strings.TrimSpace(s))
 	if len(runes) == 0 {
 		return ""
@@ -152,13 +204,12 @@ func emojiCodepoints(s string) string {
 	}
 	var parts []string
 	for _, r := range runes {
-		// Twemoji drops U+FE0F unless ZWJ is present.
-		if r == 0xfe0f && !hasZWJ {
+		if r == 0xfe0f && (!keepFE0FWithZWJ || !hasZWJ) {
 			continue
 		}
 		parts = append(parts, fmt.Sprintf("%x", r))
 	}
-	return strings.Join(parts, "-")
+	return strings.Join(parts, sep)
 }
 
 // RasterizeSVG renders SVG bytes into a w x h RGBA image, optionally tinting monochrome icons.

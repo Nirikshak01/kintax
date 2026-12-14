@@ -93,8 +93,8 @@ func drawBarChart(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Placed
 	valFace := lc.Fonts.Face(assets.FontJetBrainsBold, math.Min(15*lc.Scale, barW*0.36))
 
 	for i := 0; i < n; i++ {
-		bp := motion.Ease("ease-out", motion.Progress(localT, delay+float64(i)*0.08, 0.55))
-		bh := (values[i] / maxVal) * plotH * bp
+		bp := motion.Ease("overshoot", motion.Progress(localT, delay+float64(i)*0.08, 0.62))
+		bh := math.Min(plotH, math.Max(0, (values[i]/maxVal)*plotH*bp))
 		bx := x + padX + float64(i)*slotW + (slotW-barW)/2
 		by := plotY + plotH - bh
 
@@ -249,7 +249,7 @@ func drawLineChart(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Place
 		dc.SetLineJoinRound()
 		dc.Stroke()
 
-		// Dots
+		// Dots + moving glowing tracker head
 		for i := 0; i <= fullSegs && i < n; i++ {
 			dc.SetColor(ColorWithAlpha(lineCol, alpha))
 			dc.DrawCircle(pts[i][0], pts[i][1], 5.5*lc.Scale)
@@ -257,6 +257,14 @@ func drawLineChart(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Place
 			dc.SetColor(ColorWithAlpha(plan.Palette.Bg, alpha))
 			dc.SetLineWidth(2 * lc.Scale)
 			dc.Stroke()
+		}
+		if fullSegs < n-1 || prog < 1.0 {
+			dc.SetColor(ColorWithAlpha(lineCol, 0.28*alpha))
+			dc.DrawCircle(lastX, lastY, 13*lc.Scale)
+			dc.Fill()
+			dc.SetColor(ColorWithAlpha(lineCol, alpha))
+			dc.DrawCircle(lastX, lastY, 6*lc.Scale)
+			dc.Fill()
 		}
 	}
 

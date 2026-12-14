@@ -106,8 +106,21 @@ type FittedText struct {
 	Face       font.Face
 }
 
+// FitTextByID wraps text cleanly using a manifest font ID (e.g. theme DisplayFont/BodyFont) and auto-fits inside maxW x maxH.
+func (lc LayoutContext) FitTextByID(text, fontID, weight string, startSize, minSize, maxW, maxH float64) FittedText {
+	return lc.fitTextWithFace(text, func(sz float64) font.Face {
+		return lc.Fonts.FaceByID(fontID, weight, sz)
+	}, startSize, minSize, maxW, maxH)
+}
+
 // FitText wraps text cleanly to maxW and shrinks font size if needed so it fits within maxW x maxH.
 func (lc LayoutContext) FitText(text string, fam assets.FontFamily, startSize, minSize, maxW, maxH float64) FittedText {
+	return lc.fitTextWithFace(text, func(sz float64) font.Face {
+		return lc.Fonts.Face(fam, sz)
+	}, startSize, minSize, maxW, maxH)
+}
+
+func (lc LayoutContext) fitTextWithFace(text string, faceFn func(float64) font.Face, startSize, minSize, maxW, maxH float64) FittedText {
 	if text == "" {
 		return FittedText{FontSize: startSize, LineHeight: startSize * 1.25}
 	}
@@ -116,7 +129,7 @@ func (lc LayoutContext) FitText(text string, fam assets.FontFamily, startSize, m
 	}
 	size := startSize
 	for step := 0; step < 18; step++ {
-		face := lc.Fonts.Face(fam, size)
+		face := faceFn(size)
 		lines := wrapLines(text, face, maxW)
 		lh := size * 1.24
 		totalH := float64(len(lines)) * lh
@@ -142,7 +155,7 @@ func (lc LayoutContext) FitText(text string, fam assets.FontFamily, startSize, m
 			size = minSize
 		}
 	}
-	face := lc.Fonts.Face(fam, minSize)
+	face := faceFn(minSize)
 	lines := wrapLines(text, face, maxW)
 	lh := minSize * 1.24
 	return FittedText{
@@ -201,7 +214,7 @@ func (lc LayoutContext) LayoutSceneVisuals(visuals []*openui.ComponentValue, lay
 
 	isBackgroundOrOverlay := func(t string) bool {
 		switch t {
-		case "GridPulse", "Captions", "Cursor", "LowerThird", "UnderlineDraw":
+		case "GridPulse", "Captions", "Cursor", "LowerThird", "UnderlineDraw", "CameraFocus", "Annotate":
 			return true
 		}
 		return false

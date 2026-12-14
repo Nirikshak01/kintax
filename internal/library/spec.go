@@ -41,14 +41,38 @@ var StructuralComponentNames = []string{
 	"Sfx",
 }
 
+// ProComponentNames lists the 17 studio v0.0.2 motion graphics and camera components.
+var ProComponentNames = []string{
+	"CameraFocus",
+	"MaskText",
+	"CipherText",
+	"MarkerHighlight",
+	"WordMorph",
+	"PathDraw",
+	"Annotate",
+	"NodeGraph",
+	"Odometer",
+	"AreaChart",
+	"DonutChart",
+	"SplitBar",
+	"BentoGrid",
+	"CodeDiff",
+	"CompareSlider",
+	"ZoomLens",
+	"DeviceFrame",
+}
+
 // BuildSpec constructs KINTAX's official OpenUI 1.0 LibrarySpec.
 func BuildSpec() *openui.LibrarySpec {
 	propsMap := openui.NewOrderedMap[*openui.SchemaNode]()
 	defsMap := openui.NewOrderedMap[*openui.SchemaNode]()
 	compsMap := openui.NewOrderedMap[openui.ComponentEntry]()
 
-	visualRefs := make([]*openui.SchemaNode, 0, len(VisualComponentNames))
+	visualRefs := make([]*openui.SchemaNode, 0, len(VisualComponentNames)+len(ProComponentNames))
 	for _, n := range VisualComponentNames {
+		visualRefs = append(visualRefs, &openui.SchemaNode{Ref: "#/$defs/" + n})
+	}
+	for _, n := range ProComponentNames {
 		visualRefs = append(visualRefs, &openui.SchemaNode{Ref: "#/$defs/" + n})
 	}
 	sceneChildRefs := append([]*openui.SchemaNode{}, visualRefs...)
@@ -91,7 +115,7 @@ func BuildSpec() *openui.LibrarySpec {
 		return enumStr("center", "top", "bottom", "left", "right", "top-left", "top-right", "bottom-left", "bottom-right", "auto")
 	}
 	animSchema := func() *openui.SchemaNode {
-		return enumStr("none", "fade-in", "spring-pop", "slide-up", "slide-down", "slide-left", "slide-right", "zoom-in", "type")
+		return enumStr("none", "fade-in", "spring-pop", "snappy", "bouncy", "smooth", "cinematic", "gentle", "overshoot", "easeOutExpo", "easeInOutQuart", "slide-up", "slide-down", "slide-left", "slide-right", "zoom-in", "type")
 	}
 	sizeSchema := func() *openui.SchemaNode {
 		return enumStr("xs", "sm", "md", "lg", "xl", "2xl")
@@ -106,7 +130,8 @@ func BuildSpec() *openui.LibrarySpec {
 			{"fps", num()},
 			{"accent", str()},
 			{"bg", str()},
-			{"theme", enumStr("dark", "light")},
+			{"theme", enumStr("linear-dark", "nothing-light", "anthropic-editorial", "swiss-bold", "terminal-mono", "dark", "light")},
+			{"grain", boolN()},
 		},
 		[]string{"scenes"},
 	)
@@ -116,7 +141,7 @@ func BuildSpec() *openui.LibrarySpec {
 			{"children", arrOf(&openui.SchemaNode{AnyOf: sceneChildRefs})},
 			{"duration", anyOf(num(), str())},
 			{"transition", enumStr("cut", "fade", "wipe-left", "wipe-right", "zoom-in", "zoom-out", "slide-up", "slide-left")},
-			{"camera", enumStr("none", "zoom-in", "zoom-out", "pan-left", "pan-right", "shake")},
+			{"camera", enumStr("none", "static", "zoom-in", "zoom-out", "pan-left", "pan-right", "shake")},
 			{"bg", str()},
 			{"layout", enumStr("auto", "stack", "overlay", "split")},
 		},
@@ -162,6 +187,8 @@ func BuildSpec() *openui.LibrarySpec {
 			{"animation", animSchema()},
 			{"color", str()},
 			{"delay", num()},
+			{"exit", animSchema()},
+			{"morphId", str()},
 		},
 		[]string{"text"},
 	)
@@ -301,6 +328,7 @@ func BuildSpec() *openui.LibrarySpec {
 			{"anchor", anchorSchema()},
 			{"animation", animSchema()},
 			{"delay", num()},
+			{"morphId", str()},
 		},
 		[]string{"code"},
 	)
@@ -447,6 +475,218 @@ func BuildSpec() *openui.LibrarySpec {
 		nil,
 	)
 
+	// Studio Pro Components (v0.0.2)
+	addComp("CameraFocus", "Smoothly pans and zooms camera onto target component ID during [startSec, endSec].",
+		[][2]any{
+			{"targetId", str()},
+			{"zoom", num()},
+			{"startSec", num()},
+			{"endSec", num()},
+		},
+		[]string{"targetId"},
+	)
+
+	addComp("MaskText", "Clipped box slide-up or slide-down reveal for crisp display typography.",
+		[][2]any{
+			{"text", str()},
+			{"anchor", anchorSchema()},
+			{"size", sizeSchema()},
+			{"color", str()},
+			{"delay", num()},
+			{"direction", enumStr("up", "down")},
+		},
+		[]string{"text"},
+	)
+
+	addComp("CipherText", "Deterministic character-scramble decrypt reveal for code or headlines.",
+		[][2]any{
+			{"text", str()},
+			{"anchor", anchorSchema()},
+			{"size", sizeSchema()},
+			{"color", str()},
+			{"delay", num()},
+			{"duration", num()},
+		},
+		[]string{"text"},
+	)
+
+	addComp("MarkerHighlight", "Animated highlighter sweep painted behind target words.",
+		[][2]any{
+			{"text", str()},
+			{"highlight", anyOf(str(), arrOf(str()))},
+			{"anchor", anchorSchema()},
+			{"size", sizeSchema()},
+			{"color", str()},
+			{"delay", num()},
+		},
+		[]string{"text", "highlight"},
+	)
+
+	addComp("WordMorph", "Animated strikethrough on old word followed by spring reveal of new word.",
+		[][2]any{
+			{"before", str()},
+			{"after", str()},
+			{"anchor", anchorSchema()},
+			{"size", sizeSchema()},
+			{"swapAt", num()},
+			{"color", str()},
+			{"delay", num()},
+		},
+		[]string{"before", "after"},
+	)
+
+	addComp("PathDraw", "Animates any SVG path string d from trim 0.0 to 1.0.",
+		[][2]any{
+			{"d", str()},
+			{"color", str()},
+			{"strokeWidth", num()},
+			{"anchor", anchorSchema()},
+			{"delay", num()},
+			{"duration", num()},
+			{"fill", str()},
+		},
+		[]string{"d"},
+	)
+
+	addComp("Annotate", "Hand-drawn circle, arrow, underline, or bracket callout over targetId or anchor.",
+		[][2]any{
+			{"kind", enumStr("circle", "arrow", "underline", "bracket")},
+			{"targetId", str()},
+			{"color", str()},
+			{"anchor", anchorSchema()},
+			{"delay", num()},
+			{"label", str()},
+		},
+		[]string{"kind"},
+	)
+
+	addComp("NodeGraph", "Animated node-and-edge flow diagram with glowing moving data packets along edges.",
+		[][2]any{
+			{"nodes", arrOf(str())},
+			{"edges", arrOf(str())},
+			{"title", str()},
+			{"anchor", anchorSchema()},
+			{"delay", num()},
+			{"packetSpeed", num()},
+		},
+		[]string{"nodes", "edges"},
+	)
+
+	addComp("Odometer", "Physically rolling slot-digit counter with optional prefix, suffix, and label.",
+		[][2]any{
+			{"target", num()},
+			{"prefix", str()},
+			{"suffix", str()},
+			{"label", str()},
+			{"anchor", anchorSchema()},
+			{"decimals", num()},
+			{"delay", num()},
+		},
+		[]string{"target"},
+	)
+
+	addComp("AreaChart", "Gradient-filled spline chart with animated stroke and moving glowing tracker dot.",
+		[][2]any{
+			{"labels", arrOf(str())},
+			{"values", arrOf(num())},
+			{"title", str()},
+			{"anchor", anchorSchema()},
+			{"color", str()},
+			{"delay", num()},
+		},
+		[]string{"labels", "values"},
+	)
+
+	addComp("DonutChart", "Animated radial arc donut chart with legend and center metric readout.",
+		[][2]any{
+			{"labels", arrOf(str())},
+			{"values", arrOf(num())},
+			{"title", str()},
+			{"centerLabel", str()},
+			{"anchor", anchorSchema()},
+			{"delay", num()},
+		},
+		[]string{"labels", "values"},
+	)
+
+	addComp("SplitBar", "Animated side-by-side comparison bar duel (e.g. latency or token count).",
+		[][2]any{
+			{"leftLabel", str()},
+			{"leftValue", num()},
+			{"rightLabel", str()},
+			{"rightValue", num()},
+			{"title", str()},
+			{"unit", str()},
+			{"anchor", anchorSchema()},
+			{"delay", num()},
+		},
+		[]string{"leftLabel", "leftValue", "rightLabel", "rightValue"},
+	)
+
+	addComp("BentoGrid", "Staggered multi-card bento grid with sequential active-card spotlight.",
+		[][2]any{
+			{"cards", arrOf(&openui.SchemaNode{AnyOf: visualRefs})},
+			{"columns", num()},
+			{"gap", num()},
+			{"delay", num()},
+			{"spotlight", boolN()},
+		},
+		[]string{"cards"},
+	)
+
+	addComp("CodeDiff", "Animated unified or split code diff showing red removals and green additions.",
+		[][2]any{
+			{"before", str()},
+			{"after", str()},
+			{"title", str()},
+			{"lang", str()},
+			{"anchor", anchorSchema()},
+			{"delay", num()},
+		},
+		[]string{"before", "after"},
+	)
+
+	addComp("CompareSlider", "Animated vertical before/after divider scrubbing smoothly between two views.",
+		[][2]any{
+			{"left", anyOf(&openui.SchemaNode{AnyOf: visualRefs}, str())},
+			{"right", anyOf(&openui.SchemaNode{AnyOf: visualRefs}, str())},
+			{"labelLeft", str()},
+			{"labelRight", str()},
+			{"anchor", anchorSchema()},
+			{"delay", num()},
+			{"startSplit", num()},
+			{"endSplit", num()},
+		},
+		[]string{"left", "right"},
+	)
+
+	addComp("ZoomLens", "Circular magnifying lens gliding over target image or component with zoomed detail.",
+		[][2]any{
+			{"target", anyOf(&openui.SchemaNode{AnyOf: visualRefs}, str())},
+			{"zoom", num()},
+			{"x", num()},
+			{"y", num()},
+			{"endX", num()},
+			{"endY", num()},
+			{"radius", num()},
+			{"anchor", anchorSchema()},
+			{"delay", num()},
+		},
+		[]string{"target"},
+	)
+
+	addComp("DeviceFrame", "Frames any Image, VideoClip, or UI child inside sleek device bezels (iphone17, pixel10, nothing-phone-3, macbook-pro-14, browser, terminal).",
+		[][2]any{
+			{"device", enumStr("iphone17", "pixel10", "nothing-phone-3", "macbook-pro-14", "browser", "terminal")},
+			{"children", anyOf(arrOf(&openui.SchemaNode{AnyOf: visualRefs}), &openui.SchemaNode{AnyOf: visualRefs})},
+			{"title", str()},
+			{"anchor", anchorSchema()},
+			{"animation", animSchema()},
+			{"delay", num()},
+		},
+		[]string{"device", "children"},
+	)
+
 	spec := &openui.LibrarySpec{
 		ID:      "kintax",
 		Version: "0.0.2",
@@ -475,7 +715,11 @@ func BuildSpec() *openui.LibrarySpec {
 			},
 			{
 				Name:       "Media & Motifs",
-				Components: []string{"Icon", "Emoji", "Image", "UnderlineDraw", "GridPulse"},
+				Components: []string{"Icon", "Emoji", "Image", "UnderlineDraw", "GridPulse", "PathDraw", "Annotate"},
+			},
+			{
+				Name:       "Studio Pro & Motion",
+				Components: []string{"CameraFocus", "MaskText", "CipherText", "MarkerHighlight", "WordMorph", "NodeGraph", "Odometer", "AreaChart", "DonutChart", "SplitBar", "BentoGrid", "CodeDiff", "CompareSlider", "ZoomLens", "DeviceFrame"},
 			},
 		},
 	}

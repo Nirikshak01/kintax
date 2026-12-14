@@ -76,14 +76,12 @@ func IconCredit(name string) AssetCredit {
 	}
 }
 
-// EmojiCredit returns the CC-BY 4.0 AssetCredit metadata for a Twemoji character.
+// EmojiCredit returns the AssetCredit metadata for an emoji character (Noto Emoji default).
 func EmojiCredit(ch string) AssetCredit {
-	cp := emojiCodepoints(ch)
-	return AssetCredit{
-		Kind:        "emoji",
-		Name:        ch + " (" + cp + ")",
-		SourceURL:   fmt.Sprintf("https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/%s.svg", cp),
-		License:     "CC-BY 4.0",
-		Attribution: "Twemoji 16.0.1 (https://github.com/jdecked/twemoji)",
+	_, _, cr, err := emojiURLAndCredit(ch)
+	if err != nil {
+		return AssetCredit{Kind: "emoji", Name: ch, License: "Apache-2.0"}
 	}
+	cr.Kind = "emoji"
+	return cr
 }

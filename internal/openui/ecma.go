@@ -8,6 +8,7 @@ import (
 
 // ComponentValue represents an evaluated component instance in the runtime tree.
 type ComponentValue struct {
+	ID    string         `json:"-"`
 	Type  string
 	Props map[string]any
 }
