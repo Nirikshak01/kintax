@@ -22,8 +22,9 @@ import (
 // RenderOptions configures MP4 encoding and caching.
 type RenderOptions struct {
 	OutputPath string
-	AudioPath  string // Optional pre-mixed WAV audio file (M4)
+	AudioPath  string // Optional pre-mixed WAV audio file
 	NoCache    bool
+	Preview    bool   // Fast render pass (skips slow loudnorm pass)
 	CacheDir   string
 	Workers    int
 	Preset     string
@@ -82,7 +83,11 @@ func RenderMP4(plan *VideoPlan, opts RenderOptions) (*RenderStats, error) {
 		"-i", "pipe:0",
 	}
 	if opts.AudioPath != "" {
-		ffArgs = append(ffArgs, "-i", opts.AudioPath, "-c:a", "aac", "-b:a", "192k", "-shortest")
+		ffArgs = append(ffArgs, "-i", opts.AudioPath)
+		if !opts.Preview {
+			ffArgs = append(ffArgs, "-af", "loudnorm=I=-14:TP=-1.0:LRA=11")
+		}
+		ffArgs = append(ffArgs, "-c:a", "aac", "-b:a", "192k", "-shortest")
 	}
 	ffArgs = append(ffArgs,
 		"-c:v", "libx264",

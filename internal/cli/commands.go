@@ -549,6 +549,12 @@ func cmdConfig(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 			cfg.TTSProvider = val
 		case "tts_voice":
 			cfg.TTSVoice = val
+		case "tts_base_url":
+			cfg.TTSBaseURL = val
+		case "tts_model":
+			cfg.TTSModel = val
+		case "tts_api_key":
+			cfg.TTSAPIKey = val
 		case "elevenlabs_api_key":
 			cfg.ElevenAPIKey = val
 		case "openai_api_key":

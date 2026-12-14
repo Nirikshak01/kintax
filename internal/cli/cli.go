@@ -234,6 +234,7 @@ func cmdRender(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 
 	fullHD, args := extractBoolFlag(args, "--1080p")
 	noCache, args := extractBoolFlag(args, "--no-cache")
+	preview, args := extractBoolFlag(args, "--preview")
 	offline, args := extractBoolFlag(args, "--offline")
 	themeOverride, args := extractValueFlag(args, "--theme", "")
 	outPath, args := extractValueFlag(args, "-o", "--output")
@@ -278,6 +279,7 @@ func cmdRender(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 		OutputPath: outPath,
 		AudioPath:  wavPath,
 		NoCache:    noCache,
+		Preview:    preview,
 		Preset:     preset,
 	})
 	if err != nil {

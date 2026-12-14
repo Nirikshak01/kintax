@@ -139,6 +139,7 @@ func BuildSpec() *openui.LibrarySpec {
 			{"voice", str()},
 			{"speed", num()},
 			{"volume", num()},
+			{"pause", num()},
 		},
 		[]string{"text"},
 	)

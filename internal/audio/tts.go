@@ -35,13 +35,14 @@ type TTSResult struct {
 
 var ttsHTTP = &http.Client{Timeout: 45 * time.Second}
 
-// SynthesizeTTS generates speech for text using provider ("elevenlabs", "openai", "espeak-ng", "none").
+// SynthesizeTTS generates speech for text using provider
+// ("edge-tts", "openai-compat", "elevenlabs", "openai", "espeak-ng", "none").
 // Results are cached in cacheDir/tts/.
 func SynthesizeTTS(text, voice string, speed float64, cfg *config.Config, cacheDir string) (*TTSResult, error) {
 	if strings.TrimSpace(text) == "" {
 		return &TTSResult{Provider: "none"}, nil
 	}
-	provider := "none"
+	provider := "edge-tts"
 	if cfg != nil && cfg.TTSProvider != "" {
 		provider = strings.ToLower(strings.TrimSpace(cfg.TTSProvider))
 	}
@@ -56,8 +57,15 @@ func SynthesizeTTS(text, voice string, speed float64, cfg *config.Config, cacheD
 		return &TTSResult{Provider: "none"}, nil
 	}
 
+	modelHint := ""
+	baseHint := ""
+	if cfg != nil {
+		modelHint = cfg.TTSModel
+		baseHint = cfg.TTSBaseURL
+	}
+
 	// Check cache first
-	sum := sha256.Sum256([]byte(fmt.Sprintf("%s|%s|%.2f|%s", provider, voice, speed, text)))
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%s|%s|%s|%s|%.2f|%s", provider, baseHint, modelHint, voice, speed, text)))
 	key := hex.EncodeToString(sum[:16])
 	ttsDir := filepath.Join(cacheDir, "tts")
 	wavPath := filepath.Join(ttsDir, key+".wav")
@@ -78,6 +86,34 @@ func SynthesizeTTS(text, voice string, speed float64, cfg *config.Config, cacheD
 	_ = os.MkdirAll(ttsDir, 0755)
 
 	switch provider {
+	case "edge-tts", "edge":
+		res, err := synthEdgeTTS(text, voice, speed, wavPath, metaPath)
+		if err == nil {
+			return res, nil
+		}
+		fmt.Fprintf(os.Stderr, "kintax warning: edge-tts failed (%v); falling back\n", err)
+		if _, lpErr := exec.LookPath("espeak-ng"); lpErr == nil {
+			if eRes, eErr := synthEspeak(text, "", speed, wavPath); eErr == nil {
+				return eRes, nil
+			}
+		}
+		return &TTSResult{Provider: "none"}, nil
+
+	case "openai-compat", "openai_compat", "kokoro":
+		baseURL := strings.TrimSpace(cfg.TTSBaseURL)
+		if baseURL == "" {
+			baseURL = strings.TrimSpace(os.Getenv("KINTAX_TTS_BASE_URL"))
+		}
+		if baseURL == "" {
+			baseURL = "https://api.openai.com/v1"
+		}
+		apiKey := config.ResolveKey(cfg.TTSAPIKey, "KINTAX_TTS_API_KEY", "OPENAI_API_KEY", "DEEPINFRA_API_KEY", "GROQ_API_KEY")
+		model := strings.TrimSpace(cfg.TTSModel)
+		if model == "" {
+			model = "tts-1"
+		}
+		return synthOpenAICompatTTS(text, voice, speed, baseURL, model, apiKey, wavPath)
+
 	case "elevenlabs":
 		apiKey := config.ResolveKey(cfg.ElevenAPIKey, "ELEVENLABS_API_KEY")
 		if apiKey == "" {
@@ -90,7 +126,7 @@ func SynthesizeTTS(text, voice string, speed float64, cfg *config.Config, cacheD
 		if apiKey == "" {
 			return &TTSResult{Provider: "none"}, nil
 		}
-		return synthOpenAITTS(text, voice, speed, apiKey, wavPath)
+		return synthOpenAICompatTTS(text, voice, speed, "https://api.openai.com/v1", "tts-1", apiKey, wavPath)
 
 	case "espeak-ng":
 		if _, err := exec.LookPath("espeak-ng"); err != nil {
@@ -207,22 +243,31 @@ func groupCharAlignmentToWords(chars []string, starts, ends []float64) []WordTim
 	return words
 }
 
-func synthOpenAITTS(text, voice string, speed float64, apiKey, wavPath string) (*TTSResult, error) {
+func synthOpenAICompatTTS(text, voice string, speed float64, baseURL, model, apiKey, wavPath string) (*TTSResult, error) {
 	if voice == "" {
 		voice = "alloy"
 	}
+	if model == "" {
+		model = "tts-1"
+	}
+	endpoint := strings.TrimRight(baseURL, "/")
+	if !strings.HasSuffix(endpoint, "/audio/speech") {
+		endpoint += "/audio/speech"
+	}
 	payload, _ := json.Marshal(map[string]any{
-		"model":           "tts-1",
+		"model":           model,
 		"input":           text,
 		"voice":           voice,
 		"speed":           speed,
-		"response_format": "wav",
+		"response_format": "mp3",
 	})
-	req, err := http.NewRequest(http.MethodPost, "https://api.openai.com/v1/audio/speech", bytes.NewReader(payload))
+	req, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(payload))
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+apiKey)
+	if apiKey != "" {
+		req.Header.Set("Authorization", "Bearer "+apiKey)
+	}
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := ttsHTTP.Do(req)
@@ -235,19 +280,24 @@ func synthOpenAITTS(text, voice string, speed float64, apiKey, wavPath string) (
 		return nil, err
 	}
 	if resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("openai tts HTTP %d: %s", resp.StatusCode, string(rawAudio))
+		return nil, fmt.Errorf("tts HTTP %d: %s", resp.StatusCode, string(rawAudio))
 	}
-	if err := decodeTo48kStereoWAV(rawAudio, "wav", wavPath); err != nil {
+	// Detect wav/mp3 automatically via empty format hint (ffmpeg probes header)
+	if err := decodeTo48kStereoWAV(rawAudio, "", wavPath); err != nil {
 		return nil, err
 	}
 	samples, err := ReadWAV(wavPath)
 	if err != nil {
 		return nil, err
 	}
+	provName := "openai-compat"
+	if strings.Contains(endpoint, "api.openai.com") {
+		provName = "openai"
+	}
 	return &TTSResult{
 		Samples:     samples,
 		DurationSec: float64(len(samples)) / SampleRate,
-		Provider:    "openai",
+		Provider:    provName,
 	}, nil
 }
 

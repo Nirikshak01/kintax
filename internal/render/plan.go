@@ -43,6 +43,7 @@ type BgmPlan struct {
 	Volume  float64
 	FadeIn  float64
 	FadeOut float64
+	BPM     float64
 }
 
 // VoicePlan configures scene voiceover narration.
@@ -51,6 +52,7 @@ type VoicePlan struct {
 	Voice       string
 	Speed       float64
 	Volume      float64
+	Pause       float64
 	DurationSec float64
 }
 
@@ -219,11 +221,16 @@ func buildScenePlan(idx int, sc *openui.ComponentValue, startSec float64, vp *Vi
 				speed = 1.0
 			}
 			estDur := EstimateSpeechDuration(text, speed)
+			pause := 0.25
+			if _, ok := comp.Props["pause"]; ok {
+				pause = math.Max(0, numProp(comp.Props, "pause", 0.25))
+			}
 			sp.Voices = append(sp.Voices, VoicePlan{
 				Text:        text,
 				Voice:       strProp(comp.Props, "voice", ""),
 				Speed:       speed,
 				Volume:      numProp(comp.Props, "volume", 1.0),
+				Pause:       pause,
 				DurationSec: estDur,
 			})
 		case "Sfx":
@@ -316,7 +323,11 @@ func EstimateCaptionCues(voices []VoicePlan) []CaptionWord {
 			})
 			cursor += d
 		}
-		cursor += 0.25
+		pause := vp.Pause
+		if pause < 0 {
+			pause = 0.25
+		}
+		cursor += pause
 	}
 	return cues
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"strings"
 )
 
 // VoiceClip is a 48kHz stereo voice track placed at StartSec on the master timeline.
@@ -20,18 +21,31 @@ type SFXEvent struct {
 	Sound    string
 	StartSec float64
 	Volume   float64
+	Samples  [][2]float64 // Optional pre-decoded real audio samples (e.g., from manifest CC0 packs)
 }
 
 // MixRequest configures a full video audio mixdown.
 type MixRequest struct {
 	TotalDurationSec float64
 	BgmTrack         string
+	BgmSamples       [][2]float64 // Optional pre-decoded real BGM samples
 	BgmVolume        float64
 	BgmFadeIn        float64
 	BgmFadeOut       float64
 	HasBgm           bool
 	Voices           []VoiceClip
+	VideoAudio       []VoiceClip // Real VideoClip audio tracks (mixed without triggering BGM speech ducking)
 	SFX              []SFXEvent
+}
+
+func shouldMicroVarySFX(name string) bool {
+	n := strings.ToLower(name)
+	for _, kw := range []string{"key", "click", "pop", "tick", "tap", "type", "switch", "hover"} {
+		if strings.Contains(n, kw) {
+			return true
+		}
+	}
+	return false
 }
 
 // MixToBuffer mixes BGM, voices (with ducking), and SFX into a limited 48kHz stereo buffer.
@@ -64,21 +78,40 @@ func MixToBuffer(req MixRequest) [][2]float64 {
 		}
 	}
 
-	// 2. BGM loop with fade-in, fade-out, and smooth ducking under voice.
+	// 1b. Real VideoClip audio tracks (mixed cleanly, does not trigger speech ducking).
+	for _, va := range req.VideoAudio {
+		if len(va.Samples) == 0 || va.Volume <= 0 {
+			continue
+		}
+		startIdx := int(math.Round(va.StartSec * SampleRate))
+		for i, s := range va.Samples {
+			pos := startIdx + i
+			if pos < 0 || pos >= totalSamples {
+				continue
+			}
+			mix[pos][0] += s[0] * va.Volume
+			mix[pos][1] += s[1] * va.Volume
+		}
+	}
+
+	// 2. BGM loop with fade-in, fade-out, and broadcast sidechain ducking under voice (35ms attack, 350ms release).
 	if req.HasBgm && req.BgmVolume > 0 {
-		loop := SynthesizeBGMLoop(req.BgmTrack)
+		loop := req.BgmSamples
+		if len(loop) == 0 {
+			loop = SynthesizeBGMLoop(req.BgmTrack)
+		}
 		loopLen := len(loop)
 		fadeInSamples := int(req.BgmFadeIn * SampleRate)
 		fadeOutSamples := int(req.BgmFadeOut * SampleRate)
 
 		duckGain := 1.0
-		attackCoeff := 1.0 - math.Exp(-1.0/(0.08*SampleRate))  // ~80ms duck attack
-		releaseCoeff := 1.0 - math.Exp(-1.0/(0.28*SampleRate)) // ~280ms duck release
+		attackCoeff := 1.0 - math.Exp(-1.0/(0.035*SampleRate))  // 35ms duck attack
+		releaseCoeff := 1.0 - math.Exp(-1.0/(0.350*SampleRate)) // 350ms duck release
 
 		for i := 0; i < totalSamples; i++ {
 			targetDuck := 1.0
 			if voiceActive[i] {
-				targetDuck = 0.30 // -10.5 dB under speech
+				targetDuck = 0.28 // ~ -11.0 dB under speech
 			}
 			if targetDuck < duckGain {
 				duckGain += attackCoeff * (targetDuck - duckGain)
@@ -105,14 +138,23 @@ func MixToBuffer(req MixRequest) [][2]float64 {
 		}
 	}
 
-	// 3. SFX events (cache synthesized buffers by canonical sound name).
+	// 3. SFX events (cache synthesized buffers by canonical sound name; apply deterministic micro-variation to UI clicks/keys/pops).
 	sfxCache := make(map[string][][2]float64)
-	for _, ev := range req.SFX {
-		canon := ResolveSFXName(ev.Sound)
-		buf, ok := sfxCache[canon]
-		if !ok {
-			buf = SynthesizeSFX(canon)
-			sfxCache[canon] = buf
+	for idx, ev := range req.SFX {
+		var buf [][2]float64
+		if len(ev.Samples) > 0 {
+			buf = ev.Samples
+		} else {
+			canon := ResolveSFXName(ev.Sound)
+			cached, ok := sfxCache[canon]
+			if !ok {
+				cached = SynthesizeSFX(canon)
+				sfxCache[canon] = cached
+			}
+			buf = cached
+		}
+		if shouldMicroVarySFX(ev.Sound) {
+			buf = ApplyMicroVariation(buf, "kintax-sfx-var", ev.Sound, fmt.Sprintf("%d-%.4f", idx, ev.StartSec))
 		}
 		vol := ev.Volume
 		if vol <= 0 {

@@ -27,13 +27,39 @@ func PrepareAudioAndCredits(plan *VideoPlan, cfg *config.Config, cacheDir string
 	var voiceClips []audio.VoiceClip
 	var sfxEvents []audio.SFXEvent
 
+	var bgmSamples [][2]float64
 	if plan.Music != nil {
-		credits = append(credits, assets.AssetCredit{
-			Kind:        "bgm",
-			Name:        plan.Music.Track,
-			License:     "MIT (KINTAX procedural synth audio)",
-			Attribution: "Synthesized offline by KINTAX",
-		})
+		if path, meta, cr, err := assets.ResolveManifestBGM(plan.Music.Track, cacheDir, plan.Offline); err == nil && path != "" {
+			if pcm, dErr := audio.DecodeAudioToPCM(path); dErr == nil && len(pcm) > 0 {
+				bgmSamples = pcm
+				if meta != nil && meta.BPM != nil && *meta.BPM > 0 {
+					plan.Music.BPM = float64(*meta.BPM)
+				}
+				if cr != nil {
+					credits = append(credits, *cr)
+				}
+			}
+		}
+		if len(bgmSamples) == 0 {
+			if plan.Music.BPM <= 0 {
+				plan.Music.BPM = defaultSynthBPM(plan.Music.Track)
+			}
+			credits = append(credits, assets.AssetCredit{
+				Kind:        "bgm",
+				Name:        plan.Music.Track,
+				License:     "MIT (KINTAX procedural synth audio)",
+				Attribution: "Synthesized offline by KINTAX",
+			})
+		}
+	}
+
+	effectiveCfg := cfg
+	if plan.Offline && effectiveCfg != nil {
+		cp := *effectiveCfg
+		if cp.TTSProvider == "edge-tts" || cp.TTSProvider == "edge" || cp.TTSProvider == "elevenlabs" || cp.TTSProvider == "openai" || cp.TTSProvider == "openai-compat" {
+			cp.TTSProvider = "none"
+		}
+		effectiveCfg = &cp
 	}
 
 	// Process voices & recalculate auto scene durations if TTS produced actual audio.
@@ -47,7 +73,7 @@ func PrepareAudioAndCredits(plan *VideoPlan, cfg *config.Config, cacheDir string
 		var actualCues []CaptionWord
 
 		for _, vp := range sc.Voices {
-			ttsRes, err := audio.SynthesizeTTS(vp.Text, vp.Voice, vp.Speed, cfg, cacheDir)
+			ttsRes, err := audio.SynthesizeTTS(vp.Text, vp.Voice, vp.Speed, effectiveCfg, cacheDir)
 			if err == nil && ttsRes != nil && len(ttsRes.Samples) > 0 {
 				startAbs := sc.StartSec + voiceCursor
 				endAbs := startAbs + ttsRes.DurationSec
@@ -90,7 +116,11 @@ func PrepareAudioAndCredits(plan *VideoPlan, cfg *config.Config, cacheDir string
 						}
 					}
 				}
-				voiceCursor += ttsRes.DurationSec + 0.25
+				pause := vp.Pause
+				if pause < 0 {
+					pause = 0.25
+				}
+				voiceCursor += ttsRes.DurationSec + pause
 				if voiceCursor > maxVoiceEnd {
 					maxVoiceEnd = voiceCursor
 				}
@@ -104,31 +134,19 @@ func PrepareAudioAndCredits(plan *VideoPlan, cfg *config.Config, cacheDir string
 			sc.DurationSec = maxVoiceEnd + 0.35
 		}
 
-		// Explicit Sfx components
+		// Explicit Sfx components (try manifest CC0 packs/direct first, fall back to offline DSP/synth)
 		for _, sx := range sc.Sfx {
-			sfxEvents = append(sfxEvents, audio.SFXEvent{
-				Sound:    sx.Sound,
-				StartSec: sc.StartSec + math.Max(0, sx.At),
-				Volume:   sx.Volume,
-			})
-			credits = append(credits, assets.AssetCredit{
-				Kind:        "sfx",
-				Name:        audio.ResolveSFXName(sx.Sound),
-				License:     "MIT (KINTAX procedural synth SFX)",
-				Attribution: "Synthesized offline by KINTAX",
-			})
+			ev, cr := resolveSFXEvent(sx.Sound, sc.StartSec+math.Max(0, sx.At), sx.Volume, cacheDir, plan.Offline, false)
+			sfxEvents = append(sfxEvents, ev)
+			credits = append(credits, cr)
 		}
 
 		// Auto-triggered SFX from Cursor clicks & typing components
 		autoSFX := collectAutoComponentSFX(sc)
-		for _, ev := range autoSFX {
+		for _, rawEv := range autoSFX {
+			ev, cr := resolveSFXEvent(rawEv.Sound, rawEv.StartSec, rawEv.Volume, cacheDir, plan.Offline, true)
 			sfxEvents = append(sfxEvents, ev)
-			credits = append(credits, assets.AssetCredit{
-				Kind:        "sfx",
-				Name:        ev.Sound + " (auto-triggered)",
-				License:     "MIT (KINTAX procedural synth SFX)",
-				Attribution: "Synthesized offline by KINTAX",
-			})
+			credits = append(credits, cr)
 		}
 
 		// Collect visual asset credits (Icon, Emoji, Image)
@@ -156,6 +174,7 @@ func PrepareAudioAndCredits(plan *VideoPlan, cfg *config.Config, cacheDir string
 	if plan.Music != nil {
 		req.HasBgm = true
 		req.BgmTrack = plan.Music.Track
+		req.BgmSamples = bgmSamples
 		req.BgmVolume = plan.Music.Volume
 		req.BgmFadeIn = plan.Music.FadeIn
 		req.BgmFadeOut = plan.Music.FadeOut
@@ -296,4 +315,48 @@ func collectVisualCredits(comps []*openui.ComponentValue) []assets.AssetCredit {
 		}
 	}
 	return out
+}
+
+func resolveSFXEvent(sound string, startSec, volume float64, cacheDir string, offline, auto bool) (audio.SFXEvent, assets.AssetCredit) {
+	ev := audio.SFXEvent{
+		Sound:    sound,
+		StartSec: startSec,
+		Volume:   volume,
+	}
+	if path, cr, err := assets.ResolveManifestSFX(sound, cacheDir, offline); err == nil && path != "" {
+		if pcm, dErr := audio.DecodeAudioToPCM(path); dErr == nil && len(pcm) > 0 {
+			ev.Samples = pcm
+			if cr != nil {
+				if auto {
+					cp := *cr
+					cp.Name += " (auto-triggered)"
+					return ev, cp
+				}
+				return ev, *cr
+			}
+		}
+	}
+	name := audio.ResolveSFXName(sound)
+	if auto {
+		name += " (auto-triggered)"
+	}
+	return ev, assets.AssetCredit{
+		Kind:        "sfx",
+		Name:        name,
+		License:     "MIT (KINTAX procedural synth SFX)",
+		Attribution: "Synthesized offline by KINTAX",
+	}
+}
+
+func defaultSynthBPM(track string) float64 {
+	switch strings.ToLower(strings.TrimSpace(track)) {
+	case "ambient-drift":
+		return 80
+	case "focus-beat":
+		return 110
+	case "minimal-arp":
+		return 124
+	default:
+		return 120
+	}
 }

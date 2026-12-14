@@ -14,8 +14,11 @@ type Config struct {
 	LLMModel    string `json:"llm_model,omitempty"`
 	LLMAPIKey   string `json:"llm_api_key,omitempty"`
 
-	TTSProvider  string `json:"tts_provider,omitempty"`  // elevenlabs, openai, espeak-ng, none
+	TTSProvider  string `json:"tts_provider,omitempty"`  // edge-tts, openai-compat, elevenlabs, openai, espeak-ng, none
 	TTSVoice     string `json:"tts_voice,omitempty"`
+	TTSBaseURL   string `json:"tts_base_url,omitempty"`
+	TTSAPIKey    string `json:"tts_api_key,omitempty"`
+	TTSModel     string `json:"tts_model,omitempty"`
 	ElevenAPIKey string `json:"elevenlabs_api_key,omitempty"`
 	OpenAIAPIKey string `json:"openai_api_key,omitempty"`
 
@@ -44,7 +47,7 @@ func Load() (*Config, error) {
 	if err != nil {
 		if os.IsNotExist(err) {
 			return &Config{
-				TTSProvider:        "none",
+				TTSProvider:        "edge-tts",
 				TranscribeProvider: "estimated",
 			}, nil
 		}
@@ -55,7 +58,7 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	if cfg.TTSProvider == "" {
-		cfg.TTSProvider = "none"
+		cfg.TTSProvider = "edge-tts"
 	}
 	if cfg.TranscribeProvider == "" {
 		cfg.TranscribeProvider = "estimated"
@@ -105,6 +108,9 @@ func (c *Config) Redacted() map[string]any {
 		"llm_api_key":         mask(ResolveKey(c.LLMAPIKey, "KINTAX_LLM_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY")),
 		"tts_provider":        c.TTSProvider,
 		"tts_voice":           c.TTSVoice,
+		"tts_base_url":        c.TTSBaseURL,
+		"tts_model":           c.TTSModel,
+		"tts_api_key":         mask(ResolveKey(c.TTSAPIKey, "KINTAX_TTS_API_KEY")),
 		"elevenlabs_api_key":  mask(ResolveKey(c.ElevenAPIKey, "ELEVENLABS_API_KEY")),
 		"openai_api_key":      mask(ResolveKey(c.OpenAIAPIKey, "OPENAI_API_KEY")),
 		"transcribe_provider": c.TranscribeProvider,

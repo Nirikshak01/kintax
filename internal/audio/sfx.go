@@ -22,7 +22,19 @@ var SFXNames = []string{
 	"glitch", "glitch-short",
 }
 
-// ResolveSFXName normalizes aliases to one of the 20 built-in SFX names.
+// DSPRecipeNames lists the 8 manifest procedural DSP SFX recipe IDs.
+var DSPRecipeNames = []string{
+	"dsp_bubble_pop",
+	"dsp_hover_tick",
+	"dsp_sub_boom",
+	"dsp_air_whoosh",
+	"dsp_countdown_beep",
+	"dsp_radar_ping",
+	"dsp_success_chord",
+	"dsp_tape_stop",
+}
+
+// ResolveSFXName normalizes aliases to one of the 20 built-in SFX names or 8 DSP recipe IDs.
 func ResolveSFXName(name string) string {
 	n := strings.ToLower(strings.TrimSpace(name))
 	switch n {
@@ -34,6 +46,12 @@ func ResolveSFXName(name string) string {
 		return "ding"
 	case "impact", "boom":
 		return "hit"
+	}
+	norm := strings.ReplaceAll(n, "-", "_")
+	for _, dsp := range DSPRecipeNames {
+		if norm == dsp {
+			return dsp
+		}
 	}
 	for _, valid := range SFXNames {
 		if n == valid {
@@ -98,6 +116,22 @@ func SynthesizeSFX(name string) [][2]float64 {
 		return synthGlitch(0.24, 0.55, rng)
 	case "glitch-short":
 		return synthGlitch(0.11, 0.50, rng)
+	case "dsp_bubble_pop":
+		return synthDSPBubblePop()
+	case "dsp_hover_tick":
+		return synthDSPHoverTick(rng)
+	case "dsp_sub_boom":
+		return synthDSPSubBoom()
+	case "dsp_air_whoosh":
+		return synthDSPAirWhoosh(rng)
+	case "dsp_countdown_beep":
+		return synthDSPCountdownBeep()
+	case "dsp_radar_ping":
+		return synthDSPRadarPing()
+	case "dsp_success_chord":
+		return synthDSPSuccessChord()
+	case "dsp_tape_stop":
+		return synthDSPTapeStop()
 	default:
 		return synthToneBurst(0.045, 1650, 520, 0.5)
 	}
@@ -296,6 +330,188 @@ func synthGlitch(dur, amp float64, rng interface{ Float64() float64 }) [][2]floa
 		}
 		s *= env * amp
 		out[i] = [2]float64{s, -s * 0.7}
+	}
+	return out
+}
+
+func synthDSPBubblePop() [][2]float64 {
+	// Sine pitch sweep 180Hz->580Hz over 45ms, exp decay tau=18ms, 2ms attack
+	const dur = 0.09
+	n := int(dur * SampleRate)
+	out := make([][2]float64, n)
+	phase := 0.0
+	for i := 0; i < n; i++ {
+		t := float64(i) / SampleRate
+		p := math.Min(1.0, t/0.045)
+		freq := 180.0 + (580.0-180.0)*p
+		phase += 2 * math.Pi * freq / SampleRate
+		att := math.Min(1.0, t/0.002)
+		env := att * math.Exp(-t/0.018)
+		s := math.Sin(phase) * env * 0.68
+		out[i] = [2]float64{s, s}
+	}
+	return out
+}
+
+func synthDSPHoverTick(rng interface{ Float64() float64 }) [][2]float64 {
+	// Bandpass-filtered white noise burst (fc=3200Hz, Q=4.0), 12ms exp decay
+	const dur = 0.06
+	n := int(dur * SampleRate)
+	out := make([][2]float64, n)
+	w0 := 2 * math.Pi * 3200.0 / SampleRate
+	alpha := math.Sin(w0) / (2 * 4.0)
+	b0, b2 := alpha, -alpha
+	a0, a1, a2 := 1+alpha, -2*math.Cos(w0), 1-alpha
+	var x1, x2, y1, y2 float64
+	for i := 0; i < n; i++ {
+		t := float64(i) / SampleRate
+		x0 := rng.Float64()*2 - 1
+		y0 := (b0*x0 + b2*x2 - a1*y1 - a2*y2) / a0
+		x2, x1 = x1, x0
+		y2, y1 = y1, y0
+		env := math.Exp(-t / 0.012)
+		s := math.Tanh(y0*1.8) * env * 0.55
+		out[i] = [2]float64{s, s}
+	}
+	return out
+}
+
+func synthDSPSubBoom() [][2]float64 {
+	// Sine pitch drop 110Hz->38Hz over 120ms + soft-clip, 850ms exp release
+	const dur = 0.90
+	n := int(dur * SampleRate)
+	out := make([][2]float64, n)
+	phase := 0.0
+	for i := 0; i < n; i++ {
+		t := float64(i) / SampleRate
+		freq := 38.0 + (110.0-38.0)*math.Exp(-t/0.045)
+		phase += 2 * math.Pi * freq / SampleRate
+		env := math.Min(1.0, t/0.004) * math.Exp(-t/0.24)
+		s := math.Tanh(math.Sin(phase)*1.35) * env * 0.85
+		out[i] = [2]float64{s, s}
+	}
+	return out
+}
+
+func synthDSPAirWhoosh(rng interface{ Float64() float64 }) [][2]float64 {
+	// Stereo pink-ish noise through bandpass sweep 250Hz->2800Hz->400Hz + Hann envelope
+	const dur = 0.42
+	n := int(dur * SampleRate)
+	out := make([][2]float64, n)
+	var b0L, b1L, b0R, b1R, bpL, bpR float64
+	for i := 0; i < n; i++ {
+		p := float64(i) / float64(n)
+		hann := 0.5 * (1 - math.Cos(2*math.Pi*p))
+		fc := 250.0 + 2550.0*math.Sin(math.Pi*p)
+		if p > 0.5 {
+			fc = 400.0 + 2400.0*math.Sin(math.Pi*p)
+		}
+		alpha := math.Min(0.85, 2*math.Pi*fc/SampleRate)
+		wL, wR := rng.Float64()*2-1, rng.Float64()*2-1
+		b0L = 0.92*b0L + 0.08*wL
+		b1L = 0.70*b1L + 0.30*b0L
+		b0R = 0.92*b0R + 0.08*wR
+		b1R = 0.70*b1R + 0.30*b0R
+		bpL += alpha * (b1L - bpL)
+		bpR += alpha * (b1R - bpR)
+		panL := 0.9 - 0.3*p
+		panR := 0.6 + 0.3*p
+		out[i] = [2]float64{bpL * hann * panL * 0.9, bpR * hann * panR * 0.9}
+	}
+	return out
+}
+
+func synthDSPCountdownBeep() [][2]float64 {
+	// Pure 880Hz sine (120ms) x3 + 1760Hz final beep (300ms), 4ms Hann fades
+	const dur = 1.65
+	n := int(dur * SampleRate)
+	out := make([][2]float64, n)
+	beeps := []struct {
+		at, d, freq float64
+	}{
+		{0.0, 0.12, 880},
+		{0.45, 0.12, 880},
+		{0.90, 0.12, 880},
+		{1.35, 0.30, 1760},
+	}
+	for _, b := range beeps {
+		start := int(b.at * SampleRate)
+		cnt := int(b.d * SampleRate)
+		fade := int(0.004 * SampleRate)
+		for i := 0; i < cnt && start+i < n; i++ {
+			t := float64(i) / SampleRate
+			env := 1.0
+			if i < fade {
+				env = 0.5 * (1 - math.Cos(math.Pi*float64(i)/float64(fade)))
+			} else if cnt-i < fade {
+				env = 0.5 * (1 - math.Cos(math.Pi*float64(cnt-i)/float64(fade)))
+			}
+			s := math.Sin(2*math.Pi*b.freq*t) * env * 0.55
+			out[start+i][0] += s
+			out[start+i][1] += s
+		}
+	}
+	return out
+}
+
+func synthDSPRadarPing() [][2]float64 {
+	// 1320Hz sine + subtle 2640Hz 2nd harmonic (-18dB), 5ms attack, 900ms exp decay
+	const dur = 0.95
+	n := int(dur * SampleRate)
+	out := make([][2]float64, n)
+	h2Gain := math.Pow(10.0, -18.0/20.0)
+	for i := 0; i < n; i++ {
+		t := float64(i) / SampleRate
+		att := math.Min(1.0, t/0.005)
+		env := att * math.Exp(-t/0.26)
+		s := (math.Sin(2*math.Pi*1320*t) + h2Gain*math.Sin(2*math.Pi*2640*t)) * env * 0.58
+		out[i] = [2]float64{s, s}
+	}
+	return out
+}
+
+func synthDSPSuccessChord() [][2]float64 {
+	// Arpeggiated C5-E5-G5-C6 triangle+sine bells staggered by 55ms, 600ms release
+	freqs := []float64{523.25, 659.25, 783.99, 1046.50}
+	const dur = 0.85
+	n := int(dur * SampleRate)
+	out := make([][2]float64, n)
+	for idx, f := range freqs {
+		start := int(float64(idx) * 0.055 * SampleRate)
+		for i := start; i < n; i++ {
+			t := float64(i-start) / SampleRate
+			att := math.Min(1.0, t/0.005)
+			env := att * math.Exp(-t/0.22)
+			tri := 2.0/math.Pi*math.Asin(math.Sin(2*math.Pi*f*t))
+			s := (0.65*math.Sin(2*math.Pi*f*t) + 0.35*tri) * env * 0.32
+			panL := 0.85 - 0.1*float64(idx)
+			panR := 0.55 + 0.1*float64(idx)
+			out[i][0] += s * panL
+			out[i][1] += s * panR
+		}
+	}
+	return out
+}
+
+func synthDSPTapeStop() [][2]float64 {
+	// Linearly decelerate playback rate multiplier 1.0->0.05 over 450ms + LPF 12kHz->600Hz
+	const dur = 0.45
+	n := int(dur * SampleRate)
+	out := make([][2]float64, n)
+	phase := 0.0
+	lp := 0.0
+	for i := 0; i < n; i++ {
+		p := float64(i) / float64(n)
+		mult := 1.0 - 0.95*p
+		freq := 330.0 * mult
+		phase += 2 * math.Pi * freq / SampleRate
+		raw := 0.65*math.Sin(phase) + 0.35*math.Sin(phase*1.5)
+		lpf := 12000.0 - 11400.0*p
+		alpha := math.Min(0.95, 2*math.Pi*lpf/SampleRate)
+		lp += alpha * (raw - lp)
+		env := 1.0 - p*p
+		s := lp * env * 0.62
+		out[i] = [2]float64{s, s}
 	}
 	return out
 }
