@@ -63,17 +63,41 @@ var ProComponentNames = []string{
 	"VideoClip",
 }
 
+// GraphicPrimitiveNames lists the v0.1.0 EGAKU-style drawable primitives and compositor layers.
+var GraphicPrimitiveNames = []string{
+	"DefGrad",
+	"MeshBg",
+	"PatternRect",
+	"GlassRect",
+	"Frame",
+	"Pill",
+	"Divider",
+	"Barcode",
+	"Group",
+	"Rect",
+	"Circle",
+	"Ellipse",
+	"Star",
+	"Polygon",
+	"Line",
+	"Path",
+	"Text",
+}
+
 // BuildSpec constructs KINTAX's official OpenUI 1.0 LibrarySpec.
 func BuildSpec() *openui.LibrarySpec {
 	propsMap := openui.NewOrderedMap[*openui.SchemaNode]()
 	defsMap := openui.NewOrderedMap[*openui.SchemaNode]()
 	compsMap := openui.NewOrderedMap[openui.ComponentEntry]()
 
-	visualRefs := make([]*openui.SchemaNode, 0, len(VisualComponentNames)+len(ProComponentNames))
+	visualRefs := make([]*openui.SchemaNode, 0, len(VisualComponentNames)+len(ProComponentNames)+len(GraphicPrimitiveNames))
 	for _, n := range VisualComponentNames {
 		visualRefs = append(visualRefs, &openui.SchemaNode{Ref: "#/$defs/" + n})
 	}
 	for _, n := range ProComponentNames {
+		visualRefs = append(visualRefs, &openui.SchemaNode{Ref: "#/$defs/" + n})
+	}
+	for _, n := range GraphicPrimitiveNames {
 		visualRefs = append(visualRefs, &openui.SchemaNode{Ref: "#/$defs/" + n})
 	}
 	sceneChildRefs := append([]*openui.SchemaNode{}, visualRefs...)
@@ -141,10 +165,13 @@ func BuildSpec() *openui.LibrarySpec {
 		[][2]any{
 			{"children", arrOf(&openui.SchemaNode{AnyOf: sceneChildRefs})},
 			{"duration", anyOf(num(), str())},
-			{"transition", enumStr("cut", "fade", "wipe-left", "wipe-right", "zoom-in", "zoom-out", "slide-up", "slide-left")},
+			{"transition", enumStr("cut", "fade", "wipe-left", "wipe-right", "wipe-diagonal", "zoom-in", "zoom-out", "zoom-through", "rack-focus", "slide-up", "slide-left")},
 			{"camera", enumStr("none", "static", "zoom-in", "zoom-out", "pan-left", "pan-right", "shake")},
 			{"bg", str()},
 			{"layout", enumStr("auto", "stack", "overlay", "split")},
+			{"designW", num()},
+			{"designH", num()},
+			{"designFit", enumStr("fit", "cover", "letterbox")},
 		},
 		[]string{"children"},
 	)
@@ -709,9 +736,296 @@ func BuildSpec() *openui.LibrarySpec {
 		[]string{"device", "children"},
 	)
 
+	// EGAKU-Style Graphic Primitives & Compositor (v0.1.0)
+	blendSchema := func() *openui.SchemaNode {
+		return enumStr("normal", "screen", "multiply", "add", "overlay")
+	}
+	kfAnimSchema := func() *openui.SchemaNode {
+		obj := &openui.SchemaNode{Type: "object"}
+		return anyOf(str(), obj, arrOf(obj))
+	}
+	gradRefSchema := func() *openui.SchemaNode {
+		return anyOf(str(), &openui.SchemaNode{Ref: "#/$defs/DefGrad"})
+	}
+
+	addComp("DefGrad", "Defines a linear or radial multi-stop gradient fill.",
+		[][2]any{
+			{"type", enumStr("linear", "radial")},
+			{"colors", arrOf(str())},
+			{"angle", num()},
+			{"cx", num()},
+			{"cy", num()},
+			{"r", num()},
+		},
+		[]string{"type", "colors"},
+	)
+
+	addComp("MeshBg", "Smooth multi-point radial blurred color mesh background with slow organic drift.",
+		[][2]any{
+			{"colors", arrOf(str())},
+			{"flowSpeed", num()},
+			{"base", str()},
+			{"opacity", num()},
+		},
+		[]string{"colors"},
+	)
+
+	addComp("PatternRect", "Repeating vector pattern fill (dots, hairline_grid, stripes) inside a rectangle or full scene.",
+		[][2]any{
+			{"pattern", enumStr("dots", "hairline_grid", "stripes")},
+			{"x", num()},
+			{"y", num()},
+			{"w", num()},
+			{"h", num()},
+			{"color", str()},
+			{"opacity", num()},
+			{"spacing", num()},
+			{"strokeWidth", num()},
+			{"angle", num()},
+			{"anim", kfAnimSchema()},
+		},
+		[]string{"pattern"},
+	)
+
+	addComp("GlassRect", "Frosted-glass backdrop blur container with subtle tint and 1px inner highlight border.",
+		[][2]any{
+			{"x", num()},
+			{"y", num()},
+			{"w", num()},
+			{"h", num()},
+			{"radius", num()},
+			{"blur", num()},
+			{"tint", str()},
+			{"tintAlpha", num()},
+			{"borderAlpha", num()},
+			{"anim", kfAnimSchema()},
+		},
+		[]string{"x", "y", "w", "h"},
+	)
+
+	addComp("Frame", "Editorial corner-bracket or border frame.",
+		[][2]any{
+			{"x", num()},
+			{"y", num()},
+			{"w", num()},
+			{"h", num()},
+			{"style", enumStr("corners", "border", "double")},
+			{"color", str()},
+			{"strokeWidth", num()},
+			{"cornerLen", num()},
+			{"radius", num()},
+			{"anim", kfAnimSchema()},
+		},
+		[]string{"x", "y", "w", "h"},
+	)
+
+	addComp("Pill", "Compact typographic pill badge at design coordinates.",
+		[][2]any{
+			{"text", str()},
+			{"x", num()},
+			{"y", num()},
+			{"bg", str()},
+			{"color", str()},
+			{"font", enumStr("condensed", "sans", "mono", "serif", "doto")},
+			{"size", num()},
+			{"padX", num()},
+			{"padY", num()},
+			{"radius", num()},
+			{"borderColor", str()},
+			{"anim", kfAnimSchema()},
+		},
+		[]string{"text", "x", "y"},
+	)
+
+	addComp("Divider", "Crisp solid, double, or dashed vector rule between two points.",
+		[][2]any{
+			{"x1", num()},
+			{"y1", num()},
+			{"x2", num()},
+			{"y2", num()},
+			{"style", enumStr("solid", "double", "dashed")},
+			{"color", str()},
+			{"strokeWidth", num()},
+			{"gap", num()},
+			{"anim", kfAnimSchema()},
+		},
+		[]string{"x1", "y1", "x2", "y2"},
+	)
+
+	addComp("Barcode", "Editorial graphic barcode motif with optional label.",
+		[][2]any{
+			{"x", num()},
+			{"y", num()},
+			{"w", num()},
+			{"h", num()},
+			{"code", str()},
+			{"color", str()},
+			{"showText", boolN()},
+			{"anim", kfAnimSchema()},
+		},
+		[]string{"x", "y", "w", "h"},
+	)
+
+	addComp("Group", "Hierarchical transform container (x, y, rot, scale, op, blend, stagger, anim) for child primitives.",
+		[][2]any{
+			{"children", arrOf(&openui.SchemaNode{AnyOf: visualRefs})},
+			{"x", num()},
+			{"y", num()},
+			{"rot", num()},
+			{"scale", num()},
+			{"op", num()},
+			{"blend", blendSchema()},
+			{"stagger", num()},
+			{"anim", kfAnimSchema()},
+		},
+		[]string{"children"},
+	)
+
+	addComp("Rect", "Drawable rectangle with optional gradient, stroke, radius, rotation, blend, and keyframe anim.",
+		[][2]any{
+			{"x", num()},
+			{"y", num()},
+			{"w", num()},
+			{"h", num()},
+			{"fill", str()},
+			{"stroke", str()},
+			{"strokeWidth", num()},
+			{"radius", num()},
+			{"grad", gradRefSchema()},
+			{"op", num()},
+			{"rot", num()},
+			{"blend", blendSchema()},
+			{"anim", kfAnimSchema()},
+		},
+		[]string{"x", "y", "w", "h"},
+	)
+
+	addComp("Circle", "Drawable circle with optional gradient, stroke, blend, and keyframe anim.",
+		[][2]any{
+			{"cx", num()},
+			{"cy", num()},
+			{"r", num()},
+			{"fill", str()},
+			{"stroke", str()},
+			{"strokeWidth", num()},
+			{"grad", gradRefSchema()},
+			{"op", num()},
+			{"blend", blendSchema()},
+			{"anim", kfAnimSchema()},
+		},
+		[]string{"cx", "cy", "r"},
+	)
+
+	addComp("Ellipse", "Drawable ellipse with optional gradient, stroke, rotation, blend, and keyframe anim.",
+		[][2]any{
+			{"cx", num()},
+			{"cy", num()},
+			{"rx", num()},
+			{"ry", num()},
+			{"fill", str()},
+			{"stroke", str()},
+			{"strokeWidth", num()},
+			{"grad", gradRefSchema()},
+			{"op", num()},
+			{"rot", num()},
+			{"blend", blendSchema()},
+			{"anim", kfAnimSchema()},
+		},
+		[]string{"cx", "cy", "rx", "ry"},
+	)
+
+	addComp("Star", "Drawable starburst or N-point star with optional continuous spin.",
+		[][2]any{
+			{"cx", num()},
+			{"cy", num()},
+			{"rOuter", num()},
+			{"rInner", num()},
+			{"points", num()},
+			{"fill", str()},
+			{"stroke", str()},
+			{"strokeWidth", num()},
+			{"rot", num()},
+			{"spin", num()},
+			{"op", num()},
+			{"blend", blendSchema()},
+			{"anim", kfAnimSchema()},
+		},
+		[]string{"cx", "cy", "rOuter"},
+	)
+
+	addComp("Polygon", "Drawable regular N-sided polygon with optional continuous spin.",
+		[][2]any{
+			{"cx", num()},
+			{"cy", num()},
+			{"r", num()},
+			{"sides", num()},
+			{"fill", str()},
+			{"stroke", str()},
+			{"strokeWidth", num()},
+			{"rot", num()},
+			{"spin", num()},
+			{"op", num()},
+			{"blend", blendSchema()},
+			{"anim", kfAnimSchema()},
+		},
+		[]string{"cx", "cy", "r"},
+	)
+
+	addComp("Line", "Drawable vector line between (x1,y1) and (x2,y2).",
+		[][2]any{
+			{"x1", num()},
+			{"y1", num()},
+			{"x2", num()},
+			{"y2", num()},
+			{"color", str()},
+			{"strokeWidth", num()},
+			{"cap", enumStr("round", "butt", "square")},
+			{"op", num()},
+			{"anim", kfAnimSchema()},
+		},
+		[]string{"x1", "y1", "x2", "y2"},
+	)
+
+	addComp("Path", "Drawable SVG path with animated trim (0->1), fill, stroke, and keyframe anim.",
+		[][2]any{
+			{"d", str()},
+			{"x", num()},
+			{"y", num()},
+			{"scale", num()},
+			{"fill", str()},
+			{"stroke", str()},
+			{"strokeWidth", num()},
+			{"trim", num()},
+			{"op", num()},
+			{"blend", blendSchema()},
+			{"anim", kfAnimSchema()},
+		},
+		[]string{"d"},
+	)
+
+	addComp("Text", "Precision typographic primitive with font style (condensed|sans|mono|serif|doto), tracking, weight, align, and rotation.",
+		[][2]any{
+			{"text", str()},
+			{"x", num()},
+			{"y", num()},
+			{"font", enumStr("condensed", "sans", "mono", "serif", "doto")},
+			{"size", num()},
+			{"weight", enumStr("400", "600", "700")},
+			{"color", str()},
+			{"tracking", num()},
+			{"lineHeight", num()},
+			{"align", enumStr("left", "center", "right")},
+			{"rot", num()},
+			{"maxW", num()},
+			{"op", num()},
+			{"anim", kfAnimSchema()},
+		},
+		[]string{"text", "x", "y"},
+	)
+
 	spec := &openui.LibrarySpec{
 		ID:      "kintax",
-		Version: "0.0.2",
+		Version: "0.1.0",
 		Root:    "Video",
 		Schema: &openui.RootSchema{
 			Properties: propsMap,
@@ -743,6 +1057,10 @@ func BuildSpec() *openui.LibrarySpec {
 				Name:       "Studio Pro & Motion",
 				Components: []string{"CameraFocus", "MaskText", "CipherText", "MarkerHighlight", "WordMorph", "NodeGraph", "Odometer", "AreaChart", "DonutChart", "SplitBar", "BentoGrid", "CodeDiff", "CompareSlider", "ZoomLens", "DeviceFrame"},
 			},
+			{
+				Name:       "Graphic Primitives & Compositor",
+				Components: GraphicPrimitiveNames,
+			},
 		},
 	}
 
@@ -767,7 +1085,7 @@ func DefaultPromptOptions() openui.PromptOptions {
 	return openui.PromptOptions{
 		BuiltinFunctions: true,
 		InlineMode:       false,
-		Preamble:         "You are writing KINTAX OpenUI Lang 1.0 programs to generate deterministic motion-graphics videos.",
+		Preamble:         "You are writing KINTAX v0.1.0 OpenUI Lang 1.0 programs to generate deterministic Jitter/Swiss/Bauhaus motion-graphics and hybrid videos.",
 		Examples: []string{
 			`root = Video([intro, proof], music, "16:9", 30)
 music = Bgm("tech-pulse", 0.2)
@@ -778,11 +1096,23 @@ voice = Voice("Ship videos in ten lines.")
 hit = Sfx("whoosh-fast", 0.0)
 proof = Scene([stat], 4, "slide-up")
 stat = BigStat("60s", "from one file", "center")`,
+			`root = Video([s1, s2], music, "16:9", 30, "#ff2d6e", "#070912", "linear-dark", true)
+music = Bgm("tech-pulse", 0.22, 0.3, 0.8)
+s1 = Scene([mesh, grid, glass, tag, slam, boom], 3.0, "cut", "static", null, "overlay", 1280, 720, "fit")
+mesh = MeshBg(["#ff2d6e", "#6366f1", "#06b6d4"], 1.2, "#070912")
+grid = PatternRect("hairline_grid", 0, 0, 1280, 720, "#ffffff", 0.07, 48, 1)
+glass = GlassRect(180, 150, 920, 420, 24, 18, "#0b0f1c", 0.38, 0.30, "snappy")
+tag = Pill("MOTION ENGINE", 640, 225, "#ff2d6e", "#ffffff", "mono", 14)
+slam = Text("SHIBUYA PULSE", 640, 355, "condensed", 96, "700", "#ffffff", 0.08, 1.05, "center", 0, 860, 1.0, {prop: "dy", from: 40, to: 0, dur: 0.45, ease: "easeOutExpo"})
+boom = Sfx("dsp_sub_boom", 0.0, 0.85)
+s2 = Scene([mesh, star, endTxt], 2.8, "zoom-through", "static", null, "overlay", 1280, 720, "fit")
+star = Star(640, 220, 40, 16, 8, "#22d3ee", null, 0, 0, 72)
+endTxt = Text("PURE GO", 640, 380, "condensed", 88, "700", "#ffffff", 0.08, 1.05, "center", 0, 800, 1.0, "snappy")`,
 		},
 		AdditionalRules: []string{
-			"Do not invent raw pixel coordinates; use anchors (center, top, bottom, left, right, top-left, etc.).",
-			"Keep text concise so titles and stats breathe inside safe margins across 16:9, 9:16, and 1:1.",
-			"Use monochrome black/white with at most one accent color unless the user requests specific colors.",
+			"For Anchor-based scenes (KineticText, BigStat, BentoGrid, DeviceFrame), use anchors (center, top, bottom, left, right) instead of raw pixels.",
+			"For EGAKU graphic-primitive scenes (MeshBg, PatternRect, GlassRect, Rect, Circle, Star, Polygon, Path, Text, Group), set designW=1280, designH=720, designFit=\"fit\" on Scene so coordinates auto-scale across 16:9, 9:16, and 1:1.",
+			"Keep each scene concise (< 50 lines) with layered MeshBg/PatternRect/GlassRect, condensed/serif/mono typography with tracking, and velocity-matched transitions (zoom-through, rack-focus, wipe-diagonal).",
 		},
 	}
 }

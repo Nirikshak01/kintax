@@ -2,10 +2,12 @@ package render
 
 import (
 	"math"
+	"sort"
 	"strings"
 
 	"github.com/Nirikshak01/kintax/internal/assets"
 	"github.com/Nirikshak01/kintax/internal/openui"
+	"github.com/fogleman/gg"
 	"golang.org/x/image/font"
 )
 
@@ -175,6 +177,167 @@ func measureString(face font.Face, s string) float64 {
 	return float64(font.MeasureString(face, s)) / 64.0
 }
 
+// measureStringTracked measures s with per-glyph tracking (in pixels) and kerning.
+func measureStringTracked(face font.Face, s string, trackingPx float64) float64 {
+	if face == nil || s == "" {
+		return 0
+	}
+	if math.Abs(trackingPx) < 0.01 {
+		return measureString(face, s)
+	}
+	var total float64
+	var prev rune
+	first := true
+	for _, r := range s {
+		if !first {
+			total += float64(face.Kern(prev, r))/64.0 + trackingPx
+		}
+		adv, ok := face.GlyphAdvance(r)
+		if ok {
+			total += float64(adv) / 64.0
+		}
+		prev = r
+		first = false
+	}
+	return total
+}
+
+// snapSubpixel snaps a coordinate to quarter-pixel boundaries for crisp, jitter-free scaled typography.
+func snapSubpixel(v, scale float64) float64 {
+	if scale <= 0 {
+		scale = 1
+	}
+	step := 4.0 * math.Max(1.0, scale)
+	return math.Round(v*step) / step
+}
+
+// drawTrackedString draws s at baseline (x, y) with per-glyph tracking (px) and scale-aware subpixel positioning.
+func drawTrackedString(dc *gg.Context, face font.Face, s string, x, y, trackingPx, scale float64) {
+	if face == nil || s == "" {
+		return
+	}
+	dc.SetFontFace(face)
+	sx := snapSubpixel(x, scale)
+	sy := snapSubpixel(y, scale)
+	if math.Abs(trackingPx) < 0.01 {
+		dc.DrawString(s, sx, sy)
+		return
+	}
+	curX := sx
+	var prev rune
+	first := true
+	for _, r := range s {
+		if !first {
+			curX += float64(face.Kern(prev, r))/64.0 + trackingPx
+		}
+		dc.DrawString(string(r), snapSubpixel(curX, scale), sy)
+		if adv, ok := face.GlyphAdvance(r); ok {
+			curX += float64(adv) / 64.0
+		}
+		prev = r
+		first = false
+	}
+}
+
+// drawTrackedStringAnchored draws s anchored at (ax, ay) with per-glyph tracking (px).
+func drawTrackedStringAnchored(dc *gg.Context, face font.Face, s string, x, y, ax, ay, trackingPx, scale float64) {
+	if face == nil || s == "" {
+		return
+	}
+	if math.Abs(trackingPx) < 0.01 {
+		dc.SetFontFace(face)
+		dc.DrawStringAnchored(s, snapSubpixel(x, scale), snapSubpixel(y, scale), ax, ay)
+		return
+	}
+	w := measureStringTracked(face, s, trackingPx)
+	m := face.Metrics()
+	capH := float64(m.CapHeight) / 64.0
+	if capH <= 0 {
+		capH = float64(m.Ascent) / 64.0 * 0.72
+	}
+	drawX := x - ax*w
+	drawY := y + ay*capH
+	drawTrackedString(dc, face, s, drawX, drawY, trackingPx, scale)
+}
+
+func wrapLinesTracked(text string, face font.Face, maxW, trackingPx float64) []string {
+	paragraphs := strings.Split(text, "\n")
+	var out []string
+	for _, para := range paragraphs {
+		words := strings.Fields(para)
+		if len(words) == 0 {
+			out = append(out, "")
+			continue
+		}
+		cur := words[0]
+		for _, w := range words[1:] {
+			cand := cur + " " + w
+			if measureStringTracked(face, cand, trackingPx) <= maxW {
+				cur = cand
+			} else {
+				out = append(out, cur)
+				cur = w
+			}
+		}
+		out = append(out, cur)
+	}
+	return out
+}
+
+// FitTextTracked wraps and auto-fits text with explicit tracking (em) and lineHeight multiplier.
+func (lc LayoutContext) FitTextTracked(text string, faceFn func(float64) font.Face, startSize, minSize, maxW, maxH, trackingEm, lineHeightMult float64) FittedText {
+	if lineHeightMult <= 0 {
+		lineHeightMult = 1.16
+	}
+	if text == "" {
+		return FittedText{FontSize: startSize, LineHeight: startSize * lineHeightMult}
+	}
+	if minSize < 12*lc.Scale {
+		minSize = 12 * lc.Scale
+	}
+	size := startSize
+	for step := 0; step < 18; step++ {
+		face := faceFn(size)
+		trackPx := trackingEm * size
+		lines := wrapLinesTracked(text, face, maxW, trackPx)
+		lh := size * lineHeightMult
+		totalH := float64(len(lines)) * lh
+		maxLineW := 0.0
+		for _, ln := range lines {
+			w := measureStringTracked(face, ln, trackPx)
+			if w > maxLineW {
+				maxLineW = w
+			}
+		}
+		if (maxLineW <= maxW && totalH <= maxH) || size <= minSize {
+			return FittedText{
+				Lines:      lines,
+				FontSize:   size,
+				LineHeight: lh,
+				TotalW:     maxLineW,
+				TotalH:     totalH,
+				Face:       face,
+			}
+		}
+		size *= 0.88
+		if size < minSize {
+			size = minSize
+		}
+	}
+	face := faceFn(minSize)
+	trackPx := trackingEm * minSize
+	lines := wrapLinesTracked(text, face, maxW, trackPx)
+	lh := minSize * lineHeightMult
+	return FittedText{
+		Lines:      lines,
+		FontSize:   minSize,
+		LineHeight: lh,
+		TotalW:     maxW,
+		TotalH:     float64(len(lines)) * lh,
+		Face:       face,
+	}
+}
+
 func wrapLines(text string, face font.Face, maxW float64) []string {
 	paragraphs := strings.Split(text, "\n")
 	var out []string
@@ -204,12 +367,17 @@ type PlacedComponent struct {
 	Comp   *openui.ComponentValue
 	Box    Rect
 	Anchor string
+	Order  int
 }
 
 // LayoutSceneVisuals distributes scene components into non-overlapping slots using anchors and auto-stacking.
 func (lc LayoutContext) LayoutSceneVisuals(visuals []*openui.ComponentValue, layoutMode string) []PlacedComponent {
 	var placed []PlacedComponent
-	var flowGroups = make(map[string][]*openui.ComponentValue)
+	type orderedComp struct {
+		comp  *openui.ComponentValue
+		order int
+	}
+	var flowGroups = make(map[string][]orderedComp)
 	var groupOrder []string
 
 	isBackgroundOrOverlay := func(t string, c *openui.ComponentValue) bool {
@@ -224,8 +392,17 @@ func (lc LayoutContext) LayoutSceneVisuals(visuals []*openui.ComponentValue, lay
 		return false
 	}
 
-	for _, c := range visuals {
+	for idx, c := range visuals {
 		if c == nil {
+			continue
+		}
+		if isGraphicPrimitiveType(c.Type) {
+			placed = append(placed, PlacedComponent{
+				Comp:   c,
+				Anchor: "design",
+				Box:    Rect{X: 0, Y: 0, W: lc.W, H: lc.H},
+				Order:  idx,
+			})
 			continue
 		}
 		if isBackgroundOrOverlay(c.Type, c) {
@@ -235,6 +412,7 @@ func (lc LayoutContext) LayoutSceneVisuals(visuals []*openui.ComponentValue, lay
 				Comp:   c,
 				Anchor: anchor,
 				Box:    Rect{X: cx - mw/2, Y: cy - mh/2, W: mw, H: mh},
+				Order:  idx,
 			})
 			continue
 		}
@@ -245,7 +423,7 @@ func (lc LayoutContext) LayoutSceneVisuals(visuals []*openui.ComponentValue, lay
 		if _, ok := flowGroups[anchor]; !ok {
 			groupOrder = append(groupOrder, anchor)
 		}
-		flowGroups[anchor] = append(flowGroups[anchor], c)
+		flowGroups[anchor] = append(flowGroups[anchor], orderedComp{comp: c, order: idx})
 	}
 
 	// Reserve occupied top/bottom bands so "center" components never overlap explicit top/bottom headers.
@@ -255,8 +433,8 @@ func (lc LayoutContext) LayoutSceneVisuals(visuals []*openui.ComponentValue, lay
 		if grp := flowGroups[gAnchor]; len(grp) > 0 {
 			_, cy, mw, mh := lc.AnchorBox(gAnchor)
 			hSum := 0.0
-			for _, c := range grp {
-				hSum += lc.estimateComponentHeight(c, mw, mh/float64(len(grp)))
+			for _, oc := range grp {
+				hSum += lc.estimateComponentHeight(oc.comp, mw, mh/float64(len(grp)))
 			}
 			bot := clampBoxY(cy-hSum/2, hSum, lc.Safe) + hSum + 18*lc.Scale
 			if bot > topClearY {
@@ -268,8 +446,8 @@ func (lc LayoutContext) LayoutSceneVisuals(visuals []*openui.ComponentValue, lay
 		if grp := flowGroups[gAnchor]; len(grp) > 0 {
 			_, cy, mw, mh := lc.AnchorBox(gAnchor)
 			hSum := 0.0
-			for _, c := range grp {
-				hSum += lc.estimateComponentHeight(c, mw, mh/float64(len(grp)))
+			for _, oc := range grp {
+				hSum += lc.estimateComponentHeight(oc.comp, mw, mh/float64(len(grp)))
 			}
 			top := clampBoxY(cy-hSum/2, hSum, lc.Safe) - 18*lc.Scale
 			if top < bottomClearY {
@@ -288,11 +466,12 @@ func (lc LayoutContext) LayoutSceneVisuals(visuals []*openui.ComponentValue, lay
 			maxH = regionSafe.H
 		}
 		if len(group) == 1 {
-			h := lc.estimateComponentHeight(group[0], maxW, maxH)
+			h := lc.estimateComponentHeight(group[0].comp, maxW, maxH)
 			placed = append(placed, PlacedComponent{
-				Comp:   group[0],
+				Comp:   group[0].comp,
 				Anchor: anchor,
 				Box:    Rect{X: cx - maxW/2, Y: clampBoxY(cy-h/2, h, regionSafe), W: maxW, H: h},
+				Order:  group[0].order,
 			})
 			continue
 		}
@@ -300,8 +479,8 @@ func (lc LayoutContext) LayoutSceneVisuals(visuals []*openui.ComponentValue, lay
 		gap := 20 * lc.Scale
 		heights := make([]float64, len(group))
 		totalH := 0.0
-		for i, c := range group {
-			h := lc.estimateComponentHeight(c, maxW, maxH/float64(len(group)))
+		for i, oc := range group {
+			h := lc.estimateComponentHeight(oc.comp, maxW, maxH/float64(len(group)))
 			heights[i] = h
 			totalH += h
 		}
@@ -317,15 +496,20 @@ func (lc LayoutContext) LayoutSceneVisuals(visuals []*openui.ComponentValue, lay
 			totalH += gap * float64(len(group)-1)
 		}
 		y := clampBoxY(cy-totalH/2, totalH, regionSafe)
-		for i, c := range group {
+		for i, oc := range group {
 			placed = append(placed, PlacedComponent{
-				Comp:   c,
+				Comp:   oc.comp,
 				Anchor: anchor,
 				Box:    Rect{X: cx - maxW/2, Y: y, W: maxW, H: heights[i]},
+				Order:  oc.order,
 			})
 			y += heights[i] + gap
 		}
 	}
+
+	sort.SliceStable(placed, func(i, j int) bool {
+		return placed[i].Order < placed[j].Order
+	})
 
 	return placed
 }

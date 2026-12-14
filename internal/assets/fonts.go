@@ -31,6 +31,8 @@ const (
 	FontInstrumentSerifRegular FontFamily = "InstrumentSerif-Regular"
 	FontDotoRegular            FontFamily = "Doto-Regular"
 	FontDotoBold               FontFamily = "Doto-Bold"
+	FontOswaldRegular          FontFamily = "Oswald-Regular"
+	FontOswaldBold             FontFamily = "Oswald-Bold"
 )
 
 var (
@@ -56,6 +58,8 @@ func loadParsedFonts() error {
 			FontInstrumentSerifRegular,
 			FontDotoRegular,
 			FontDotoBold,
+			FontOswaldRegular,
+			FontOswaldBold,
 		}
 		for _, fam := range families {
 			data, err := fontFS.ReadFile("fonts/" + string(fam) + ".ttf")
@@ -110,6 +114,11 @@ func ResolveManifestFont(fontID, weight, cacheDir string, offline bool) (*openty
 			return parsedFonts[FontDotoBold], nil, nil
 		}
 		return parsedFonts[FontDotoRegular], nil, nil
+	case "oswald", "condensed":
+		if bold || semi {
+			return parsedFonts[FontOswaldBold], nil, nil
+		}
+		return parsedFonts[FontOswaldRegular], nil, nil
 	}
 
 	m, err := LoadManifest()
@@ -286,6 +295,45 @@ func (fc *FontCache) FaceByID(fontID, weight string, size float64) font.Face {
 	}
 	fc.dynFaces[key] = f
 	return f
+}
+
+// FaceByStyle returns a font.Face for a high-level typographic style ("condensed", "sans", "mono", "serif", "doto") and weight ("400"|"600"|"700").
+func (fc *FontCache) FaceByStyle(style, weight string, size float64) font.Face {
+	s := strings.ToLower(strings.TrimSpace(style))
+	bold := weight == "700" || weight == "bold" || weight == "800" || weight == "900"
+	semi := weight == "600" || weight == "semibold" || weight == "medium"
+	switch s {
+	case "condensed", "oswald", "display":
+		if bold || semi {
+			return fc.Face(FontOswaldBold, size)
+		}
+		return fc.Face(FontOswaldRegular, size)
+	case "mono", "jetbrains", "jetbrains-mono", "code":
+		if bold || semi {
+			return fc.Face(FontJetBrainsBold, size)
+		}
+		return fc.Face(FontJetBrainsRegular, size)
+	case "serif", "instrument-serif":
+		return fc.Face(FontInstrumentSerifRegular, size)
+	case "doto", "pixel":
+		if bold || semi {
+			return fc.Face(FontDotoBold, size)
+		}
+		return fc.Face(FontDotoRegular, size)
+	case "geist", "geist-sans":
+		if bold || semi {
+			return fc.Face(FontGeistBold, size)
+		}
+		return fc.Face(FontGeistRegular, size)
+	default: // "sans", "inter", ""
+		if bold {
+			return fc.Face(FontInterBold, size)
+		}
+		if semi {
+			return fc.Face(FontInterSemiBold, size)
+		}
+		return fc.Face(FontInterRegular, size)
+	}
 }
 
 // Close releases cached faces.

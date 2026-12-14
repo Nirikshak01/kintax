@@ -71,27 +71,43 @@ func RenderSceneFrame(plan *VideoPlan, sc *ScenePlan, localT float64, fonts *ass
 	lc := NewLayoutContext(plan.Width, plan.Height, fonts)
 	lc.Fonts.SetOffline(plan.Offline, DefaultCacheDir())
 	placed := lc.LayoutSceneVisuals(sc.Visuals, sc.Layout)
+	dt := resolveDesignTransform(plan, sc, lc)
 
 	// Apply scene-level camera transform + CameraFocus targets around placed boxes.
 	dc.Push()
+	if dt.Clip {
+		dc.DrawRectangle(dt.OffX, dt.OffY, dt.W*dt.Scale, dt.H*dt.Scale)
+		dc.Clip()
+	}
 	applySceneCameraAndFocus(dc, sc, placed, localT, lc)
 
-	// Draw GridPulse backgrounds first, main components in the middle, overlays/annotations on top.
+	// Draw MeshBg & GridPulse backgrounds first, main components & primitives in declaration order, overlays on top.
 	for _, item := range placed {
-		if item.Comp.Type == "GridPulse" {
-			drawComponent(dc, lc, plan, sc, item, localT)
+		if item.Comp.Type == "GridPulse" || item.Comp.Type == "MeshBg" {
+			if isGraphicPrimitiveType(item.Comp.Type) {
+				drawGraphicPrimitive(dc, lc, plan, sc, dt, item.Comp, localT, 0)
+			} else {
+				drawComponent(dc, lc, plan, sc, item, localT)
+			}
 		}
 	}
 	for _, item := range placed {
 		t := item.Comp.Type
-		if t != "GridPulse" && !isOverlayLayerType(t) {
-			drawComponent(dc, lc, plan, sc, item, localT)
+		if t != "GridPulse" && t != "MeshBg" && !isOverlayLayerType(t) {
+			if isGraphicPrimitiveType(t) {
+				drawGraphicPrimitive(dc, lc, plan, sc, dt, item.Comp, localT, 0)
+			} else {
+				drawComponent(dc, lc, plan, sc, item, localT)
+			}
 		}
 	}
 	for _, item := range placed {
 		if isOverlayLayerType(item.Comp.Type) {
 			drawComponent(dc, lc, plan, sc, item, localT)
 		}
+	}
+	if dt.Clip {
+		dc.ResetClip()
 	}
 	dc.Pop()
 
@@ -136,10 +152,82 @@ func compositeTransition(prev, cur *image.RGBA, kind string, p float64, bg color
 		draw.Draw(out, image.Rect(dx, 0, w, h), cur, image.Point{0, 0}, draw.Src)
 	case "zoom-in", "zoom-out":
 		blendImages(out, prev, cur, p)
+	case "zoom-through":
+		// Velocity-matched forward camera dive: prev zooms 1.0->1.32 out, cur zooms 0.88->1.0 in.
+		vp := motion.Ease("easeInOutQuart", p)
+		prevScaled := scaleRGBA(prev, motion.Lerp(1.0, 1.32, vp))
+		curScaled := scaleRGBA(cur, motion.Lerp(0.88, 1.0, vp))
+		blendImages(out, prevScaled, curScaled, vp)
+	case "rack-focus":
+		// Optical rack-focus blur-cut: prev blurs out during first half, cur sharpens in during second half.
+		if p < 0.5 {
+			r := int(math.Round((p / 0.5) * 18.0))
+			blurred := BlurImage(prev, r)
+			blendImages(out, blurred, cur, p*0.35)
+		} else {
+			r := int(math.Round(((1.0 - p) / 0.5) * 18.0))
+			blurred := BlurImage(cur, r)
+			blendImages(out, prev, blurred, 0.35+(p-0.5)*1.3)
+		}
+	case "wipe-diagonal":
+		vp := motion.Ease("easeInOutQuart", p)
+		copy(out.Pix, prev.Pix)
+		diagMax := float64(w)*0.75 + float64(h)*0.45
+		thresh := vp * (diagMax + 24.0)
+		for y := 0; y < h; y++ {
+			rowOff := y * out.Stride
+			fy := float64(y) * 0.45
+			for x := 0; x < w; x++ {
+				d := float64(x)*0.75 + fy
+				if d < thresh-12 {
+					off := rowOff + x*4
+					copy(out.Pix[off:off+4], cur.Pix[off:off+4])
+				} else if d < thresh+12 {
+					a := motion.Clamp01((thresh + 12 - d) / 24.0)
+					off := rowOff + x*4
+					out.Pix[off] = uint8(float64(prev.Pix[off])*(1-a) + float64(cur.Pix[off])*a)
+					out.Pix[off+1] = uint8(float64(prev.Pix[off+1])*(1-a) + float64(cur.Pix[off+1])*a)
+					out.Pix[off+2] = uint8(float64(prev.Pix[off+2])*(1-a) + float64(cur.Pix[off+2])*a)
+					out.Pix[off+3] = 255
+				}
+			}
+		}
 	default:
 		draw.Draw(out, b, cur, b.Min, draw.Src)
 	}
 	return out
+}
+
+func scaleRGBA(src *image.RGBA, factor float64) *image.RGBA {
+	if src == nil || math.Abs(factor-1.0) < 0.002 {
+		return src
+	}
+	b := src.Bounds()
+	w, h := b.Dx(), b.Dy()
+	dst := image.NewRGBA(image.Rect(0, 0, w, h))
+	cx, cy := float64(w)*0.5, float64(h)*0.5
+	inv := 1.0 / factor
+	for y := 0; y < h; y++ {
+		sy := int(math.Round(cy + (float64(y)-cy)*inv))
+		if sy < 0 || sy >= h {
+			continue
+		}
+		sRow := sy * src.Stride
+		dRow := y * dst.Stride
+		for x := 0; x < w; x++ {
+			sx := int(math.Round(cx + (float64(x)-cx)*inv))
+			if sx < 0 || sx >= w {
+				continue
+			}
+			soff := sRow + sx*4
+			doff := dRow + x*4
+			dst.Pix[doff] = src.Pix[soff]
+			dst.Pix[doff+1] = src.Pix[soff+1]
+			dst.Pix[doff+2] = src.Pix[soff+2]
+			dst.Pix[doff+3] = src.Pix[soff+3]
+		}
+	}
+	return dst
 }
 
 func blendImages(dst, a, b *image.RGBA, alpha float64) {

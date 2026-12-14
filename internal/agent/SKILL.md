@@ -1,11 +1,11 @@
 ---
 name: kintax
-description: Director-grade skill to plan, discover assets, validate, inspect contact sheets, edit user video/images, and render OpenUI Lang 1.0 motion graphics & hybrid videos with kintax.
+description: Director-grade skill to plan, discover assets, validate, inspect contact sheets, edit user video/images, and render OpenUI Lang 1.0 motion graphics & hybrid videos with kintax v0.1.0.
 ---
 
-# KINTAX (`kintax`) AI Director Playbook
+# KINTAX (`kintax` v0.1.0) AI Director Playbook
 
-Use `kintax` to generate, edit, and render deterministic OpenUI Lang 1.0 `.oui` motion-graphics and hybrid video projects into broadcast-grade MP4 (`-14 LUFS`, 48kHz stereo audio, `CREDITS.txt`).
+Use `kintax` to generate, edit, and render deterministic OpenUI Lang 1.0 `.oui` motion-graphics and hybrid video projects into broadcast-grade MP4 (`-14 LUFS`, 48kHz stereo audio, `CREDITS.txt`) — pure Go, zero Chromium/Node.
 
 ## 1. Asset Discovery Rule (Strict)
 
@@ -20,21 +20,31 @@ kintax assets pull --starter   # Downloads 337 CC0 SFX, 4 BGM, mockups, grain (~
 
 MCP equivalents: `kintax_search_assets`, `kintax_pull_assets`, `kintax_schema`.
 
-## 2. Pro Motion Direction Rules
+## 2. EGAKU Graphic Composition & Motion Choreography (< 50 lines/scene)
 
-1. **Hook within the first 2 seconds**: Start with bold clipped/spring typography (`MaskText`, `KineticText`, `CipherText`, or `WordMorph`) synced with `whoosh_fast_air` or `dsp_sub_boom` at `0.0s`.
-2. **Visual beat change every 3-5 seconds**: Never leave a frozen static frame during voiceover. Use continuous subtle drift (default on `Scene`), `CameraFocus("targetId", 1.25, start, end)`, `NodeGraph` packet flow, `CodeBlock` sliding `highlightLines`, `Odometer`, or `BentoGrid` spotlight.
-3. **Layered sound design**:
-   - Transition whooshes (`whoosh_fast_air`, `dsp_air_whoosh`) on scene boundaries.
-   - UI pop/click (`dsp_bubble_pop`, `ui_click_tap`) on card/stat reveals (`Cursor` and `TypewriterText` auto-trigger clicks/keys cleanly).
-   - BGM at `0.15-0.25` volume (`Bgm("digital_lemonade", 0.18)` or offline `tech-pulse`), auto-ducked (`35ms/350ms`, `-11 dB`) under neural `Voice` (`edge-tts` default with native word timestamps) and mastered to `-14 LUFS`.
-4. **Design discipline**: Pick **ONE** built-in theme per video (`linear-dark`, `nothing-light`, `anthropic-editorial`, `swiss-bold`, `terminal-mono`). Keep generous safe margins (`8%`) and concise copy (`5-8` words per headline). Never invent raw pixel coordinates; always use anchors (`center`, `top`, `bottom`, `left`, `right`, `top-left`, etc.).
+1. **Scaled Design-Coordinate Canvas**: Set `designW=1280, designH=720, designFit="fit"` (or `"cover"`) on `Scene` so exact coordinates auto-scale cleanly across `16:9`, `9:16`, and `1:1`.
+2. **Rich Layered Backgrounds**:
+   - Use `MeshBg(["#ff2d6e", "#6366f1", "#06b6d4"], 1.2, "#070912")` for drifting multi-point radial gradients.
+   - Layer `PatternRect("hairline_grid" | "dots" | "stripes", ...)` at `0.05-0.10` opacity for Swiss/Bauhaus texture.
+3. **Frosted Glass & Vector Craft**:
+   - Place `GlassRect(x, y, w, h, radius, blur, tint, tintAlpha, borderAlpha)` over `MeshBg`, gradient `Circle`/`Rect` (`DefGrad`), or live `VideoClip` footage for Jitter-grade frosted glass with 1px inner highlight borders.
+   - Accent with `Frame("corners"|"double")`, `Divider("solid"|"double"|"dashed")`, `Pill`, `Barcode`, rotating `Star`/`Polygon` (`spin=72`), and SVG `Path` with animated `trim` (`0 -> 1`).
+4. **Editorial Typography**:
+   - Use `Text(text, x, y, font, size, weight, color, tracking, lineHeight, align, rot, maxW, op, anim)` with embedded `condensed` (Oswald Bold/Regular), `sans` (Inter), `mono` (JetBrains Mono), `serif` (Instrument Serif), or `doto`.
+   - Use `tracking` (`0.04-0.14` em) on uppercase condensed/mono kickers and tight `lineHeight` (`1.0-1.15`) on display slams.
+5. **Keyframe & Group Choreography**:
+   - Animate `x`, `y`, `dx`, `dy`, `rot`, `scale`, `op`, `trim`, `tracking` via concise `anim`: `{prop: "dy", from: 40, to: 0, dur: 0.45, ease: "easeOutExpo"}` or arrays `[...]`.
+   - Group related elements with `Group([a, b, c], x, y, rot, scale, op, "normal"|"screen"|"multiply"|"add"|"overlay", stagger)` for automatic staggered entrances.
+   - Use velocity-matched scene transitions: `"zoom-through"`, `"rack-focus"`, `"wipe-diagonal"`.
+6. **Layered Sound Design**:
+   - Sync `Sfx("dsp_sub_boom", 0.0)`, `Sfx("whoosh_fast_air", 0.0)`, and `Sfx("dsp_bubble_pop", 0.14)` to visual hits.
+   - Mix `Bgm` at `0.15-0.24` volume, auto-ducked under `Voice` (`edge-tts`) and mastered to `-14 LUFS`.
 
 ## 3. User Footage & Screenshot Editing Playbook
 
 When the user supplies `.mp4/.mov/.webm` screen recordings or `.png/.jpg` screenshots:
 1. Inspect dimensions, fps, duration, and audio: `kintax probe recording.mp4 --json` (or MCP `kintax_probe_media`).
-2. Showcase full-bleed (`fit="cover"`, `anchor="center"`) with overlaid `Captions("karaoke")`, `LowerThird`, `Annotate`, `ZoomLens`, and `Sfx` hooks — OR frame inside `DeviceFrame("macbook-pro-14" | "iphone17" | "pixel10" | "nothing-phone-3", [clip1])`.
+2. Layer `VideoClip` full-bleed (`fit="cover"`) under a frosted `GlassRect` card, `Captions("karaoke")`, `LowerThird`, `Annotate`, and `ZoomLens` — OR frame inside `DeviceFrame("macbook-pro-14" | "iphone17" | "pixel10" | "nothing-phone-3", [clip1])`.
 3. For screenshots, apply Ken Burns pan/zoom: `Image("shot.png", "cover", "caption", "center", "fade-in", 0.0, 1.0, 1.15, 20, -10)`.
 4. Trim, split, or speed-ramp without an LLM:
    ```sh
@@ -55,7 +65,8 @@ When the user supplies `.mp4/.mov/.webm` screen recordings or `.png/.jpg` screen
 
 - One statement per line: `name = Component(positional args)` (`root = Video(...)` is entry).
 - Forward references hoisted; `null` skips optional middle args; trailing optional args can be omitted.
-- **Timeline/Audio**: `Video(scenes*, music?, aspect?, fps?, accent?, bg?, theme?, grain?)`, `Scene(children*, duration?, transition?, camera?, bg?, layout?)`, `Bgm(track*, volume?, fadeIn?, fadeOut?)`, `Voice(text*, voice?, speed?, volume?, pause?)`, `Sfx(sound*, at?, volume?)`
+- **Timeline/Audio**: `Video(scenes*, music?, aspect?, fps?, accent?, bg?, theme?, grain?)`, `Scene(children*, duration?, transition?, camera?, bg?, layout?, designW?, designH?, designFit?)`, `Bgm(track*, volume?, fadeIn?, fadeOut?)`, `Voice(text*, voice?, speed?, volume?, pause?)`, `Sfx(sound*, at?, volume?)`
+- **17 Graphic Primitives & Compositor**: `DefGrad`, `MeshBg`, `PatternRect`, `GlassRect`, `Frame`, `Pill`, `Divider`, `Barcode`, `Group`, `Rect`, `Circle`, `Ellipse`, `Star`, `Polygon`, `Line`, `Path`, `Text`
 - **24 Core Visuals**: `KineticText`, `TypewriterText`, `WordHighlight`, `Captions`, `LowerThird`, `BulletList`, `BigStat`, `Counter`, `Badge`, `CodeBlock`, `TerminalWindow`, `BrowserFrame`, `PhoneMockup`, `Card`, `ChatBubble`, `Keycap`, `Cursor`, `BarChart`, `LineChart`, `Icon`, `Emoji`, `Image`, `UnderlineDraw`, `GridPulse`
 - **18 Studio Pro & Media**: `VideoClip`, `CameraFocus`, `MaskText`, `CipherText`, `MarkerHighlight`, `WordMorph`, `PathDraw`, `Annotate`, `NodeGraph`, `Odometer`, `AreaChart`, `DonutChart`, `SplitBar`, `BentoGrid`, `CodeDiff`, `CompareSlider`, `ZoomLens`, `DeviceFrame`
 

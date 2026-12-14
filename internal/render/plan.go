@@ -91,6 +91,9 @@ type ScenePlan struct {
 	CameraFocuses []CameraFocusPlan
 	BgHex         string
 	Layout        string
+	DesignW       float64
+	DesignH       float64
+	DesignFit     string
 	ContentHash   string
 	Visuals       []*openui.ComponentValue
 	Voices        []VoicePlan
@@ -221,6 +224,9 @@ func buildScenePlan(idx int, sc *openui.ComponentValue, startSec float64, vp *Vi
 		Camera:        strProp(props, "camera", "none"),
 		BgHex:         strProp(props, "bg", ""),
 		Layout:        strProp(props, "layout", "auto"),
+		DesignW:       numProp(props, "designW", 0),
+		DesignH:       numProp(props, "designH", 0),
+		DesignFit:     strProp(props, "designFit", "fit"),
 	}
 
 	children, _ := props["children"].([]any)
@@ -289,6 +295,9 @@ func buildScenePlan(idx int, sc *openui.ComponentValue, startSec float64, vp *Vi
 		Camera     string
 		BgHex      string
 		Layout     string
+		DesignW    float64
+		DesignH    float64
+		DesignFit  string
 		Theme      string
 		Grain      bool
 		W, H, FPS  int
@@ -300,6 +309,9 @@ func buildScenePlan(idx int, sc *openui.ComponentValue, startSec float64, vp *Vi
 		Camera:  sp.Camera,
 		BgHex:   sp.BgHex,
 		Layout:  sp.Layout,
+		DesignW: sp.DesignW,
+		DesignH: sp.DesignH,
+		DesignFit: sp.DesignFit,
 		Theme:   vp.ThemeName,
 		Grain:   vp.Grain,
 		W:       vp.Width,
