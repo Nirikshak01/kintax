@@ -72,7 +72,7 @@ func RenderSceneFrame(plan *VideoPlan, sc *ScenePlan, localT float64, fonts *ass
 	dc.Push()
 	applyCameraTransform(dc, sc, localT, lc)
 
-	// Draw GridPulse backgrounds first so foreground always renders over them.
+	// Draw GridPulse backgrounds first, main components in the middle, overlays (LowerThird, Captions, Cursor) on top.
 	placed := lc.LayoutSceneVisuals(sc.Visuals, sc.Layout)
 	for _, item := range placed {
 		if item.Comp.Type == "GridPulse" {
@@ -80,7 +80,14 @@ func RenderSceneFrame(plan *VideoPlan, sc *ScenePlan, localT float64, fonts *ass
 		}
 	}
 	for _, item := range placed {
-		if item.Comp.Type != "GridPulse" {
+		t := item.Comp.Type
+		if t != "GridPulse" && t != "LowerThird" && t != "Captions" && t != "Cursor" {
+			drawComponent(dc, lc, plan, sc, item, localT)
+		}
+	}
+	for _, item := range placed {
+		t := item.Comp.Type
+		if t == "LowerThird" || t == "Captions" || t == "Cursor" {
 			drawComponent(dc, lc, plan, sc, item, localT)
 		}
 	}
@@ -188,14 +195,51 @@ func drawComponent(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *SceneP
 		drawGridPulse(dc, lc, plan, c, localT)
 	case "KineticText":
 		drawKineticText(dc, lc, plan, item, anim, animT, eased)
+	case "TypewriterText":
+		drawTypewriterText(dc, lc, plan, item, localT)
+	case "WordHighlight":
+		drawWordHighlight(dc, lc, plan, item, localT)
+	case "Captions":
+		drawCaptions(dc, lc, plan, sc, item, localT)
+	case "LowerThird":
+		drawLowerThird(dc, lc, plan, item, localT)
+	case "BulletList":
+		drawBulletList(dc, lc, plan, item, localT)
 	case "BigStat":
 		drawBigStat(dc, lc, plan, item, anim, animT, eased)
+	case "Counter":
+		drawCounter(dc, lc, plan, item, localT)
 	case "Badge":
 		drawBadge(dc, lc, plan, item, anim, animT, eased)
+	case "CodeBlock":
+		drawCodeBlock(dc, lc, plan, item, anim, animT, eased)
+	case "TerminalWindow":
+		drawTerminalWindow(dc, lc, plan, item, localT, anim, animT, eased)
+	case "BrowserFrame":
+		drawBrowserFrame(dc, lc, plan, sc, item, localT, anim, animT, eased)
+	case "PhoneMockup":
+		drawPhoneMockup(dc, lc, plan, sc, item, localT, anim, animT, eased)
 	case "Card":
 		drawCard(dc, lc, plan, sc, item, localT, anim, animT, eased)
+	case "ChatBubble":
+		drawChatBubble(dc, lc, plan, item, anim, animT, eased)
+	case "Keycap":
+		drawKeycap(dc, lc, plan, item, localT, anim, animT, eased)
+	case "Cursor":
+		drawCursor(dc, lc, plan, sc, item, localT)
+	case "BarChart":
+		drawBarChart(dc, lc, plan, item, localT, anim, animT, eased)
+	case "LineChart":
+		drawLineChart(dc, lc, plan, item, localT, anim, animT, eased)
+	case "Icon":
+		drawIcon(dc, lc, plan, item, anim, animT, eased)
+	case "Emoji":
+		drawEmoji(dc, lc, plan, item, anim, animT, eased)
+	case "Image":
+		drawImage(dc, lc, plan, item, anim, animT, eased)
+	case "UnderlineDraw":
+		drawUnderlineDraw(dc, lc, plan, item, localT)
 	default:
-		// Placeholder until M3 implements the remaining 19 components.
 		drawFallbackBox(dc, lc, plan, item, eased)
 	}
 }

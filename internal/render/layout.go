@@ -80,17 +80,17 @@ func (lc LayoutContext) AnchorBox(anchor string) (cx, cy, maxW, maxH float64) {
 	case "bottom":
 		return s.X + s.W/2, s.Y + s.H*0.82, s.W, s.H * 0.34
 	case "left":
-		return s.X + s.W*0.28, s.Y + s.H/2, s.W * 0.48, s.H
+		return s.X + s.W*0.24, s.Y + s.H/2, s.W * 0.45, s.H
 	case "right":
-		return s.X + s.W*0.72, s.Y + s.H/2, s.W * 0.48, s.H
+		return s.X + s.W*0.76, s.Y + s.H/2, s.W * 0.45, s.H
 	case "top-left":
-		return s.X + s.W*0.28, s.Y + s.H*0.20, s.W * 0.48, s.H * 0.36
+		return s.X + s.W*0.24, s.Y + s.H*0.20, s.W * 0.45, s.H * 0.36
 	case "top-right":
-		return s.X + s.W*0.72, s.Y + s.H*0.20, s.W * 0.48, s.H * 0.36
+		return s.X + s.W*0.76, s.Y + s.H*0.20, s.W * 0.45, s.H * 0.36
 	case "bottom-left":
-		return s.X + s.W*0.28, s.Y + s.H*0.80, s.W * 0.48, s.H * 0.36
+		return s.X + s.W*0.24, s.Y + s.H*0.80, s.W * 0.45, s.H * 0.36
 	case "bottom-right":
-		return s.X + s.W*0.72, s.Y + s.H*0.80, s.W * 0.48, s.H * 0.36
+		return s.X + s.W*0.76, s.Y + s.H*0.80, s.W * 0.45, s.H * 0.36
 	default: // "center", "auto", ""
 		return s.X + s.W/2, s.Y + s.H/2, s.W, s.H
 	}

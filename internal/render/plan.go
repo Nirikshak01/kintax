@@ -57,6 +57,13 @@ type SfxPlan struct {
 	Volume float64
 }
 
+// CaptionWord holds one timed caption token relative to scene start.
+type CaptionWord struct {
+	Word     string
+	StartSec float64
+	EndSec   float64
+}
+
 // ScenePlan represents one resolved scene in the timeline.
 type ScenePlan struct {
 	ID            string
@@ -72,6 +79,7 @@ type ScenePlan struct {
 	Visuals       []*openui.ComponentValue
 	Voices        []VoicePlan
 	Sfx           []SfxPlan
+	CaptionCues   []CaptionWord
 }
 
 // ResolveDimensions returns pixel width and height for an aspect ratio and resolution tier.
@@ -228,6 +236,7 @@ func buildScenePlan(idx int, sc *openui.ComponentValue, startSec float64, vp *Vi
 		sp.TransitionDur = dur * 0.45
 	}
 	sp.DurationSec = dur
+	sp.CaptionCues = EstimateCaptionCues(sp.Voices)
 
 	// Content hash for scene-level caching (independent of StartSec).
 	hashPayload, _ := json.Marshal(struct {
@@ -267,6 +276,40 @@ func EstimateSpeechDuration(text string, speed float64) float64 {
 	}
 	// ~155 wpm => ~2.58 words/sec, plus 0.7s breathing margin.
 	return math.Max(1.8, (float64(words)/2.55)/speed+0.7)
+}
+
+// EstimateCaptionCues distributes scene voiceover words proportionally by character weight.
+func EstimateCaptionCues(voices []VoicePlan) []CaptionWord {
+	if len(voices) == 0 {
+		return nil
+	}
+	var cues []CaptionWord
+	cursor := 0.15
+	for _, vp := range voices {
+		words := strings.Fields(vp.Text)
+		if len(words) == 0 {
+			continue
+		}
+		speakDur := math.Max(0.8, vp.DurationSec-0.4)
+		totalWeight := 0.0
+		weights := make([]float64, len(words))
+		for i, w := range words {
+			wt := float64(len([]rune(w))) + 1.5
+			weights[i] = wt
+			totalWeight += wt
+		}
+		for i, w := range words {
+			d := speakDur * (weights[i] / totalWeight)
+			cues = append(cues, CaptionWord{
+				Word:     w,
+				StartSec: cursor,
+				EndSec:   cursor + d,
+			})
+			cursor += d
+		}
+		cursor += 0.25
+	}
+	return cues
 }
 
 func parseDurationProp(v any, voices []VoicePlan, visuals []*openui.ComponentValue) float64 {

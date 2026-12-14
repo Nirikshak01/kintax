@@ -100,16 +100,20 @@ func ParseHexColor(s string) (color.RGBA, bool) {
 	return color.RGBA{}, false
 }
 
-// ColorWithAlpha returns c with alpha scaled by a in [0, 1].
-func ColorWithAlpha(c color.RGBA, a float64) color.RGBA {
+// ColorWithAlpha returns c with alpha scaled by a in [0, 1] as non-premultiplied NRGBA.
+func ColorWithAlpha(c color.RGBA, a float64) color.NRGBA {
 	if a < 0 {
 		a = 0
 	}
 	if a > 1 {
 		a = 1
 	}
-	c.A = uint8(float64(c.A) * a)
-	return c
+	return color.NRGBA{
+		R: c.R,
+		G: c.G,
+		B: c.B,
+		A: uint8(float64(c.A) * a),
+	}
 }
 
 // ColorHex formats a color as #RRGGBB.
