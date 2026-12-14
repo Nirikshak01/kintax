@@ -414,11 +414,22 @@ func drawEmoji(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item PlacedCom
 	dc.Pop()
 }
 
-func drawImage(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item PlacedComponent, anim string, rawP, eased float64) {
+func drawImage(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePlan, item PlacedComponent, localT float64, anim string, rawP, eased float64) {
 	c := item.Comp
 	src := strProp(c.Props, "src", "")
 	fit := strings.ToLower(strProp(c.Props, "fit", "contain"))
 	caption := strProp(c.Props, "caption", "")
+	zoomStart := numProp(c.Props, "zoomStart", 1.0)
+	zoomEnd := numProp(c.Props, "zoomEnd", 1.0)
+	panX := numProp(c.Props, "panX", 0.0)
+	panY := numProp(c.Props, "panY", 0.0)
+	radius := numProp(c.Props, "radius", 14.0) * lc.Scale
+	if zoomStart <= 0 {
+		zoomStart = 1.0
+	}
+	if zoomEnd <= 0 {
+		zoomEnd = 1.0
+	}
 
 	boxW := math.Min(item.Box.W, lc.Safe.W*0.86)
 	boxH := math.Min(item.Box.H, lc.Safe.H*0.78)
@@ -447,17 +458,29 @@ func drawImage(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item PlacedCom
 		sb := img.Bounds()
 		sw, sh := float64(sb.Dx()), float64(sb.Dy())
 		if sw > 0 && sh > 0 {
+			dur := 3.0
+			if sc != nil && sc.DurationSec > 0 {
+				dur = sc.DurationSec
+			}
+			kbP := motion.Ease("ease-in-out", motion.Clamp01(localT/dur))
+			kbZoom := motion.Lerp(zoomStart, zoomEnd, kbP)
+
 			sx := boxW / sw
 			sy := boxH / sh
-			scale := math.Min(sx, sy)
+			baseScale := math.Min(sx, sy)
 			if fit == "cover" {
-				scale = math.Max(sx, sy)
+				baseScale = math.Max(sx, sy)
 			}
+			scale := baseScale * kbZoom
 			dw := sw * scale
 			dh := sh * scale
-			x0 := cx - dw/2
-			y0 := cy - dh/2
-			dc.DrawRoundedRectangle(cx-math.Min(dw, boxW)/2, cy-math.Min(dh, boxH)/2, math.Min(dw, boxW), math.Min(dh, boxH), 14*lc.Scale)
+			clipW := math.Min(sw*baseScale, boxW)
+			clipH := math.Min(sh*baseScale, boxH)
+			x0 := cx - dw/2 + panX*kbP*lc.Scale
+			y0 := cy - dh/2 + panY*kbP*lc.Scale
+
+			DrawCardShadow(dc, cx-clipW/2, cy-clipH/2, clipW, clipH, radius, alpha, lc.Scale, plan.Palette.IsDark)
+			dc.DrawRoundedRectangle(cx-clipW/2, cy-clipH/2, clipW, clipH, radius)
 			dc.Clip()
 			dc.Push()
 			dc.Translate(x0, y0)
@@ -465,6 +488,11 @@ func drawImage(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item PlacedCom
 			dc.DrawImage(img, 0, 0)
 			dc.Pop()
 			dc.ResetClip()
+
+			dc.SetColor(ColorWithAlpha(plan.Palette.Border, 0.75*alpha))
+			dc.SetLineWidth(1.5 * lc.Scale)
+			dc.DrawRoundedRectangle(cx-clipW/2, cy-clipH/2, clipW, clipH, radius)
+			dc.Stroke()
 		}
 	} else {
 		// Graceful placeholder frame if local path/URL not found

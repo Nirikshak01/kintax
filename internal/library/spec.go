@@ -60,6 +60,7 @@ var ProComponentNames = []string{
 	"CompareSlider",
 	"ZoomLens",
 	"DeviceFrame",
+	"VideoClip",
 }
 
 // BuildSpec constructs KINTAX's official OpenUI 1.0 LibrarySpec.
@@ -441,7 +442,7 @@ func BuildSpec() *openui.LibrarySpec {
 		[]string{"char"},
 	)
 
-	addComp("Image", "Local or cached image asset with cover/contain fit and optional caption.",
+	addComp("Image", "Local or cached image asset with cover/contain fit, Ken Burns pan/zoom, and optional caption.",
 		[][2]any{
 			{"src", str()},
 			{"fit", enumStr("contain", "cover")},
@@ -449,6 +450,27 @@ func BuildSpec() *openui.LibrarySpec {
 			{"anchor", anchorSchema()},
 			{"animation", animSchema()},
 			{"delay", num()},
+			{"zoomStart", num()},
+			{"zoomEnd", num()},
+			{"panX", num()},
+			{"panY", num()},
+			{"radius", num()},
+		},
+		[]string{"src"},
+	)
+
+	addComp("VideoClip", "Streams a real video file (.mp4/.mov/.webm) with trim, speed ramp, and synchronized audio mixing.",
+		[][2]any{
+			{"src", str()},
+			{"trimStart", num()},
+			{"trimEnd", num()},
+			{"speed", num()},
+			{"volume", num()},
+			{"fit", enumStr("cover", "contain")},
+			{"radius", num()},
+			{"anchor", anchorSchema()},
+			{"opacity", num()},
+			{"startSec", num()},
 		},
 		[]string{"src"},
 	)
@@ -715,7 +737,7 @@ func BuildSpec() *openui.LibrarySpec {
 			},
 			{
 				Name:       "Media & Motifs",
-				Components: []string{"Icon", "Emoji", "Image", "UnderlineDraw", "GridPulse", "PathDraw", "Annotate"},
+				Components: []string{"Icon", "Emoji", "Image", "VideoClip", "UnderlineDraw", "GridPulse", "PathDraw", "Annotate"},
 			},
 			{
 				Name:       "Studio Pro & Motion",

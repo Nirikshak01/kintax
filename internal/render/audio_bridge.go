@@ -25,6 +25,7 @@ func PrepareAudioAndCredits(plan *VideoPlan, cfg *config.Config, cacheDir string
 
 	var credits []assets.AssetCredit
 	var voiceClips []audio.VoiceClip
+	var videoAudioClips []audio.VoiceClip
 	var sfxEvents []audio.SFXEvent
 
 	var bgmSamples [][2]float64
@@ -149,8 +150,9 @@ func PrepareAudioAndCredits(plan *VideoPlan, cfg *config.Config, cacheDir string
 			credits = append(credits, cr)
 		}
 
-		// Collect visual asset credits (Icon, Emoji, Image)
+		// Collect visual asset credits (Icon, Emoji, Image, VideoClip) + VideoClip audio streams
 		credits = append(credits, collectVisualCredits(sc.Visuals)...)
+		videoAudioClips = append(videoAudioClips, collectVideoClipAudio(sc)...)
 
 		cursor += sc.DurationSec
 	}
@@ -161,7 +163,7 @@ func PrepareAudioAndCredits(plan *VideoPlan, cfg *config.Config, cacheDir string
 		plan.TotalFrames = 1
 	}
 
-	hasAnyAudio := plan.Music != nil || len(voiceClips) > 0 || len(sfxEvents) > 0
+	hasAnyAudio := plan.Music != nil || len(voiceClips) > 0 || len(sfxEvents) > 0 || len(videoAudioClips) > 0
 	if !hasAnyAudio {
 		return "", credits, func() {}, nil
 	}
@@ -169,6 +171,7 @@ func PrepareAudioAndCredits(plan *VideoPlan, cfg *config.Config, cacheDir string
 	req := audio.MixRequest{
 		TotalDurationSec: plan.TotalDuration,
 		Voices:           voiceClips,
+		VideoAudio:       videoAudioClips,
 		SFX:              sfxEvents,
 	}
 	if plan.Music != nil {
@@ -359,4 +362,107 @@ func defaultSynthBPM(track string) float64 {
 	default:
 		return 120
 	}
+}
+
+func collectVideoClipAudio(sc *ScenePlan) []audio.VoiceClip {
+	var out []audio.VoiceClip
+	var walk func([]*openui.ComponentValue)
+	walk = func(comps []*openui.ComponentValue) {
+		for _, c := range comps {
+			if c == nil {
+				continue
+			}
+			if c.Type == "VideoClip" {
+				src := strProp(c.Props, "src", "")
+				vol := numProp(c.Props, "volume", 1.0)
+				if _, hasVol := c.Props["volume"]; !hasVol {
+					vol = 1.0
+				}
+				if src != "" && vol > 0 {
+					trimStart := numProp(c.Props, "trimStart", 0.0)
+					trimEnd := numProp(c.Props, "trimEnd", 0.0)
+					speed := numProp(c.Props, "speed", 1.0)
+					startOffset := numProp(c.Props, "startSec", 0.0)
+					if trimEnd <= trimStart {
+						trimEnd = trimStart + math.Max(0.5, sc.DurationSec-startOffset)*speed
+					}
+					if pcm, err := ExtractVideoClipAudioPCM(src, trimStart, trimEnd, speed); err == nil && len(pcm) > 0 {
+						maxSamples := int(math.Max(0.5, sc.DurationSec-startOffset) * audio.SampleRate)
+						if maxSamples < len(pcm) {
+							pcm = pcm[:maxSamples]
+						}
+						out = append(out, audio.VoiceClip{
+							StartSec: sc.StartSec + startOffset,
+							EndSec:   sc.StartSec + startOffset + float64(len(pcm))/audio.SampleRate,
+							Volume:   vol,
+							Samples:  pcm,
+						})
+					}
+				}
+			}
+			for _, key := range []string{"children", "cards", "target", "left", "right"} {
+				switch sub := c.Props[key].(type) {
+				case *openui.ComponentValue:
+					walk([]*openui.ComponentValue{sub})
+				case []any:
+					var nested []*openui.ComponentValue
+					for _, el := range sub {
+						if ch, ok := el.(*openui.ComponentValue); ok {
+							nested = append(nested, ch)
+						}
+					}
+					walk(nested)
+				}
+			}
+		}
+	}
+	walk(sc.Visuals)
+	return out
+}
+
+// ExportSRT writes timed scene/caption cues to a standard SubRip (.srt) file.
+func ExportSRT(plan *VideoPlan, outPath string) error {
+	if plan == nil {
+		return fmt.Errorf("nil plan")
+	}
+	var sb strings.Builder
+	idx := 1
+	for _, sc := range plan.Scenes {
+		if len(sc.CaptionCues) == 0 {
+			continue
+		}
+		const groupSize = 6
+		for i := 0; i < len(sc.CaptionCues); i += groupSize {
+			end := i + groupSize
+			if end > len(sc.CaptionCues) {
+				end = len(sc.CaptionCues)
+			}
+			startSec := sc.StartSec + sc.CaptionCues[i].StartSec
+			endSec := sc.StartSec + sc.CaptionCues[end-1].EndSec
+			if endSec <= startSec {
+				endSec = startSec + 0.5
+			}
+			words := make([]string, 0, end-i)
+			for _, c := range sc.CaptionCues[i:end] {
+				words = append(words, c.Word)
+			}
+			sb.WriteString(fmt.Sprintf("%d\n%s --> %s\n%s\n\n", idx, formatSRTTime(startSec), formatSRTTime(endSec), strings.Join(words, " ")))
+			idx++
+		}
+	}
+	return os.WriteFile(outPath, []byte(sb.String()), 0644)
+}
+
+func formatSRTTime(sec float64) string {
+	if sec < 0 {
+		sec = 0
+	}
+	msTotal := int(math.Round(sec * 1000))
+	h := msTotal / 3600000
+	msTotal %= 3600000
+	m := msTotal / 60000
+	msTotal %= 60000
+	s := msTotal / 1000
+	ms := msTotal % 1000
+	return fmt.Sprintf("%02d:%02d:%02d,%03d", h, m, s, ms)
 }

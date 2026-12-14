@@ -105,6 +105,15 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	case "frame":
 		return cmdFrame(rest, jsonMode, stdout, stderr)
 
+	case "thumb":
+		return cmdThumb(rest, jsonMode, stdout, stderr)
+
+	case "probe":
+		return cmdProbe(rest, jsonMode, stdout, stderr)
+
+	case "stats":
+		return cmdStats(rest, jsonMode, stdout, stderr)
+
 	case "preview-sheet":
 		return cmdPreviewSheet(rest, jsonMode, stdout, stderr)
 
@@ -236,11 +245,15 @@ func cmdRender(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	noCache, args := extractBoolFlag(args, "--no-cache")
 	preview, args := extractBoolFlag(args, "--preview")
 	offline, args := extractBoolFlag(args, "--offline")
+	exportSRT, args := extractBoolFlag(args, "--srt")
 	themeOverride, args := extractValueFlag(args, "--theme", "")
 	outPath, args := extractValueFlag(args, "-o", "--output")
 	fpsStr, args := extractValueFlag(args, "--fps", "")
 	aspect, args := extractValueFlag(args, "--aspect", "")
 	preset, args := extractValueFlag(args, "--preset", "")
+	if aspect == "" && preset == "reels" {
+		aspect = "9:16"
+	}
 
 	if len(args) == 0 {
 		return emitErr(jsonMode, stdout, stderr, "kintax render", fmt.Errorf("missing input .oui file"), 2)
@@ -286,6 +299,10 @@ func cmdRender(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 		return emitErr(jsonMode, stdout, stderr, "kintax render", err, 1)
 	}
 	_ = assets.WriteCreditsFile(outPath, credits)
+	if exportSRT {
+		srtPath := strings.TrimSuffix(outPath, filepath.Ext(outPath)) + ".srt"
+		_ = render.ExportSRT(plan, srtPath)
+	}
 
 	if jsonMode {
 		writeJSON(stdout, map[string]any{
@@ -718,6 +735,9 @@ func printHelp(w io.Writer) {
 	fmt.Fprintln(w, "  hook <file.oui>           Attach SFX, BGM, or transitions without an LLM")
 	fmt.Fprintln(w, "  validate <file.oui>       Parse and validate an OpenUI Lang video program")
 	fmt.Fprintln(w, "  render <file.oui>         Render an .oui program to MP4 with audio")
+	fmt.Fprintln(w, "  probe <media_file>        Inspect user video/image/audio resolution, fps, streams")
+	fmt.Fprintln(w, "  thumb <file.oui>          Export high-contrast PNG thumbnail")
+	fmt.Fprintln(w, "  stats <file.oui>          Show component counts and .oui vs TSX token efficiency")
 	fmt.Fprintln(w, "  frame <file.oui>          Render a single PNG frame (--at 2.5s)")
 	fmt.Fprintln(w, "  preview-sheet <file.oui>  Render a contact sheet PNG of key frames")
 	fmt.Fprintln(w, "  assets                    List built-in SFX, BGM tracks, and optional packs")

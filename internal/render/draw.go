@@ -249,7 +249,9 @@ func drawComponent(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *SceneP
 	case "Emoji":
 		drawEmoji(dc, lc, plan, item, anim, animT, eased)
 	case "Image":
-		drawImage(dc, lc, plan, item, anim, animT, eased)
+		drawImage(dc, lc, plan, sc, item, localT, anim, animT, eased)
+	case "VideoClip":
+		drawVideoClip(dc, lc, plan, sc, item, localT)
 	case "UnderlineDraw":
 		drawUnderlineDraw(dc, lc, plan, item, localT)
 	// M3 Pro Components

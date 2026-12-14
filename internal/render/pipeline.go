@@ -65,9 +65,16 @@ func RenderMP4(plan *VideoPlan, opts RenderOptions) (*RenderStats, error) {
 			workers = 1
 		}
 	}
-	preset := opts.Preset
-	if preset == "" {
-		preset = "medium"
+	x264Preset := opts.Preset
+	crf := "20"
+	bt709 := false
+	switch opts.Preset {
+	case "", "medium":
+		x264Preset = "medium"
+	case "youtube", "reels", "x":
+		x264Preset = "medium"
+		crf = "18"
+		bt709 = true
 	}
 
 	start := time.Now()
@@ -92,7 +99,17 @@ func RenderMP4(plan *VideoPlan, opts RenderOptions) (*RenderStats, error) {
 	ffArgs = append(ffArgs,
 		"-c:v", "libx264",
 		"-pix_fmt", "yuv420p",
-		"-preset", preset,
+		"-preset", x264Preset,
+		"-crf", crf,
+	)
+	if bt709 {
+		ffArgs = append(ffArgs,
+			"-vf", "scale=out_color_matrix=bt709:out_range=tv",
+			"-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+			"-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709",
+		)
+	}
+	ffArgs = append(ffArgs,
 		"-movflags", "+faststart",
 		opts.OutputPath,
 	)

@@ -369,7 +369,7 @@ func cmdPatch(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 
 func cmdCut(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(stdout, "Usage: kintax cut <file.oui> [--remove scene] [--reorder s1,s2] [--trim scene=sec] [--json]")
+		fmt.Fprintln(stdout, "Usage: kintax cut <file.oui> [--remove scene] [--reorder s1,s2] [--trim scene=sec] [--split scene=sec] [--speed scene=mult] [--clip-trim clip=start:end] [--json]")
 		if len(args) == 0 {
 			return 2
 		}
@@ -378,6 +378,9 @@ func cmdCut(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	removes, args := extractMultiValueFlag(args, "--remove")
 	reorderStr, args := extractValueFlag(args, "--reorder", "")
 	trims, args := extractMultiValueFlag(args, "--trim")
+	splits, args := extractMultiValueFlag(args, "--split")
+	speeds, args := extractMultiValueFlag(args, "--speed")
+	clipTrims, args := extractMultiValueFlag(args, "--clip-trim")
 	if len(args) == 0 {
 		return emitErr(jsonMode, stdout, stderr, "kintax cut", fmt.Errorf("missing target .oui file"), 2)
 	}
@@ -400,15 +403,65 @@ func cmdCut(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 		trimMap[strings.TrimSpace(parts[0])] = sec
 	}
 
+	splitMap := make(map[string]float64)
+	for _, sp := range splits {
+		parts := strings.SplitN(sp, "=", 2)
+		if len(parts) != 2 {
+			return emitErr(jsonMode, stdout, stderr, "kintax cut", fmt.Errorf("invalid --split %q (expected scene=seconds)", sp), 2)
+		}
+		sec, err := parseTimestampSec(parts[1])
+		if err != nil {
+			return emitErr(jsonMode, stdout, stderr, "kintax cut", err, 2)
+		}
+		splitMap[strings.TrimSpace(parts[0])] = sec
+	}
+
+	speedMap := make(map[string]float64)
+	for _, sp := range speeds {
+		parts := strings.SplitN(sp, "=", 2)
+		if len(parts) != 2 {
+			return emitErr(jsonMode, stdout, stderr, "kintax cut", fmt.Errorf("invalid --speed %q (expected scene=mult)", sp), 2)
+		}
+		v, err := strconv.ParseFloat(strings.TrimSuffix(strings.TrimSpace(parts[1]), "x"), 64)
+		if err != nil || v <= 0 {
+			return emitErr(jsonMode, stdout, stderr, "kintax cut", fmt.Errorf("invalid speed multiplier %q", parts[1]), 2)
+		}
+		speedMap[strings.TrimSpace(parts[0])] = v
+	}
+
+	clipTrimMap := make(map[string][2]float64)
+	for _, ct := range clipTrims {
+		parts := strings.SplitN(ct, "=", 2)
+		if len(parts) != 2 {
+			return emitErr(jsonMode, stdout, stderr, "kintax cut", fmt.Errorf("invalid --clip-trim %q (expected clip=start:end)", ct), 2)
+		}
+		se := strings.SplitN(parts[1], ":", 2)
+		s0, err := parseTimestampSec(se[0])
+		if err != nil {
+			return emitErr(jsonMode, stdout, stderr, "kintax cut", err, 2)
+		}
+		s1 := 0.0
+		if len(se) == 2 && se[1] != "" {
+			s1, err = parseTimestampSec(se[1])
+			if err != nil {
+				return emitErr(jsonMode, stdout, stderr, "kintax cut", err, 2)
+			}
+		}
+		clipTrimMap[strings.TrimSpace(parts[0])] = [2]float64{s0, s1}
+	}
+
 	var reorder []string
 	if reorderStr != "" {
 		reorder = strings.Split(reorderStr, ",")
 	}
 
 	merged, res, err := editor.Cut(string(srcBytes), editor.CutOptions{
-		Remove:  removes,
-		Reorder: reorder,
-		Trim:    trimMap,
+		Remove:   removes,
+		Reorder:  reorder,
+		Trim:     trimMap,
+		Split:    splitMap,
+		Speed:    speedMap,
+		ClipTrim: clipTrimMap,
 	})
 	if err != nil {
 		return emitErr(jsonMode, stdout, stderr, "kintax cut", err, 1)
@@ -426,7 +479,7 @@ func cmdCut(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 
 func cmdHook(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(stdout, "Usage: kintax hook <file.oui> [--scene name] [--sfx sound@sec] [--bgm track@vol] [--transition kind] [--json]")
+		fmt.Fprintln(stdout, "Usage: kintax hook <file.oui> [--scene name] [--sfx sound@sec] [--bgm track@vol] [--transition kind] [--zoom target@sec] [--annotate kind:target@sec] [--captions style] [--json]")
 		if len(args) == 0 {
 			return 2
 		}
@@ -436,6 +489,9 @@ func cmdHook(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	sfxSpec, args := extractValueFlag(args, "--sfx", "")
 	bgmSpec, args := extractValueFlag(args, "--bgm", "")
 	transition, args := extractValueFlag(args, "--transition", "-t")
+	zoomSpec, args := extractValueFlag(args, "--zoom", "")
+	annotateSpec, args := extractValueFlag(args, "--annotate", "")
+	captionsStyle, args := extractValueFlag(args, "--captions", "")
 
 	if len(args) == 0 {
 		return emitErr(jsonMode, stdout, stderr, "kintax hook", fmt.Errorf("missing target .oui file"), 2)
@@ -466,14 +522,42 @@ func cmdHook(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 			}
 		}
 	}
+	var zoomTarget string
+	var zoomAt float64
+	if zoomSpec != "" {
+		parts := strings.SplitN(zoomSpec, "@", 2)
+		zoomTarget = parts[0]
+		if len(parts) == 2 {
+			zoomAt, _ = parseTimestampSec(parts[1])
+		}
+	}
+	var annKind, annTarget string
+	var annAt float64
+	if annotateSpec != "" {
+		atParts := strings.SplitN(annotateSpec, "@", 2)
+		if len(atParts) == 2 {
+			annAt, _ = parseTimestampSec(atParts[1])
+		}
+		ktParts := strings.SplitN(atParts[0], ":", 2)
+		annKind = ktParts[0]
+		if len(ktParts) == 2 {
+			annTarget = ktParts[1]
+		}
+	}
 
 	merged, res, err := editor.Hook(string(srcBytes), editor.HookOptions{
-		SceneName:  sceneName,
-		SFX:        sfxName,
-		SFXAt:      sfxAt,
-		BGM:        bgmTrack,
-		BGMVol:     bgmVol,
-		Transition: transition,
+		SceneName:      sceneName,
+		SFX:            sfxName,
+		SFXAt:          sfxAt,
+		BGM:            bgmTrack,
+		BGMVol:         bgmVol,
+		Transition:     transition,
+		ZoomTarget:     zoomTarget,
+		ZoomAt:         zoomAt,
+		AnnotateKind:   annKind,
+		AnnotateTarget: annTarget,
+		AnnotateAt:     annAt,
+		CaptionsStyle:  captionsStyle,
 	})
 	if err != nil {
 		return emitErr(jsonMode, stdout, stderr, "kintax hook", err, 1)
@@ -675,6 +759,122 @@ func cmdAgent(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 			}
 			fmt.Fprintf(stdout, "Installed %s skill -> %s\n", r.Name, r.SkillPath)
 		}
+	}
+	return 0
+}
+
+func cmdProbe(args []string, jsonMode bool, stdout, stderr io.Writer) int {
+	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
+		fmt.Fprintln(stdout, "Usage: kintax probe <media_file> [--json]")
+		if len(args) == 0 {
+			return 2
+		}
+		return 0
+	}
+	info, err := render.ProbeMedia(args[0])
+	if err != nil {
+		return emitErr(jsonMode, stdout, stderr, "kintax probe", err, 1)
+	}
+	if jsonMode {
+		writeJSON(stdout, info)
+	} else {
+		fmt.Fprintf(stdout, "%s: %dx%d @ %.2ffps, duration=%.2fs, video=%v (%s), audio=%v (%s)\n",
+			info.Path, info.Width, info.Height, info.FPS, info.DurationSec,
+			info.HasVideo, info.VideoCodec, info.HasAudio, info.AudioCodec)
+	}
+	return 0
+}
+
+func cmdThumb(args []string, jsonMode bool, stdout, stderr io.Writer) int {
+	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
+		fmt.Fprintln(stdout, "Usage: kintax thumb <file.oui> [-o thumb.png] [--at 1.5s] [--1080p] [--aspect 16:9|9:16|1:1] [--json]")
+		if len(args) == 0 {
+			return 2
+		}
+		return 0
+	}
+	fullHD, args := extractBoolFlag(args, "--1080p")
+	atStr, args := extractValueFlag(args, "--at", "")
+	outPath, args := extractValueFlag(args, "-o", "--output")
+	aspect, args := extractValueFlag(args, "--aspect", "")
+	if len(args) == 0 {
+		return emitErr(jsonMode, stdout, stderr, "kintax thumb", fmt.Errorf("missing input .oui file"), 2)
+	}
+	inPath := args[0]
+	if outPath == "" {
+		outPath = strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath)) + ".thumb.png"
+	}
+	plan, res, code := loadAndPlan(inPath, render.PlanOptions{FullHD: fullHD, Aspect: aspect}, jsonMode, stdout, stderr, "kintax thumb")
+	if code != 0 {
+		return code
+	}
+	tSec := plan.Scenes[0].DurationSec * 0.55
+	if atStr != "" {
+		v, err := parseTimestampSec(atStr)
+		if err != nil {
+			return emitErr(jsonMode, stdout, stderr, "kintax thumb", err, 2)
+		}
+		tSec = v
+	}
+	if err := render.RenderSingleFramePNG(plan, tSec, outPath); err != nil {
+		return emitErr(jsonMode, stdout, stderr, "kintax thumb", err, 1)
+	}
+	if jsonMode {
+		writeJSON(stdout, map[string]any{"ok": true, "output": outPath, "at": tSec, "width": plan.Width, "height": plan.Height, "errors": res.Errors})
+	} else {
+		fmt.Fprintf(stdout, "Exported thumbnail at %.2fs -> %s (%dx%d)\n", tSec, outPath, plan.Width, plan.Height)
+	}
+	return 0
+}
+
+func cmdStats(args []string, jsonMode bool, stdout, stderr io.Writer) int {
+	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
+		fmt.Fprintln(stdout, "Usage: kintax stats <file.oui> [--json]")
+		if len(args) == 0 {
+			return 2
+		}
+		return 0
+	}
+	inPath := args[0]
+	raw, err := os.ReadFile(inPath)
+	if err != nil {
+		return emitErr(jsonMode, stdout, stderr, "kintax stats", err, 2)
+	}
+	plan, _, code := loadAndPlan(inPath, render.PlanOptions{Offline: true}, jsonMode, stdout, stderr, "kintax stats")
+	if code != 0 {
+		return code
+	}
+	visCount := 0
+	for _, sc := range plan.Scenes {
+		visCount += len(sc.Visuals)
+	}
+	text := string(raw)
+	lines := strings.Count(text, "\n") + 1
+	chars := len(text)
+	// Conservative token estimate (~3.7 chars/token for OpenUI DSL) vs equivalent React/Remotion TSX boilerplate
+	ouiTokens := (chars + 3) / 4
+	estRemotionTokens := 260 + len(plan.Scenes)*185 + visCount*75
+	savings := 0.0
+	if estRemotionTokens > 0 {
+		savings = 100.0 * float64(estRemotionTokens-ouiTokens) / float64(estRemotionTokens)
+	}
+	if jsonMode {
+		writeJSON(stdout, map[string]any{
+			"file":                    inPath,
+			"theme":                   plan.ThemeName,
+			"scenes":                  len(plan.Scenes),
+			"visualComponents":        visCount,
+			"durationSec":             plan.TotalDuration,
+			"lines":                   lines,
+			"chars":                   chars,
+			"estimatedOuiTokens":      ouiTokens,
+			"estimatedRemotionTokens": estRemotionTokens,
+			"tokenReductionPct":       int(savings + 0.5),
+		})
+	} else {
+		fmt.Fprintf(stdout, "%s: %d scenes, %d components, %.2fs, theme=%s\n", inPath, len(plan.Scenes), visCount, plan.TotalDuration, plan.ThemeName)
+		fmt.Fprintf(stdout, "Size: %d lines, %d chars (~%d tokens vs ~%d Remotion JSX tokens; %.0f%% fewer tokens)\n",
+			lines, chars, ouiTokens, estRemotionTokens, savings)
 	}
 	return 0
 }
