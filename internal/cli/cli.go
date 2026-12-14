@@ -32,12 +32,20 @@ const Logo = `
 func Run(args []string, stdout, stderr io.Writer) int {
 	jsonMode, cleanArgs := extractBoolFlag(args, "--json")
 
+	// Support top-level shorthand: ugoku -e "<prompt>" -f file.oui
+	if hasFlag(cleanArgs, "-e") && (len(cleanArgs) == 0 || strings.HasPrefix(cleanArgs[0], "-")) {
+		return cmdEdit(cleanArgs, jsonMode, stdout, stderr)
+	}
+
 	if len(cleanArgs) == 0 || cleanArgs[0] == "--help" || cleanArgs[0] == "-h" || cleanArgs[0] == "help" {
 		if jsonMode {
 			writeJSON(stdout, map[string]any{
-				"name":     "ugoku",
-				"version":  Version,
-				"commands": []string{"validate", "render", "frame", "preview-sheet", "prompt", "version"},
+				"name":    "ugoku",
+				"version": Version,
+				"commands": []string{
+					"init", "doctor", "new", "gen", "edit", "patch", "cut", "hook",
+					"validate", "render", "frame", "preview-sheet", "assets", "config", "prompt", "agent", "version",
+				},
 			})
 			return 0
 		}
@@ -60,6 +68,30 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		}
 		return 0
 
+	case "init":
+		return cmdInit(rest, jsonMode, stdout, stderr)
+
+	case "doctor":
+		return cmdDoctor(rest, jsonMode, stdout, stderr)
+
+	case "new":
+		return cmdNew(rest, jsonMode, stdout, stderr)
+
+	case "gen":
+		return cmdGen(rest, jsonMode, stdout, stderr)
+
+	case "edit":
+		return cmdEdit(rest, jsonMode, stdout, stderr)
+
+	case "patch":
+		return cmdPatch(rest, jsonMode, stdout, stderr)
+
+	case "cut":
+		return cmdCut(rest, jsonMode, stdout, stderr)
+
+	case "hook":
+		return cmdHook(rest, jsonMode, stdout, stderr)
+
 	case "prompt":
 		return cmdPrompt(rest, jsonMode, stdout, stderr)
 
@@ -78,6 +110,12 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	case "assets":
 		return cmdAssets(rest, jsonMode, stdout, stderr)
 
+	case "config":
+		return cmdConfig(rest, jsonMode, stdout, stderr)
+
+	case "agent":
+		return cmdAgent(rest, jsonMode, stdout, stderr)
+
 	default:
 		if jsonMode {
 			writeJSON(stdout, map[string]any{
@@ -89,6 +127,15 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		}
 		return 2
 	}
+}
+
+func hasFlag(args []string, flag string) bool {
+	for _, a := range args {
+		if a == flag || strings.HasPrefix(a, flag+"=") {
+			return true
+		}
+	}
+	return false
 }
 
 func cmdPrompt(args []string, jsonMode bool, stdout, stderr io.Writer) int {
@@ -511,6 +558,25 @@ func extractValueFlag(args []string, shortFlag, longFlag string) (string, []stri
 	return val, out
 }
 
+func extractMultiValueFlag(args []string, flag string) ([]string, []string) {
+	var vals []string
+	out := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == flag && i+1 < len(args) {
+			vals = append(vals, args[i+1])
+			i++
+			continue
+		}
+		if strings.HasPrefix(a, flag+"=") {
+			vals = append(vals, strings.TrimPrefix(a, flag+"="))
+			continue
+		}
+		out = append(out, a)
+	}
+	return vals, out
+}
+
 func writeJSON(w io.Writer, v any) {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
@@ -522,14 +588,25 @@ func printHelp(w io.Writer) {
 	fmt.Fprintf(w, "ugoku v%s — OpenUI Lang 1.0 motion-graphics video engine\n\n", Version)
 	fmt.Fprintln(w, "Usage:")
 	fmt.Fprintln(w, "  ugoku <command> [flags]")
+	fmt.Fprintln(w, "  ugoku -e \"<prompt>\" -f <file.oui>")
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, "Commands:")
+	fmt.Fprintln(w, "  init                      Initialize starter video.oui and config")
+	fmt.Fprintln(w, "  doctor                    Check ffmpeg, fonts, cache, config, and keys")
+	fmt.Fprintln(w, "  new [file.oui]            Create a new .oui file from a template")
+	fmt.Fprintln(w, "  gen \"<prompt>\"            Generate an .oui program with an LLM")
+	fmt.Fprintln(w, "  edit -f <file> -e <text>  Edit an .oui program with an LLM patch")
+	fmt.Fprintln(w, "  patch <file.oui>          Merge statements without an LLM")
+	fmt.Fprintln(w, "  cut <file.oui>            Trim, remove, or reorder scenes without an LLM")
+	fmt.Fprintln(w, "  hook <file.oui>           Attach SFX, BGM, or transitions without an LLM")
 	fmt.Fprintln(w, "  validate <file.oui>       Parse and validate an OpenUI Lang video program")
-	fmt.Fprintln(w, "  render <file.oui>         Render an .oui program to MP4")
+	fmt.Fprintln(w, "  render <file.oui>         Render an .oui program to MP4 with audio")
 	fmt.Fprintln(w, "  frame <file.oui>          Render a single PNG frame (--at 2.5s)")
 	fmt.Fprintln(w, "  preview-sheet <file.oui>  Render a contact sheet PNG of key frames")
 	fmt.Fprintln(w, "  assets                    List built-in SFX, BGM tracks, and optional packs")
+	fmt.Fprintln(w, "  config                    Inspect or update ~/.ugoku/config.json (0600)")
 	fmt.Fprintln(w, "  prompt                    Print the OpenUI 1.0 system prompt for UGOKU")
+	fmt.Fprintln(w, "  agent                     Detect coding agents and install SKILL.md")
 	fmt.Fprintln(w, "  version                   Print version information")
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, "Global Flags:")
