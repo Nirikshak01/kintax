@@ -10,6 +10,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Nirikshak01/ugoku/internal/assets"
+	"github.com/Nirikshak01/ugoku/internal/audio"
+	"github.com/Nirikshak01/ugoku/internal/config"
 	"github.com/Nirikshak01/ugoku/internal/library"
 	"github.com/Nirikshak01/ugoku/internal/openui"
 	"github.com/Nirikshak01/ugoku/internal/render"
@@ -71,6 +74,9 @@ func Run(args []string, stdout, stderr io.Writer) int {
 
 	case "preview-sheet":
 		return cmdPreviewSheet(rest, jsonMode, stdout, stderr)
+
+	case "assets":
+		return cmdAssets(rest, jsonMode, stdout, stderr)
 
 	default:
 		if jsonMode {
@@ -205,14 +211,23 @@ func cmdRender(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 		return code
 	}
 
+	cfg, _ := config.Load()
+	wavPath, credits, cleanupAudio, err := render.PrepareAudioAndCredits(plan, cfg, render.DefaultCacheDir())
+	if err != nil {
+		return emitErr(jsonMode, stdout, stderr, "ugoku render", err, 1)
+	}
+	defer cleanupAudio()
+
 	stats, err := render.RenderMP4(plan, render.RenderOptions{
 		OutputPath: outPath,
+		AudioPath:  wavPath,
 		NoCache:    noCache,
 		Preset:     preset,
 	})
 	if err != nil {
 		return emitErr(jsonMode, stdout, stderr, "ugoku render", err, 1)
 	}
+	_ = assets.WriteCreditsFile(outPath, credits)
 
 	if jsonMode {
 		writeJSON(stdout, map[string]any{
@@ -335,6 +350,32 @@ func cmdPreviewSheet(args []string, jsonMode bool, stdout, stderr io.Writer) int
 		})
 	} else {
 		fmt.Fprintf(stdout, "Wrote contact sheet (%d frames, %d cols) -> %s\n", count, cols, outPath)
+	}
+	return 0
+}
+
+func cmdAssets(args []string, jsonMode bool, stdout, stderr io.Writer) int {
+	_ = stderr
+	if len(args) > 0 && (args[0] == "--help" || args[0] == "-h") {
+		fmt.Fprintln(stdout, "Usage: ugoku assets [--json]")
+		return 0
+	}
+	cacheDir := render.DefaultCacheDir()
+	if jsonMode {
+		writeJSON(stdout, map[string]any{
+			"cacheDir": cacheDir,
+			"sfx":      audio.SFXNames,
+			"bgm":      audio.BGMTracks,
+			"packs":    audio.OptionalPacks,
+		})
+		return 0
+	}
+	fmt.Fprintf(stdout, "Cache directory: %s\n\n", cacheDir)
+	fmt.Fprintf(stdout, "Built-in SFX (%d, offline synthesized):\n  %s\n\n", len(audio.SFXNames), strings.Join(audio.SFXNames, ", "))
+	fmt.Fprintf(stdout, "Built-in BGM (%d, offline loopable):\n  %s\n\n", len(audio.BGMTracks), strings.Join(audio.BGMTracks, ", "))
+	fmt.Fprintln(stdout, "Optional External Packs:")
+	for _, p := range audio.OptionalPacks {
+		fmt.Fprintf(stdout, "  - %s (%s): %s\n", p.Name, p.License, p.URL)
 	}
 	return 0
 }
@@ -487,6 +528,7 @@ func printHelp(w io.Writer) {
 	fmt.Fprintln(w, "  render <file.oui>         Render an .oui program to MP4")
 	fmt.Fprintln(w, "  frame <file.oui>          Render a single PNG frame (--at 2.5s)")
 	fmt.Fprintln(w, "  preview-sheet <file.oui>  Render a contact sheet PNG of key frames")
+	fmt.Fprintln(w, "  assets                    List built-in SFX, BGM tracks, and optional packs")
 	fmt.Fprintln(w, "  prompt                    Print the OpenUI 1.0 system prompt for UGOKU")
 	fmt.Fprintln(w, "  version                   Print version information")
 	fmt.Fprintln(w, "")
