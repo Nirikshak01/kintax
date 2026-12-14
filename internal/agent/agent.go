@@ -33,31 +33,31 @@ func DetectAgents(homeDir string) []AgentTarget {
 			ID:         "claude",
 			Name:       "Claude Code",
 			DetectPath: filepath.Join(homeDir, ".claude"),
-			SkillPath:  filepath.Join(homeDir, ".claude", "skills", "ugoku", "SKILL.md"),
+			SkillPath:  filepath.Join(homeDir, ".claude", "skills", "kintax", "SKILL.md"),
 		},
 		{
 			ID:         "antigravity",
 			Name:       "Antigravity",
 			DetectPath: filepath.Join(homeDir, ".gemini", "config"),
-			SkillPath:  filepath.Join(homeDir, ".gemini", "config", "skills", "ugoku", "SKILL.md"),
+			SkillPath:  filepath.Join(homeDir, ".gemini", "config", "skills", "kintax", "SKILL.md"),
 		},
 		{
 			ID:         "codex",
 			Name:       "Codex",
 			DetectPath: filepath.Join(homeDir, ".codex"),
-			SkillPath:  filepath.Join(homeDir, ".codex", "skills", "ugoku", "SKILL.md"),
+			SkillPath:  filepath.Join(homeDir, ".codex", "skills", "kintax", "SKILL.md"),
 		},
 		{
 			ID:         "opencode",
 			Name:       "OpenCode",
 			DetectPath: filepath.Join(homeDir, ".config", "opencode"),
-			SkillPath:  filepath.Join(homeDir, ".config", "opencode", "skills", "ugoku", "SKILL.md"),
+			SkillPath:  filepath.Join(homeDir, ".config", "opencode", "skills", "kintax", "SKILL.md"),
 		},
 		{
 			ID:         "cursor",
 			Name:       "Cursor",
 			DetectPath: filepath.Join(homeDir, ".cursor"),
-			SkillPath:  filepath.Join(homeDir, ".cursor", "skills", "ugoku", "SKILL.md"),
+			SkillPath:  filepath.Join(homeDir, ".cursor", "skills", "kintax", "SKILL.md"),
 		},
 	}
 

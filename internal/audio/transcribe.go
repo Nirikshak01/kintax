@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Nirikshak01/ugoku/internal/config"
+	"github.com/Nirikshak01/kintax/internal/config"
 )
 
 var transcribeHTTP = &http.Client{Timeout: 60 * time.Second}
@@ -35,7 +35,7 @@ func TranscribeWords(wavPath string, cfg *config.Config) ([]WordTimestamp, error
 		}
 		return transcribeOpenAICompat("https://api.groq.com/openai/v1/audio/transcriptions", "whisper-large-v3-turbo", key, wavPath)
 	case "openai":
-		key := config.ResolveKey(cfg.OpenAIAPIKey, "OPENAI_API_KEY", "UGOKU_LLM_API_KEY")
+		key := config.ResolveKey(cfg.OpenAIAPIKey, "OPENAI_API_KEY", "KINTAX_LLM_API_KEY")
 		if key == "" {
 			return nil, nil
 		}

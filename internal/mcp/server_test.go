@@ -12,7 +12,7 @@ func TestMCPStdioServer(t *testing.T) {
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`,
 		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
-		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"ugoku_validate","arguments":{"code":"root = Video([s])\ns = Scene([t], 2)\nt = KineticText(\"Hi\")"}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"kintax_validate","arguments":{"code":"root = Video([s])\ns = Scene([t], 2)\nt = KineticText(\"Hi\")"}}}`,
 	}, "\n") + "\n"
 
 	var out bytes.Buffer
@@ -32,6 +32,6 @@ func TestMCPStdioServer(t *testing.T) {
 		t.Fatalf("unexpected error: %+v", resp.Error)
 	}
 	if !strings.Contains(lines[2], `"isError":false`) {
-		t.Fatalf("expected valid ugoku_validate tool call, got %s", lines[2])
+		t.Fatalf("expected valid kintax_validate tool call, got %s", lines[2])
 	}
 }

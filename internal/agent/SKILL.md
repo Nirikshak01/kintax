@@ -1,23 +1,23 @@
 ---
-name: ugoku
-description: Create, validate, preview, edit, and render deterministic OpenUI Lang 1.0 motion-graphics videos with the ugoku CLI.
+name: kintax
+description: Create, validate, preview, edit, and render deterministic OpenUI Lang 1.0 motion-graphics videos with the kintax CLI.
 ---
 
-# UGOKU (`ugoku`) Video Skill
+# KINTAX (`kintax`) Video Skill
 
-Use `ugoku` to turn `.oui` OpenUI Lang 1.0 programs into crisp MP4 motion-graphics videos with offline audio.
+Use `kintax` to turn `.oui` OpenUI Lang 1.0 programs into crisp MP4 motion-graphics videos with offline audio.
 
 ## Workflow (Always Follow This Loop)
 
-1. **Write** a `.oui` file (`ugoku new video.oui` or write directly).
+1. **Write** a `.oui` file (`kintax new video.oui` or write directly).
 2. **Validate** syntax, component prop order, and references:
-   `ugoku validate video.oui --json`
+   `kintax validate video.oui --json`
 3. **Preview** a multi-frame contact sheet to check layout, margins, and overlap:
-   `ugoku preview-sheet video.oui -o sheet.png`
-   (Inspect `sheet.png` or extract a single timestamp with `ugoku frame video.oui --at 2.5s -o frame.png`.)
-4. **Fix** any overlap, clipped text, or diagnostics using `ugoku patch`, `ugoku cut`, `ugoku hook`, or editing the `.oui` file.
+   `kintax preview-sheet video.oui -o sheet.png`
+   (Inspect `sheet.png` or extract a single timestamp with `kintax frame video.oui --at 2.5s -o frame.png`.)
+4. **Fix** any overlap, clipped text, or diagnostics using `kintax patch`, `kintax cut`, `kintax hook`, or editing the `.oui` file.
 5. **Render** the final MP4 with mixed 48kHz audio and `CREDITS.txt`:
-   `ugoku render video.oui -o video.mp4`
+   `kintax render video.oui -o video.mp4`
 
 ## OpenUI Lang 1.0 Syntax Rules
 
@@ -43,7 +43,7 @@ stat = BigStat("60s", "from one file", "center")
 
 ## Components & Positional Prop Order
 
-Run `ugoku prompt` for the exact machine-generated OpenUI 1.0 LibrarySpec prompt.
+Run `kintax prompt` for the exact machine-generated OpenUI 1.0 LibrarySpec prompt.
 
 ### Timeline & Audio
 - `Video(scenes*, music?, aspect?, fps?, accent?, bg?, theme?)` — aspects: `"16:9"`, `"9:16"`, `"1:1"`; themes: `"dark"`, `"light"`
@@ -60,6 +60,6 @@ Run `ugoku prompt` for the exact machine-generated OpenUI 1.0 LibrarySpec prompt
 
 ## Non-Interactive Editing Commands
 
-- `ugoku patch file.oui --set title='KineticText("Updated", "center")'` — incremental statement merge (`name=null` deletes)
-- `ugoku cut file.oui --remove intro --trim proof=3.5` — remove/reorder/trim scenes
-- `ugoku hook file.oui --scene proof --sfx ding@0.2 --bgm tech-pulse@0.2 --transition fade` — attach SFX/BGM/transition
+- `kintax patch file.oui --set title='KineticText("Updated", "center")'` — incremental statement merge (`name=null` deletes)
+- `kintax cut file.oui --remove intro --trim proof=3.5` — remove/reorder/trim scenes
+- `kintax hook file.oui --scene proof --sfx ding@0.2 --bgm tech-pulse@0.2 --transition fade` — attach SFX/BGM/transition

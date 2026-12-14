@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Nirikshak01/ugoku/internal/assets"
-	"github.com/Nirikshak01/ugoku/internal/motion"
+	"github.com/Nirikshak01/kintax/internal/assets"
+	"github.com/Nirikshak01/kintax/internal/motion"
 	"github.com/fogleman/gg"
 )
 

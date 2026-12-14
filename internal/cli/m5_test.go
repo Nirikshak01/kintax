@@ -14,8 +14,8 @@ import (
 func TestM5EditingConfigAgentAndDoctor(t *testing.T) {
 	tmpDir := t.TempDir()
 	cfgPath := filepath.Join(tmpDir, "config.json")
-	t.Setenv("UGOKU_CONFIG", cfgPath)
-	t.Setenv("UGOKU_CACHE_DIR", filepath.Join(tmpDir, "cache"))
+	t.Setenv("KINTAX_CONFIG", cfgPath)
+	t.Setenv("KINTAX_CACHE_DIR", filepath.Join(tmpDir, "cache"))
 
 	var out, errBuf bytes.Buffer
 	videoFile := filepath.Join(tmpDir, "demo.oui")
@@ -81,7 +81,7 @@ func TestM5EditingConfigAgentAndDoctor(t *testing.T) {
 
 	// agent detection + install with backup
 	fakeHome := filepath.Join(tmpDir, "home")
-	claudeSkill := filepath.Join(fakeHome, ".claude", "skills", "ugoku", "SKILL.md")
+	claudeSkill := filepath.Join(fakeHome, ".claude", "skills", "kintax", "SKILL.md")
 	_ = os.MkdirAll(filepath.Dir(claudeSkill), 0755)
 	_ = os.WriteFile(claudeSkill, []byte("OLD SKILL"), 0644)
 
@@ -131,10 +131,10 @@ func TestM5EditingConfigAgentAndDoctor(t *testing.T) {
 	}))
 	defer llmSrv.Close()
 
-	t.Setenv("UGOKU_LLM_PROVIDER", "custom")
-	t.Setenv("UGOKU_LLM_BASE_URL", llmSrv.URL)
-	t.Setenv("UGOKU_LLM_MODEL", "test-model")
-	t.Setenv("UGOKU_LLM_API_KEY", "test-key")
+	t.Setenv("KINTAX_LLM_PROVIDER", "custom")
+	t.Setenv("KINTAX_LLM_BASE_URL", llmSrv.URL)
+	t.Setenv("KINTAX_LLM_MODEL", "test-model")
+	t.Setenv("KINTAX_LLM_API_KEY", "test-key")
 
 	genFile := filepath.Join(tmpDir, "gen.oui")
 	out.Reset()

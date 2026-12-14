@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Nirikshak01/ugoku/internal/config"
+	"github.com/Nirikshak01/kintax/internal/config"
 )
 
 // Client calls an LLM provider to generate or edit .oui programs.
@@ -34,13 +34,13 @@ func NewClientFromConfig(cfg *config.Config, modelOverride string) (*Client, err
 		model = strings.TrimSpace(cfg.LLMModel)
 		cfgKey = cfg.LLMAPIKey
 	}
-	if envP := strings.TrimSpace(os.Getenv("UGOKU_LLM_PROVIDER")); envP != "" {
+	if envP := strings.TrimSpace(os.Getenv("KINTAX_LLM_PROVIDER")); envP != "" {
 		provider = strings.ToLower(envP)
 	}
-	if envURL := strings.TrimSpace(os.Getenv("UGOKU_LLM_BASE_URL")); envURL != "" {
+	if envURL := strings.TrimSpace(os.Getenv("KINTAX_LLM_BASE_URL")); envURL != "" {
 		baseURL = envURL
 	}
-	if envM := strings.TrimSpace(os.Getenv("UGOKU_LLM_MODEL")); envM != "" {
+	if envM := strings.TrimSpace(os.Getenv("KINTAX_LLM_MODEL")); envM != "" {
 		model = envM
 	}
 	if modelOverride != "" {
@@ -65,7 +65,7 @@ func NewClientFromConfig(cfg *config.Config, modelOverride string) (*Client, err
 		case os.Getenv("NVIDIA_API_KEY") != "":
 			provider = "nvidia"
 		default:
-			return nil, fmt.Errorf("no LLM provider configured; set OPENAI_API_KEY / ANTHROPIC_API_KEY / GEMINI_API_KEY or run 'ugoku config set llm_provider <name>'")
+			return nil, fmt.Errorf("no LLM provider configured; set OPENAI_API_KEY / ANTHROPIC_API_KEY / GEMINI_API_KEY or run 'kintax config set llm_provider <name>'")
 		}
 	}
 
@@ -75,49 +75,49 @@ func NewClientFromConfig(cfg *config.Config, modelOverride string) (*Client, err
 		if baseURL == "" {
 			baseURL = "https://api.openai.com/v1"
 		}
-		apiKey = config.ResolveKey(cfgKey, "UGOKU_LLM_API_KEY", "OPENAI_API_KEY")
+		apiKey = config.ResolveKey(cfgKey, "KINTAX_LLM_API_KEY", "OPENAI_API_KEY")
 	case "openrouter":
 		if baseURL == "" {
 			baseURL = "https://openrouter.ai/api/v1"
 		}
-		apiKey = config.ResolveKey(cfgKey, "UGOKU_LLM_API_KEY", "OPENROUTER_API_KEY")
+		apiKey = config.ResolveKey(cfgKey, "KINTAX_LLM_API_KEY", "OPENROUTER_API_KEY")
 	case "nvidia":
 		if baseURL == "" {
 			baseURL = "https://integrate.api.nvidia.com/v1"
 		}
-		apiKey = config.ResolveKey(cfgKey, "UGOKU_LLM_API_KEY", "NVIDIA_API_KEY")
+		apiKey = config.ResolveKey(cfgKey, "KINTAX_LLM_API_KEY", "NVIDIA_API_KEY")
 	case "deepseek":
 		if baseURL == "" {
 			baseURL = "https://api.deepseek.com/v1"
 		}
-		apiKey = config.ResolveKey(cfgKey, "UGOKU_LLM_API_KEY", "DEEPSEEK_API_KEY")
+		apiKey = config.ResolveKey(cfgKey, "KINTAX_LLM_API_KEY", "DEEPSEEK_API_KEY")
 	case "ollama":
 		if baseURL == "" {
 			baseURL = "http://localhost:11434/v1"
 		}
-		apiKey = config.ResolveKey(cfgKey, "UGOKU_LLM_API_KEY")
+		apiKey = config.ResolveKey(cfgKey, "KINTAX_LLM_API_KEY")
 	case "anthropic":
 		if baseURL == "" {
 			baseURL = "https://api.anthropic.com/v1"
 		}
-		apiKey = config.ResolveKey(cfgKey, "UGOKU_LLM_API_KEY", "ANTHROPIC_API_KEY")
+		apiKey = config.ResolveKey(cfgKey, "KINTAX_LLM_API_KEY", "ANTHROPIC_API_KEY")
 	case "gemini":
 		if baseURL == "" {
 			baseURL = "https://generativelanguage.googleapis.com/v1beta"
 		}
-		apiKey = config.ResolveKey(cfgKey, "UGOKU_LLM_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY")
+		apiKey = config.ResolveKey(cfgKey, "KINTAX_LLM_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY")
 	default: // "openui", "custom", or OpenAI-compatible URL
 		if baseURL == "" {
 			return nil, fmt.Errorf("llm_base_url is required for provider %q", provider)
 		}
-		apiKey = config.ResolveKey(cfgKey, "UGOKU_LLM_API_KEY", "OPENAI_API_KEY")
+		apiKey = config.ResolveKey(cfgKey, "KINTAX_LLM_API_KEY", "OPENAI_API_KEY")
 	}
 
 	if provider != "ollama" && apiKey == "" {
-		return nil, fmt.Errorf("missing API key for LLM provider %q (set via env var or 'ugoku config set llm_api_key ...')", provider)
+		return nil, fmt.Errorf("missing API key for LLM provider %q (set via env var or 'kintax config set llm_api_key ...')", provider)
 	}
 	if model == "" {
-		return nil, fmt.Errorf("no LLM model configured; set UGOKU_LLM_MODEL or run 'ugoku config set llm_model <model>'")
+		return nil, fmt.Errorf("no LLM model configured; set KINTAX_LLM_MODEL or run 'kintax config set llm_model <model>'")
 	}
 
 	return &Client{

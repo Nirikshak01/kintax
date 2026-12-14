@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Nirikshak01/ugoku/internal/assets"
-	"github.com/Nirikshak01/ugoku/internal/library"
-	"github.com/Nirikshak01/ugoku/internal/openui"
+	"github.com/Nirikshak01/kintax/internal/assets"
+	"github.com/Nirikshak01/kintax/internal/library"
+	"github.com/Nirikshak01/kintax/internal/openui"
 )
 
 const m2TestProgram = `root = Video([intro, proof], music, "16:9", 30)

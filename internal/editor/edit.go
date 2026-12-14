@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Nirikshak01/ugoku/internal/library"
-	"github.com/Nirikshak01/ugoku/internal/openui"
+	"github.com/Nirikshak01/kintax/internal/library"
+	"github.com/Nirikshak01/kintax/internal/openui"
 )
 
 // Patch merges patchText into src using OpenUI 1.0 incremental merge rules.
@@ -353,7 +353,7 @@ metric = BigStat("30fps", "pure Go static binary", "center")
 music = Bgm("ambient-drift", 0.2)
 intro = Scene([bg, title, voice1], "auto", "fade")
 bg = GridPulse("#ffffff", 0.07)
-title = KineticText("How UGOKU Works", "center", "xl", "spring-pop")
+title = KineticText("How KINTAX Works", "center", "xl", "spring-pop")
 voice1 = Voice("Write one OpenUI program and render deterministic video.")
 points = Scene([list, cap, voice2], "auto", "slide-left")
 list = BulletList(["OpenUI Lang 1.0 parser", "24 motion components", "Offline 48kHz audio mixer"], "center", "Architecture", 0.25)

@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Nirikshak01/ugoku/internal/assets"
-	"github.com/Nirikshak01/ugoku/internal/library"
-	"github.com/Nirikshak01/ugoku/internal/openui"
+	"github.com/Nirikshak01/kintax/internal/assets"
+	"github.com/Nirikshak01/kintax/internal/library"
+	"github.com/Nirikshak01/kintax/internal/openui"
 )
 
 func TestAll24ComponentsAndTransitions(t *testing.T) {
@@ -34,14 +34,14 @@ func TestAll24ComponentsAndTransitions(t *testing.T) {
 	prog := `root = Video([s1, s2, s3, s4, s5, s6], null, "16:9", 30)
 s1 = Scene([g, kt, tw, wh, cap, v1], 3.0, "fade", "zoom-in")
 g = GridPulse("#ffffff", 0.08)
-kt = KineticText("UGOKU Engine", "top", "xl", "spring-pop")
+kt = KineticText("KINTAX Engine", "top", "xl", "spring-pop")
 tw = TypewriterText("Deterministic 2D motion", "center", "md", 28, true)
 wh = WordHighlight("Ship videos from one file", "videos", "bottom", "md")
 cap = Captions("karaoke", "bottom", "sm", 5)
 v1 = Voice("Ship videos from one file with deterministic captions.")
 
 s2 = Scene([lt, bl, bs, ct, bg], 3.0, "wipe-left", "pan-left")
-lt = LowerThird("Nirikshak01", "UGOKU v0.0.1", "bottom-left")
+lt = LowerThird("Nirikshak01", "KINTAX v0.0.1", "bottom-left")
 bl = BulletList(["Fast Go binary", "OpenUI 1.0", "Offline audio"], "left", "Features", 0.2)
 bs = BigStat("60s", "from one .oui file", "top-right")
 ct = Counter(0, 1280, "Frames rendered", "", "f", "bottom-right", 1.2)
@@ -49,10 +49,10 @@ bg = Badge("MIT", "accent", "top")
 
 s3 = Scene([cb, term], 3.0, "slide-up", "shake")
 cb = CodeBlock("root = Video([intro])\nintro = Scene([title])", "openui", "main.oui", [1], "left")
-term = TerminalWindow(["ugoku validate main.oui", "> OK main.oui", "ugoku render main.oui"], "zsh", "$ ", "right")
+term = TerminalWindow(["kintax validate main.oui", "> OK main.oui", "kintax render main.oui"], "zsh", "$ ", "right")
 
 s4 = Scene([bf, pm, card, chat, kc, cur], 3.0, "slide-left", "zoom-out")
-bf = BrowserFrame("https://ugoku.dev", "Preview", [bfTxt], "left")
+bf = BrowserFrame("https://kintax.dev", "Preview", [bfTxt], "left")
 bfTxt = KineticText("Browser", "center", "md")
 pm = PhoneMockup([pmTxt], "Mobile", true, "right")
 pmTxt = Badge("9:16", "accent", "center")

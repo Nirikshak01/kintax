@@ -4,10 +4,10 @@ import (
 	"math"
 	"strings"
 
-	"github.com/Nirikshak01/ugoku/internal/motion"
+	"github.com/Nirikshak01/kintax/internal/motion"
 )
 
-// SampleRate is the standard 48kHz stereo audio rate for UGOKU mixer.
+// SampleRate is the standard 48kHz stereo audio rate for KINTAX mixer.
 const SampleRate = 48000
 
 // SFXNames lists all 20 built-in Go-synthesized SFX presets.
@@ -46,7 +46,7 @@ func ResolveSFXName(name string) string {
 // SynthesizeSFX renders a deterministic 48kHz stereo SFX buffer ([][2]float64).
 func SynthesizeSFX(name string) [][2]float64 {
 	canon := ResolveSFXName(name)
-	rng := motion.SeededRNG("ugoku-sfx", canon)
+	rng := motion.SeededRNG("kintax-sfx", canon)
 
 	switch canon {
 	case "key-tap":

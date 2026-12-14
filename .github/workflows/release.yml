@@ -29,18 +29,18 @@ jobs:
             GOARCH="${target#*/}"
             STAGE="dist/stage_${GOOS}_${GOARCH}"
             mkdir -p "$STAGE"
-            CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -trimpath -ldflags="-s -w" -o "$STAGE/ugoku" ./cmd/ugoku
+            CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -trimpath -ldflags="-s -w" -o "$STAGE/kintax" ./cmd/kintax
             cp LICENSE README.md "$STAGE/"
-            ARCHIVE="ugoku_${TAG}_${GOOS}_${GOARCH}.tar.gz"
-            tar -C "$STAGE" -czf "dist/$ARCHIVE" ugoku LICENSE README.md
+            ARCHIVE="kintax_${TAG}_${GOOS}_${GOARCH}.tar.gz"
+            tar -C "$STAGE" -czf "dist/$ARCHIVE" kintax LICENSE README.md
             rm -rf "$STAGE"
           done
-          (cd dist && sha256sum ugoku_*.tar.gz > checksums.txt)
+          (cd dist && sha256sum kintax_*.tar.gz > checksums.txt)
           cat dist/checksums.txt
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/ugoku_*.tar.gz
+            dist/kintax_*.tar.gz
             dist/checksums.txt
           generate_release_notes: true

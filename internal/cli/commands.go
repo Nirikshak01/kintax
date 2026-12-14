@@ -10,22 +10,25 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Nirikshak01/ugoku/internal/agent"
-	"github.com/Nirikshak01/ugoku/internal/assets"
-	"github.com/Nirikshak01/ugoku/internal/config"
-	"github.com/Nirikshak01/ugoku/internal/editor"
-	"github.com/Nirikshak01/ugoku/internal/library"
-	"github.com/Nirikshak01/ugoku/internal/llm"
-	"github.com/Nirikshak01/ugoku/internal/openui"
-	"github.com/Nirikshak01/ugoku/internal/render"
+	"github.com/Nirikshak01/kintax/internal/agent"
+	"github.com/Nirikshak01/kintax/internal/assets"
+	"github.com/Nirikshak01/kintax/internal/config"
+	"github.com/Nirikshak01/kintax/internal/editor"
+	"github.com/Nirikshak01/kintax/internal/library"
+	"github.com/Nirikshak01/kintax/internal/llm"
+	"github.com/Nirikshak01/kintax/internal/openui"
+	"github.com/Nirikshak01/kintax/internal/render"
 )
 
 func cmdInit(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	if len(args) > 0 && (args[0] == "--help" || args[0] == "-h") {
-		fmt.Fprintln(stdout, "Usage: ugoku init [file.oui] [--template launch|explainer|social] [--force] [--json]")
+		fmt.Fprintln(stdout, "Usage: kintax init [file.oui] [--template launch|explainer|social] [--force] [--yes|--non-interactive] [--pull-starter] [--json]")
 		return 0
 	}
 	force, args := extractBoolFlag(args, "--force")
+	yesFlag, args := extractBoolFlag(args, "--yes")
+	nonInteractive, args := extractBoolFlag(args, "--non-interactive")
+	pullStarter, args := extractBoolFlag(args, "--pull-starter")
 	tmpl, args := extractValueFlag(args, "--template", "-t")
 	if tmpl == "" {
 		tmpl = "launch"
@@ -36,11 +39,11 @@ func cmdInit(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	}
 
 	if _, err := os.Stat(target); err == nil && !force {
-		return emitErr(jsonMode, stdout, stderr, "ugoku init", fmt.Errorf("%s already exists (pass --force to overwrite)", target), 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax init", fmt.Errorf("%s already exists (pass --force to overwrite)", target), 2)
 	}
 	content := editor.Template(tmpl)
 	if err := os.WriteFile(target, []byte(content), 0644); err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku init", err, 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax init", err, 2)
 	}
 
 	cfgPath := config.DefaultConfigPath()
@@ -49,15 +52,38 @@ func cmdInit(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 		_ = config.Save(cfg)
 	}
 
+	shouldPull := pullStarter
+	if !shouldPull && !nonInteractive && !jsonMode {
+		if yesFlag {
+			shouldPull = true
+		} else {
+			fmt.Fprint(stdout, "Download Starter Pro Asset Pack (~35 MB: 337 CC0 SFX, 4 BGM, mockups, grain)? [y/N]: ")
+			reader := bufio.NewReader(os.Stdin)
+			ans, _ := reader.ReadString('\n')
+			ans = strings.ToLower(strings.TrimSpace(ans))
+			shouldPull = (ans == "y" || ans == "yes")
+		}
+	}
+
+	var pulled *assets.PullSummary
+	if shouldPull {
+		var progFn func(int, int, string)
+		if !jsonMode {
+			progFn = func(_ int, _ int, msg string) { fmt.Fprintln(stdout, "  "+msg) }
+		}
+		pulled, _ = assets.PullAssets(assets.PullOptions{Starter: true, CacheDir: render.DefaultCacheDir()}, progFn)
+	}
+
 	if jsonMode {
 		writeJSON(stdout, map[string]any{
 			"ok":       true,
 			"file":     target,
 			"template": tmpl,
 			"config":   cfgPath,
+			"pulled":   pulled,
 		})
 	} else {
-		fmt.Fprintf(stdout, "Initialized %s (template=%s)\nNext: ugoku validate %s && ugoku render %s\n", target, tmpl, target, target)
+		fmt.Fprintf(stdout, "Initialized %s (template=%s)\nNext: kintax validate %s && kintax render %s\n", target, tmpl, target, target)
 	}
 	return 0
 }
@@ -65,7 +91,7 @@ func cmdInit(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 func cmdDoctor(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	_ = stderr
 	if len(args) > 0 && (args[0] == "--help" || args[0] == "-h") {
-		fmt.Fprintln(stdout, "Usage: ugoku doctor [--json]")
+		fmt.Fprintln(stdout, "Usage: kintax doctor [--json]")
 		return 0
 	}
 
@@ -111,7 +137,7 @@ func cmdDoctor(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 			"envKeysSet": envSet,
 		})
 	} else {
-		fmt.Fprintf(stdout, "ugoku v%s diagnostics:\n", Version)
+		fmt.Fprintf(stdout, "kintax v%s diagnostics:\n", Version)
 		fmt.Fprintf(stdout, "  ffmpeg:     %s\n", statusPath(ffmpegPath, ffErr, true))
 		fmt.Fprintf(stdout, "  ffprobe:    %s\n", statusPath(ffprobePath, fpErr, false))
 		fmt.Fprintf(stdout, "  espeak-ng:  %s\n", statusPath(espeakPath, esErr, false))
@@ -145,7 +171,7 @@ func okErr(err error, msg string) string {
 
 func cmdNew(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	if len(args) > 0 && (args[0] == "--help" || args[0] == "-h") {
-		fmt.Fprintln(stdout, "Usage: ugoku new [file.oui] [--template launch|explainer|social|minimal] [--force] [--json]")
+		fmt.Fprintln(stdout, "Usage: kintax new [file.oui] [--template launch|explainer|social|minimal] [--force] [--json]")
 		return 0
 	}
 	force, args := extractBoolFlag(args, "--force")
@@ -158,11 +184,11 @@ func cmdNew(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 		outPath = args[0]
 	}
 	if _, err := os.Stat(outPath); err == nil && !force {
-		return emitErr(jsonMode, stdout, stderr, "ugoku new", fmt.Errorf("%s already exists (use --force to overwrite)", outPath), 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax new", fmt.Errorf("%s already exists (use --force to overwrite)", outPath), 2)
 	}
 	content := editor.Template(tmpl)
 	if err := os.WriteFile(outPath, []byte(content), 0644); err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku new", err, 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax new", err, 2)
 	}
 	if jsonMode {
 		writeJSON(stdout, map[string]any{"ok": true, "file": outPath, "template": tmpl})
@@ -174,7 +200,7 @@ func cmdNew(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 
 func cmdGen(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(stdout, "Usage: ugoku gen \"<prompt>\" [-o out.oui] [--model <name>] [--json]")
+		fmt.Fprintln(stdout, "Usage: kintax gen \"<prompt>\" [-o out.oui] [--model <name>] [--json]")
 		if len(args) == 0 {
 			return 2
 		}
@@ -183,20 +209,20 @@ func cmdGen(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	outPath, args := extractValueFlag(args, "-o", "--output")
 	model, args := extractValueFlag(args, "--model", "-m")
 	if len(args) == 0 {
-		return emitErr(jsonMode, stdout, stderr, "ugoku gen", fmt.Errorf("missing prompt"), 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax gen", fmt.Errorf("missing prompt"), 2)
 	}
 	userPrompt := strings.Join(args, " ")
 
 	cfg, _ := config.Load()
 	client, err := llm.NewClientFromConfig(cfg, model)
 	if err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku gen", err, 1)
+		return emitErr(jsonMode, stdout, stderr, "kintax gen", err, 1)
 	}
 
 	sysPrompt := openui.GenerateSystemPrompt(library.BuildSpec(), library.DefaultPromptOptions())
 	rawReply, err := client.Complete(sysPrompt, userPrompt)
 	if err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku gen", err, 1)
+		return emitErr(jsonMode, stdout, stderr, "kintax gen", err, 1)
 	}
 
 	cleanCode := openui.PreprocessText(rawReply, false)
@@ -205,7 +231,7 @@ func cmdGen(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 
 	if outPath != "" {
 		if err := os.WriteFile(outPath, []byte(cleanCode+"\n"), 0644); err != nil {
-			return emitErr(jsonMode, stdout, stderr, "ugoku gen", err, 2)
+			return emitErr(jsonMode, stdout, stderr, "kintax gen", err, 2)
 		}
 	}
 
@@ -232,8 +258,8 @@ func cmdGen(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 
 func cmdEdit(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(stdout, "Usage: ugoku -e \"<prompt>\" -f <file.oui> [--model <name>] [--json]")
-		fmt.Fprintln(stdout, "       ugoku edit <file.oui> \"<prompt>\" [--model <name>] [--json]")
+		fmt.Fprintln(stdout, "Usage: kintax -e \"<prompt>\" -f <file.oui> [--model <name>] [--json]")
+		fmt.Fprintln(stdout, "       kintax edit <file.oui> \"<prompt>\" [--model <name>] [--json]")
 		if len(args) == 0 {
 			return 2
 		}
@@ -251,18 +277,18 @@ func cmdEdit(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 		promptFlag = strings.Join(args, " ")
 	}
 	if fileFlag == "" || promptFlag == "" {
-		return emitErr(jsonMode, stdout, stderr, "ugoku edit", fmt.Errorf("both -f <file.oui> and -e \"<prompt>\" are required"), 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax edit", fmt.Errorf("both -f <file.oui> and -e \"<prompt>\" are required"), 2)
 	}
 
 	srcBytes, err := os.ReadFile(fileFlag)
 	if err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku edit", err, 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax edit", err, 2)
 	}
 
 	cfg, _ := config.Load()
 	client, err := llm.NewClientFromConfig(cfg, model)
 	if err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku edit", err, 1)
+		return emitErr(jsonMode, stdout, stderr, "kintax edit", err, 1)
 	}
 
 	opts := library.DefaultPromptOptions()
@@ -272,15 +298,15 @@ func cmdEdit(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 
 	patchReply, err := client.Complete(sysPrompt, userMsg)
 	if err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku edit", err, 1)
+		return emitErr(jsonMode, stdout, stderr, "kintax edit", err, 1)
 	}
 
 	merged, res, err := editor.Patch(string(srcBytes), patchReply)
 	if err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku edit", err, 1)
+		return emitErr(jsonMode, stdout, stderr, "kintax edit", err, 1)
 	}
 	if err := os.WriteFile(fileFlag, []byte(merged), 0644); err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku edit", err, 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax edit", err, 2)
 	}
 
 	if jsonMode {
@@ -294,7 +320,7 @@ func cmdEdit(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 
 func cmdPatch(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(stdout, "Usage: ugoku patch <file.oui> --set name=Expr [--set ...] [--patch patch.oui] [--json]")
+		fmt.Fprintln(stdout, "Usage: kintax patch <file.oui> --set name=Expr [--set ...] [--patch patch.oui] [--json]")
 		if len(args) == 0 {
 			return 2
 		}
@@ -303,33 +329,33 @@ func cmdPatch(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	sets, args := extractMultiValueFlag(args, "--set")
 	patchFile, args := extractValueFlag(args, "--patch", "-p")
 	if len(args) == 0 {
-		return emitErr(jsonMode, stdout, stderr, "ugoku patch", fmt.Errorf("missing target .oui file"), 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax patch", fmt.Errorf("missing target .oui file"), 2)
 	}
 	target := args[0]
 	srcBytes, err := os.ReadFile(target)
 	if err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku patch", err, 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax patch", err, 2)
 	}
 
 	var patchParts []string
 	if patchFile != "" {
 		pb, err := readInputFile(patchFile)
 		if err != nil {
-			return emitErr(jsonMode, stdout, stderr, "ugoku patch", err, 2)
+			return emitErr(jsonMode, stdout, stderr, "kintax patch", err, 2)
 		}
 		patchParts = append(patchParts, string(pb))
 	}
 	patchParts = append(patchParts, sets...)
 	if len(patchParts) == 0 {
-		return emitErr(jsonMode, stdout, stderr, "ugoku patch", fmt.Errorf("provide --set name=Expr or --patch file.oui"), 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax patch", fmt.Errorf("provide --set name=Expr or --patch file.oui"), 2)
 	}
 
 	merged, res, err := editor.Patch(string(srcBytes), strings.Join(patchParts, "\n"))
 	if err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku patch", err, 1)
+		return emitErr(jsonMode, stdout, stderr, "kintax patch", err, 1)
 	}
 	if err := os.WriteFile(target, []byte(merged), 0644); err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku patch", err, 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax patch", err, 2)
 	}
 
 	if jsonMode {
@@ -343,7 +369,7 @@ func cmdPatch(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 
 func cmdCut(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(stdout, "Usage: ugoku cut <file.oui> [--remove scene] [--reorder s1,s2] [--trim scene=sec] [--json]")
+		fmt.Fprintln(stdout, "Usage: kintax cut <file.oui> [--remove scene] [--reorder s1,s2] [--trim scene=sec] [--json]")
 		if len(args) == 0 {
 			return 2
 		}
@@ -353,23 +379,23 @@ func cmdCut(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	reorderStr, args := extractValueFlag(args, "--reorder", "")
 	trims, args := extractMultiValueFlag(args, "--trim")
 	if len(args) == 0 {
-		return emitErr(jsonMode, stdout, stderr, "ugoku cut", fmt.Errorf("missing target .oui file"), 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax cut", fmt.Errorf("missing target .oui file"), 2)
 	}
 	target := args[0]
 	srcBytes, err := os.ReadFile(target)
 	if err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku cut", err, 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax cut", err, 2)
 	}
 
 	trimMap := make(map[string]float64)
 	for _, tr := range trims {
 		parts := strings.SplitN(tr, "=", 2)
 		if len(parts) != 2 {
-			return emitErr(jsonMode, stdout, stderr, "ugoku cut", fmt.Errorf("invalid --trim %q (expected scene=seconds)", tr), 2)
+			return emitErr(jsonMode, stdout, stderr, "kintax cut", fmt.Errorf("invalid --trim %q (expected scene=seconds)", tr), 2)
 		}
 		sec, err := parseTimestampSec(parts[1])
 		if err != nil {
-			return emitErr(jsonMode, stdout, stderr, "ugoku cut", err, 2)
+			return emitErr(jsonMode, stdout, stderr, "kintax cut", err, 2)
 		}
 		trimMap[strings.TrimSpace(parts[0])] = sec
 	}
@@ -385,10 +411,10 @@ func cmdCut(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 		Trim:    trimMap,
 	})
 	if err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku cut", err, 1)
+		return emitErr(jsonMode, stdout, stderr, "kintax cut", err, 1)
 	}
 	if err := os.WriteFile(target, []byte(merged), 0644); err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku cut", err, 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax cut", err, 2)
 	}
 	if jsonMode {
 		writeJSON(stdout, map[string]any{"ok": true, "file": target, "errors": res.Errors})
@@ -400,7 +426,7 @@ func cmdCut(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 
 func cmdHook(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(stdout, "Usage: ugoku hook <file.oui> [--scene name] [--sfx sound@sec] [--bgm track@vol] [--transition kind] [--json]")
+		fmt.Fprintln(stdout, "Usage: kintax hook <file.oui> [--scene name] [--sfx sound@sec] [--bgm track@vol] [--transition kind] [--json]")
 		if len(args) == 0 {
 			return 2
 		}
@@ -412,12 +438,12 @@ func cmdHook(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	transition, args := extractValueFlag(args, "--transition", "-t")
 
 	if len(args) == 0 {
-		return emitErr(jsonMode, stdout, stderr, "ugoku hook", fmt.Errorf("missing target .oui file"), 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax hook", fmt.Errorf("missing target .oui file"), 2)
 	}
 	target := args[0]
 	srcBytes, err := os.ReadFile(target)
 	if err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku hook", err, 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax hook", err, 2)
 	}
 
 	var sfxName string
@@ -450,10 +476,10 @@ func cmdHook(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 		Transition: transition,
 	})
 	if err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku hook", err, 1)
+		return emitErr(jsonMode, stdout, stderr, "kintax hook", err, 1)
 	}
 	if err := os.WriteFile(target, []byte(merged), 0644); err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku hook", err, 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax hook", err, 2)
 	}
 	if jsonMode {
 		writeJSON(stdout, map[string]any{"ok": true, "file": target, "errors": res.Errors})
@@ -465,7 +491,7 @@ func cmdHook(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 
 func cmdConfig(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	if len(args) > 0 && (args[0] == "--help" || args[0] == "-h") {
-		fmt.Fprintln(stdout, "Usage: ugoku config [show | path | set <key> <value>] [--json]")
+		fmt.Fprintln(stdout, "Usage: kintax config [show | path | set <key> <value>] [--json]")
 		return 0
 	}
 	sub := "show"
@@ -486,7 +512,7 @@ func cmdConfig(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	case "show":
 		cfg, err := config.Load()
 		if err != nil {
-			return emitErr(jsonMode, stdout, stderr, "ugoku config", err, 2)
+			return emitErr(jsonMode, stdout, stderr, "kintax config", err, 2)
 		}
 		red := cfg.Redacted()
 		if jsonMode {
@@ -503,12 +529,12 @@ func cmdConfig(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 
 	case "set":
 		if len(args) < 3 {
-			return emitErr(jsonMode, stdout, stderr, "ugoku config set", fmt.Errorf("usage: ugoku config set <key> <value>"), 2)
+			return emitErr(jsonMode, stdout, stderr, "kintax config set", fmt.Errorf("usage: kintax config set <key> <value>"), 2)
 		}
 		key, val := args[1], args[2]
 		cfg, err := config.Load()
 		if err != nil {
-			return emitErr(jsonMode, stdout, stderr, "ugoku config", err, 2)
+			return emitErr(jsonMode, stdout, stderr, "kintax config", err, 2)
 		}
 		switch key {
 		case "llm_provider":
@@ -536,10 +562,10 @@ func cmdConfig(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 		case "whisper_model":
 			cfg.WhisperModel = val
 		default:
-			return emitErr(jsonMode, stdout, stderr, "ugoku config set", fmt.Errorf("unknown config key %q", key), 2)
+			return emitErr(jsonMode, stdout, stderr, "kintax config set", fmt.Errorf("unknown config key %q", key), 2)
 		}
 		if err := config.Save(cfg); err != nil {
-			return emitErr(jsonMode, stdout, stderr, "ugoku config", err, 2)
+			return emitErr(jsonMode, stdout, stderr, "kintax config", err, 2)
 		}
 		if jsonMode {
 			writeJSON(stdout, map[string]any{"ok": true, "key": key, "config": cfg.Redacted()})
@@ -549,13 +575,13 @@ func cmdConfig(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 		return 0
 
 	default:
-		return emitErr(jsonMode, stdout, stderr, "ugoku config", fmt.Errorf("unknown subcommand %q", sub), 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax config", fmt.Errorf("unknown subcommand %q", sub), 2)
 	}
 }
 
 func cmdAgent(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	if len(args) > 0 && (args[0] == "--help" || args[0] == "-h") {
-		fmt.Fprintln(stdout, "Usage: ugoku agent [--install] [--target id] [--yes] [--skill] [--json]")
+		fmt.Fprintln(stdout, "Usage: kintax agent [--install] [--target id] [--yes] [--skill] [--json]")
 		return 0
 	}
 	install, args := extractBoolFlag(args, "--install")
@@ -578,7 +604,7 @@ func cmdAgent(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	if targetID != "" {
 		t, ok := agent.FindTarget(targets, targetID)
 		if !ok {
-			return emitErr(jsonMode, stdout, stderr, "ugoku agent", fmt.Errorf("unknown agent target %q", targetID), 2)
+			return emitErr(jsonMode, stdout, stderr, "kintax agent", fmt.Errorf("unknown agent target %q", targetID), 2)
 		}
 		chosen = append(chosen, t)
 	} else {
@@ -601,17 +627,17 @@ func cmdAgent(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 				}
 				fmt.Fprintf(stdout, "  %-12s %-12s -> %s\n", t.Name, status, filepath.Clean(t.SkillPath))
 			}
-			fmt.Fprintln(stdout, "\nRun 'ugoku agent --install' to install SKILL.md (backs up existing files).")
+			fmt.Fprintln(stdout, "\nRun 'kintax agent --install' to install SKILL.md (backs up existing files).")
 		}
 		return 0
 	}
 
 	if len(chosen) == 0 {
-		return emitErr(jsonMode, stdout, stderr, "ugoku agent", fmt.Errorf("no coding agents detected; pass --target claude|antigravity|codex|opencode|cursor"), 1)
+		return emitErr(jsonMode, stdout, stderr, "kintax agent", fmt.Errorf("no coding agents detected; pass --target claude|antigravity|codex|opencode|cursor"), 1)
 	}
 
 	if !yes {
-		fmt.Fprintln(stdout, "Ready to install UGOKU SKILL.md to:")
+		fmt.Fprintln(stdout, "Ready to install KINTAX SKILL.md to:")
 		for _, t := range chosen {
 			fmt.Fprintf(stdout, "  - %s: %s\n", t.Name, t.SkillPath)
 		}
@@ -629,7 +655,7 @@ func cmdAgent(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	for _, t := range chosen {
 		res, err := agent.InstallSkill(t)
 		if err != nil {
-			return emitErr(jsonMode, stdout, stderr, "ugoku agent", err, 1)
+			return emitErr(jsonMode, stdout, stderr, "kintax agent", err, 1)
 		}
 		results = append(results, res)
 	}

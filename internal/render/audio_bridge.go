@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Nirikshak01/ugoku/internal/assets"
-	"github.com/Nirikshak01/ugoku/internal/audio"
-	"github.com/Nirikshak01/ugoku/internal/config"
-	"github.com/Nirikshak01/ugoku/internal/openui"
+	"github.com/Nirikshak01/kintax/internal/assets"
+	"github.com/Nirikshak01/kintax/internal/audio"
+	"github.com/Nirikshak01/kintax/internal/config"
+	"github.com/Nirikshak01/kintax/internal/openui"
 )
 
 // PrepareAudioAndCredits synthesizes TTS/SFX/BGM into a 48kHz stereo WAV file (when any audio exists)
@@ -31,8 +31,8 @@ func PrepareAudioAndCredits(plan *VideoPlan, cfg *config.Config, cacheDir string
 		credits = append(credits, assets.AssetCredit{
 			Kind:        "bgm",
 			Name:        plan.Music.Track,
-			License:     "MIT (UGOKU procedural synth audio)",
-			Attribution: "Synthesized offline by UGOKU",
+			License:     "MIT (KINTAX procedural synth audio)",
+			Attribution: "Synthesized offline by KINTAX",
 		})
 	}
 
@@ -75,7 +75,7 @@ func PrepareAudioAndCredits(plan *VideoPlan, cfg *config.Config, cacheDir string
 					// Optionally transcribe if provider != estimated
 					if cfg != nil && cfg.TranscribeProvider != "" && cfg.TranscribeProvider != "estimated" {
 						// Use temporary WAV for transcription if requested
-						tmpVoice := filepath.Join(os.TempDir(), fmt.Sprintf("ugoku-voice-%s-%d.wav", plan.ProgramHash, sIdx))
+						tmpVoice := filepath.Join(os.TempDir(), fmt.Sprintf("kintax-voice-%s-%d.wav", plan.ProgramHash, sIdx))
 						if wErr := audio.WriteWAV(tmpVoice, ttsRes.Samples); wErr == nil {
 							if words, tErr := audio.TranscribeWords(tmpVoice, cfg); tErr == nil && len(words) > 0 {
 								for _, w := range words {
@@ -114,8 +114,8 @@ func PrepareAudioAndCredits(plan *VideoPlan, cfg *config.Config, cacheDir string
 			credits = append(credits, assets.AssetCredit{
 				Kind:        "sfx",
 				Name:        audio.ResolveSFXName(sx.Sound),
-				License:     "MIT (UGOKU procedural synth SFX)",
-				Attribution: "Synthesized offline by UGOKU",
+				License:     "MIT (KINTAX procedural synth SFX)",
+				Attribution: "Synthesized offline by KINTAX",
 			})
 		}
 
@@ -126,8 +126,8 @@ func PrepareAudioAndCredits(plan *VideoPlan, cfg *config.Config, cacheDir string
 			credits = append(credits, assets.AssetCredit{
 				Kind:        "sfx",
 				Name:        ev.Sound + " (auto-triggered)",
-				License:     "MIT (UGOKU procedural synth SFX)",
-				Attribution: "Synthesized offline by UGOKU",
+				License:     "MIT (KINTAX procedural synth SFX)",
+				Attribution: "Synthesized offline by KINTAX",
 			})
 		}
 
@@ -162,7 +162,7 @@ func PrepareAudioAndCredits(plan *VideoPlan, cfg *config.Config, cacheDir string
 	}
 
 	mixed := audio.MixToBuffer(req)
-	tmpFile, err := os.CreateTemp("", "ugoku-mix-*.wav")
+	tmpFile, err := os.CreateTemp("", "kintax-mix-*.wav")
 	if err != nil {
 		return "", credits, func() {}, err
 	}

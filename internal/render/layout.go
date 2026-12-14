@@ -4,8 +4,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/Nirikshak01/ugoku/internal/assets"
-	"github.com/Nirikshak01/ugoku/internal/openui"
+	"github.com/Nirikshak01/kintax/internal/assets"
+	"github.com/Nirikshak01/kintax/internal/openui"
 	"golang.org/x/image/font"
 )
 

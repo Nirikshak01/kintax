@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Nirikshak01/ugoku/internal/config"
+	"github.com/Nirikshak01/kintax/internal/config"
 )
 
 // WordTimestamp aligns one spoken word to seconds within the clip.
@@ -86,7 +86,7 @@ func SynthesizeTTS(text, voice string, speed float64, cfg *config.Config, cacheD
 		return synthElevenLabs(text, voice, apiKey, wavPath, metaPath)
 
 	case "openai":
-		apiKey := config.ResolveKey(cfg.OpenAIAPIKey, "OPENAI_API_KEY", "UGOKU_LLM_API_KEY")
+		apiKey := config.ResolveKey(cfg.OpenAIAPIKey, "OPENAI_API_KEY", "KINTAX_LLM_API_KEY")
 		if apiKey == "" {
 			return &TTSResult{Provider: "none"}, nil
 		}

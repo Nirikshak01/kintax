@@ -1,9 +1,9 @@
 #!/bin/sh
 set -eu
 
-REPO="Nirikshak01/ugoku"
-INSTALL_DIR="${UGOKU_INSTALL_DIR:-$HOME/.local/bin}"
-VERSION="${UGOKU_VERSION:-latest}"
+REPO="Nirikshak01/kintax"
+INSTALL_DIR="${KINTAX_INSTALL_DIR:-$HOME/.local/bin}"
+VERSION="${KINTAX_VERSION:-latest}"
 
 log() {
   printf '%s\n' "$*"
@@ -58,7 +58,7 @@ add_to_path_file() {
   line="$2"
   [ -f "$rc" ] || touch "$rc" 2>/dev/null || return 0
   if ! grep -F "$INSTALL_DIR" "$rc" >/dev/null 2>&1; then
-    printf '\n# Added by ugoku installer\n%s\n' "$line" >> "$rc"
+    printf '\n# Added by kintax installer\n%s\n' "$line" >> "$rc"
   fi
 }
 
@@ -89,7 +89,7 @@ main() {
 
   if [ "$VERSION" = "latest" ]; then
     TAG=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)
-    [ -n "$TAG" ] || TAG="v0.0.1"
+    [ -n "$TAG" ] || TAG="v0.0.2"
   else
     case "$VERSION" in
       v*) TAG="$VERSION" ;;
@@ -97,13 +97,13 @@ main() {
     esac
   fi
 
-  ARCHIVE="ugoku_${TAG}_${OS}_${ARCH}.tar.gz"
-  BASE_URL="${UGOKU_RELEASE_BASE_URL:-https://github.com/$REPO/releases/download/$TAG}"
+  ARCHIVE="kintax_${TAG}_${OS}_${ARCH}.tar.gz"
+  BASE_URL="${KINTAX_RELEASE_BASE_URL:-https://github.com/$REPO/releases/download/$TAG}"
 
   TMP_DIR=$(mktemp -d)
   trap 'rm -rf "$TMP_DIR"' EXIT
 
-  log "Downloading ugoku $TAG ($OS/$ARCH)..."
+  log "Downloading kintax $TAG ($OS/$ARCH)..."
   curl -fsSL "$BASE_URL/$ARCHIVE" -o "$TMP_DIR/$ARCHIVE"
   curl -fsSL "$BASE_URL/checksums.txt" -o "$TMP_DIR/checksums.txt"
 
@@ -112,18 +112,18 @@ main() {
 
   tar -xzf "$TMP_DIR/$ARCHIVE" -C "$TMP_DIR"
   mkdir -p "$INSTALL_DIR"
-  chmod +x "$TMP_DIR/ugoku"
-  mv "$TMP_DIR/ugoku" "$INSTALL_DIR/ugoku"
+  chmod +x "$TMP_DIR/kintax"
+  mv "$TMP_DIR/kintax" "$INSTALL_DIR/kintax"
 
   configure_path
 
   printf '\n'
-  printf ' _   _  ____  ___  _  ___   _ \n'
-  printf '| | | |/ ___|/ _ \| |/ / | | |\n'
-  printf '| | | | |  _| | | | '\'' /| | | |\n'
-  printf '| |_| | |_| | |_| | . \\| |_| |\n'
-  printf ' \\___/ \\____|\\___/|_|\\_\\\\___/ \n\n'
-  log "Installed ugoku $TAG to $INSTALL_DIR/ugoku"
+  printf ' _  _____ _   _ _____  _    __  __\n'
+  printf '| |/ /_ _| \ | |_   _|/ \   \ \/ /\n'
+  printf '| '\'' / | ||  \| | | | / _ \   \  / \n'
+  printf '| . \ | || |\  | | |/ ___ \  /  \ \n'
+  printf '|_|\\_\\___|_| \_| |_/_/   \_\/_/\_\\\n\n'
+  log "Installed kintax $TAG to $INSTALL_DIR/kintax"
 
   if command -v ffmpeg >/dev/null 2>&1; then
     log "ffmpeg: OK ($(command -v ffmpeg))"
@@ -134,8 +134,8 @@ main() {
   log ""
   log "Next steps:"
   log "  export PATH=\"$INSTALL_DIR:\$PATH\""
-  log "  ugoku init && ugoku doctor"
-  log "  ugoku render video.oui -o video.mp4"
+  log "  kintax init && kintax doctor"
+  log "  kintax render video.oui -o video.mp4"
 }
 
 main "$@"

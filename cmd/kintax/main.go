@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"github.com/Nirikshak01/ugoku/internal/cli"
+	"github.com/Nirikshak01/kintax/internal/cli"
 )
 
 func main() {

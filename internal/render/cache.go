@@ -9,16 +9,16 @@ import (
 	"path/filepath"
 )
 
-// DefaultCacheDir returns ~/.ugoku/cache (or $UGOKU_CACHE_DIR).
+// DefaultCacheDir returns ~/.kintax/cache (or $KINTAX_CACHE_DIR).
 func DefaultCacheDir() string {
-	if env := os.Getenv("UGOKU_CACHE_DIR"); env != "" {
+	if env := os.Getenv("KINTAX_CACHE_DIR"); env != "" {
 		return env
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
-		return filepath.Join(os.TempDir(), ".ugoku", "cache")
+		return filepath.Join(os.TempDir(), ".kintax", "cache")
 	}
-	return filepath.Join(home, ".ugoku", "cache")
+	return filepath.Join(home, ".kintax", "cache")
 }
 
 type sceneCacheWriter struct {
@@ -39,7 +39,7 @@ func openSceneCacheWriter(cacheDir, hash string, w, h, frameCount int) (*sceneCa
 		return nil, err
 	}
 	var hdr [16]byte
-	copy(hdr[0:4], "UGK1")
+	copy(hdr[0:4], "KTX1")
 	binary.LittleEndian.PutUint32(hdr[4:8], uint32(w))
 	binary.LittleEndian.PutUint32(hdr[8:12], uint32(h))
 	binary.LittleEndian.PutUint32(hdr[12:16], uint32(frameCount))
@@ -108,7 +108,7 @@ func openSceneCacheReader(cacheDir, hash string, expectW, expectH, expectFrames 
 		f.Close()
 		return nil, err
 	}
-	if string(hdr[0:4]) != "UGK1" {
+	if string(hdr[0:4]) != "KTX1" {
 		f.Close()
 		return nil, fmt.Errorf("invalid cache magic")
 	}

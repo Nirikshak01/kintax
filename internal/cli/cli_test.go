@@ -12,7 +12,7 @@ import (
 func TestCLIBasics(t *testing.T) {
 	var out, errBuf bytes.Buffer
 	code := Run(nil, &out, &errBuf)
-	if code != 0 || !strings.Contains(out.String(), "ugoku v"+Version) {
+	if code != 0 || !strings.Contains(out.String(), "kintax v"+Version) {
 		t.Fatalf("unexpected help output: code=%d out=%q", code, out.String())
 	}
 

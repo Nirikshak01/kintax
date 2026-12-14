@@ -20,17 +20,10 @@ func WriteCreditsFile(outputMP4Path string, credits []AssetCredit) error {
 	baseCredits := []AssetCredit{
 		{
 			Kind:        "font",
-			Name:        "Inter (Regular, SemiBold, Bold)",
-			SourceURL:   "https://github.com/rsms/inter",
+			Name:        "Inter, Geist Sans, JetBrains Mono, Instrument Serif, Doto",
+			SourceURL:   "https://scripts.sil.org/OFL",
 			License:     "SIL Open Font License 1.1 (OFL)",
-			Attribution: "Rasmus Andersson",
-		},
-		{
-			Kind:        "font",
-			Name:        "JetBrains Mono (Regular, Bold)",
-			SourceURL:   "https://github.com/JetBrains/JetBrainsMono",
-			License:     "SIL Open Font License 1.1 (OFL)",
-			Attribution: "JetBrains",
+			Attribution: "Inter, Vercel Geist, JetBrains Mono, Instrument Serif, and Doto Authors",
 		},
 	}
 
@@ -52,7 +45,7 @@ func WriteCreditsFile(outputMP4Path string, credits []AssetCredit) error {
 	})
 
 	var sb strings.Builder
-	sb.WriteString("UGOKU Render Asset Credits\n")
+	sb.WriteString("KINTAX Render Asset Credits\n")
 	sb.WriteString("===========================\n")
 	sb.WriteString(fmt.Sprintf("Render: %s\n\n", filepath.Base(outputMP4Path)))
 

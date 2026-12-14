@@ -10,30 +10,30 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Nirikshak01/ugoku/internal/assets"
-	"github.com/Nirikshak01/ugoku/internal/audio"
-	"github.com/Nirikshak01/ugoku/internal/config"
-	"github.com/Nirikshak01/ugoku/internal/library"
-	"github.com/Nirikshak01/ugoku/internal/mcp"
-	"github.com/Nirikshak01/ugoku/internal/openui"
-	"github.com/Nirikshak01/ugoku/internal/render"
+	"github.com/Nirikshak01/kintax/internal/assets"
+	"github.com/Nirikshak01/kintax/internal/audio"
+	"github.com/Nirikshak01/kintax/internal/config"
+	"github.com/Nirikshak01/kintax/internal/library"
+	"github.com/Nirikshak01/kintax/internal/mcp"
+	"github.com/Nirikshak01/kintax/internal/openui"
+	"github.com/Nirikshak01/kintax/internal/render"
 )
 
-const Version = "0.0.1"
+const Version = "0.0.2"
 
 const Logo = `
- _   _  ____  ___  _  ___   _ 
-| | | |/ ___|/ _ \| |/ / | | |
-| | | | |  _| | | | ' /| | | |
-| |_| | |_| | |_| | . \| |_| |
- \___/ \____|\___/|_|\_\\___/ 
+ _  _____ _   _ _____  _    __  __
+| |/ /_ _| \ | |_   _|/ \   \ \/ /
+| ' / | ||  \| | | | / _ \   \  / 
+| . \ | || |\  | | |/ ___ \  /  \ 
+|_|\_\___|_| \_| |_/_/   \_\/_/\_\
 `
 
 // Run executes the CLI with args (excluding program name) and returns an exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
 	jsonMode, cleanArgs := extractBoolFlag(args, "--json")
 
-	// Support top-level shorthand: ugoku -e "<prompt>" -f file.oui
+	// Support top-level shorthand: kintax -e "<prompt>" -f file.oui
 	if hasFlag(cleanArgs, "-e") && (len(cleanArgs) == 0 || strings.HasPrefix(cleanArgs[0], "-")) {
 		return cmdEdit(cleanArgs, jsonMode, stdout, stderr)
 	}
@@ -41,7 +41,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	if len(cleanArgs) == 0 || cleanArgs[0] == "--help" || cleanArgs[0] == "-h" || cleanArgs[0] == "help" {
 		if jsonMode {
 			writeJSON(stdout, map[string]any{
-				"name":    "ugoku",
+				"name":    "kintax",
 				"version": Version,
 				"commands": []string{
 					"init", "doctor", "new", "gen", "edit", "patch", "cut", "hook",
@@ -65,7 +65,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 				"spec":    "openui-1.0",
 			})
 		} else {
-			fmt.Fprintf(stdout, "ugoku v%s (OpenUI Lang 1.0)\n", Version)
+			fmt.Fprintf(stdout, "kintax v%s (OpenUI Lang 1.0)\n", Version)
 		}
 		return 0
 
@@ -119,7 +119,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 
 	case "mcp":
 		if err := mcp.ServeStdio(os.Stdin, stdout, Version); err != nil {
-			return emitErr(jsonMode, stdout, stderr, "ugoku mcp", err, 1)
+			return emitErr(jsonMode, stdout, stderr, "kintax mcp", err, 1)
 		}
 		return 0
 
@@ -130,7 +130,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 				"command": cmd,
 			})
 		} else {
-			fmt.Fprintf(stderr, "ugoku: unknown command %q\nRun 'ugoku --help' for usage.\n", cmd)
+			fmt.Fprintf(stderr, "kintax: unknown command %q\nRun 'kintax --help' for usage.\n", cmd)
 		}
 		return 2
 	}
@@ -151,11 +151,11 @@ func cmdPrompt(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	inlineMode, args := extractBoolFlag(args, "--inline")
 	noBuiltins, args := extractBoolFlag(args, "--no-builtins")
 	if len(args) > 0 && (args[0] == "--help" || args[0] == "-h") {
-		fmt.Fprintln(stdout, "Usage: ugoku prompt [--edit] [--inline] [--no-builtins] [--json]")
+		fmt.Fprintln(stdout, "Usage: kintax prompt [--edit] [--inline] [--no-builtins] [--json]")
 		return 0
 	}
 	if len(args) > 0 {
-		fmt.Fprintf(stderr, "ugoku prompt: unexpected argument %q\n", args[0])
+		fmt.Fprintf(stderr, "kintax prompt: unexpected argument %q\n", args[0])
 		return 2
 	}
 	opts.EditMode = editMode
@@ -181,16 +181,16 @@ func cmdPrompt(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 func cmdValidate(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
 		if len(args) == 0 {
-			fmt.Fprintln(stderr, "Usage: ugoku validate <file.oui | -> [--json]")
+			fmt.Fprintln(stderr, "Usage: kintax validate <file.oui | -> [--json]")
 			return 2
 		}
-		fmt.Fprintln(stdout, "Usage: ugoku validate <file.oui | -> [--json]")
+		fmt.Fprintln(stdout, "Usage: kintax validate <file.oui | -> [--json]")
 		return 0
 	}
 	path := args[0]
 	data, err := readInputFile(path)
 	if err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku validate", err, 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax validate", err, 2)
 	}
 
 	lib := library.Compile()
@@ -225,7 +225,7 @@ func cmdValidate(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 
 func cmdRender(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(stdout, "Usage: ugoku render <file.oui> [-o out.mp4] [--1080p] [--fps N] [--aspect 16:9|9:16|1:1] [--no-cache] [--json]")
+		fmt.Fprintln(stdout, "Usage: kintax render <file.oui> [-o out.mp4] [--1080p] [--fps N] [--aspect 16:9|9:16|1:1] [--no-cache] [--json]")
 		if len(args) == 0 {
 			return 2
 		}
@@ -234,13 +234,15 @@ func cmdRender(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 
 	fullHD, args := extractBoolFlag(args, "--1080p")
 	noCache, args := extractBoolFlag(args, "--no-cache")
+	offline, args := extractBoolFlag(args, "--offline")
+	themeOverride, args := extractValueFlag(args, "--theme", "")
 	outPath, args := extractValueFlag(args, "-o", "--output")
 	fpsStr, args := extractValueFlag(args, "--fps", "")
 	aspect, args := extractValueFlag(args, "--aspect", "")
 	preset, args := extractValueFlag(args, "--preset", "")
 
 	if len(args) == 0 {
-		return emitErr(jsonMode, stdout, stderr, "ugoku render", fmt.Errorf("missing input .oui file"), 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax render", fmt.Errorf("missing input .oui file"), 2)
 	}
 	inPath := args[0]
 
@@ -248,7 +250,7 @@ func cmdRender(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	if fpsStr != "" {
 		v, err := strconv.Atoi(fpsStr)
 		if err != nil || v <= 0 {
-			return emitErr(jsonMode, stdout, stderr, "ugoku render", fmt.Errorf("invalid --fps %q", fpsStr), 2)
+			return emitErr(jsonMode, stdout, stderr, "kintax render", fmt.Errorf("invalid --fps %q", fpsStr), 2)
 		}
 		fps = v
 	}
@@ -260,7 +262,7 @@ func cmdRender(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 		outPath = base + ".mp4"
 	}
 
-	plan, res, code := loadAndPlan(inPath, render.PlanOptions{FullHD: fullHD, FPS: fps, Aspect: aspect}, jsonMode, stdout, stderr, "ugoku render")
+	plan, res, code := loadAndPlan(inPath, render.PlanOptions{FullHD: fullHD, FPS: fps, Aspect: aspect, Theme: themeOverride, Offline: offline}, jsonMode, stdout, stderr, "kintax render")
 	if code != 0 {
 		return code
 	}
@@ -268,7 +270,7 @@ func cmdRender(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	cfg, _ := config.Load()
 	wavPath, credits, cleanupAudio, err := render.PrepareAudioAndCredits(plan, cfg, render.DefaultCacheDir())
 	if err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku render", err, 1)
+		return emitErr(jsonMode, stdout, stderr, "kintax render", err, 1)
 	}
 	defer cleanupAudio()
 
@@ -279,7 +281,7 @@ func cmdRender(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 		Preset:     preset,
 	})
 	if err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku render", err, 1)
+		return emitErr(jsonMode, stdout, stderr, "kintax render", err, 1)
 	}
 	_ = assets.WriteCreditsFile(outPath, credits)
 
@@ -301,7 +303,7 @@ func cmdRender(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 
 func cmdFrame(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(stdout, "Usage: ugoku frame <file.oui> --at 2.5s [-o frame.png] [--1080p] [--aspect 16:9|9:16|1:1] [--json]")
+		fmt.Fprintln(stdout, "Usage: kintax frame <file.oui> --at 2.5s [-o frame.png] [--1080p] [--aspect 16:9|9:16|1:1] [--json]")
 		if len(args) == 0 {
 			return 2
 		}
@@ -313,7 +315,7 @@ func cmdFrame(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	aspect, args := extractValueFlag(args, "--aspect", "")
 
 	if len(args) == 0 {
-		return emitErr(jsonMode, stdout, stderr, "ugoku frame", fmt.Errorf("missing input .oui file"), 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax frame", fmt.Errorf("missing input .oui file"), 2)
 	}
 	inPath := args[0]
 
@@ -321,7 +323,7 @@ func cmdFrame(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	if atStr != "" {
 		v, err := parseTimestampSec(atStr)
 		if err != nil {
-			return emitErr(jsonMode, stdout, stderr, "ugoku frame", err, 2)
+			return emitErr(jsonMode, stdout, stderr, "kintax frame", err, 2)
 		}
 		tSec = v
 	}
@@ -329,13 +331,13 @@ func cmdFrame(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 		outPath = "frame.png"
 	}
 
-	plan, res, code := loadAndPlan(inPath, render.PlanOptions{FullHD: fullHD, Aspect: aspect}, jsonMode, stdout, stderr, "ugoku frame")
+	plan, res, code := loadAndPlan(inPath, render.PlanOptions{FullHD: fullHD, Aspect: aspect}, jsonMode, stdout, stderr, "kintax frame")
 	if code != 0 {
 		return code
 	}
 
 	if err := render.RenderSingleFramePNG(plan, tSec, outPath); err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku frame", err, 1)
+		return emitErr(jsonMode, stdout, stderr, "kintax frame", err, 1)
 	}
 	if jsonMode {
 		writeJSON(stdout, map[string]any{
@@ -354,7 +356,7 @@ func cmdFrame(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 
 func cmdPreviewSheet(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(stdout, "Usage: ugoku preview-sheet <file.oui> [-o sheet.png] [--cols 4] [--frames 8] [--aspect 16:9|9:16|1:1] [--json]")
+		fmt.Fprintln(stdout, "Usage: kintax preview-sheet <file.oui> [-o sheet.png] [--cols 4] [--frames 8] [--aspect 16:9|9:16|1:1] [--json]")
 		if len(args) == 0 {
 			return 2
 		}
@@ -366,7 +368,7 @@ func cmdPreviewSheet(args []string, jsonMode bool, stdout, stderr io.Writer) int
 	aspect, args := extractValueFlag(args, "--aspect", "")
 
 	if len(args) == 0 {
-		return emitErr(jsonMode, stdout, stderr, "ugoku preview-sheet", fmt.Errorf("missing input .oui file"), 2)
+		return emitErr(jsonMode, stdout, stderr, "kintax preview-sheet", fmt.Errorf("missing input .oui file"), 2)
 	}
 	inPath := args[0]
 	cols := 4
@@ -385,13 +387,13 @@ func cmdPreviewSheet(args []string, jsonMode bool, stdout, stderr io.Writer) int
 		outPath = "preview-sheet.png"
 	}
 
-	plan, res, code := loadAndPlan(inPath, render.PlanOptions{Aspect: aspect}, jsonMode, stdout, stderr, "ugoku preview-sheet")
+	plan, res, code := loadAndPlan(inPath, render.PlanOptions{Aspect: aspect}, jsonMode, stdout, stderr, "kintax preview-sheet")
 	if code != 0 {
 		return code
 	}
 
 	if err := render.RenderContactSheetPNG(plan, cols, count, outPath); err != nil {
-		return emitErr(jsonMode, stdout, stderr, "ugoku preview-sheet", err, 1)
+		return emitErr(jsonMode, stdout, stderr, "kintax preview-sheet", err, 1)
 	}
 	if jsonMode {
 		writeJSON(stdout, map[string]any{
@@ -409,27 +411,133 @@ func cmdPreviewSheet(args []string, jsonMode bool, stdout, stderr io.Writer) int
 }
 
 func cmdAssets(args []string, jsonMode bool, stdout, stderr io.Writer) int {
-	_ = stderr
 	if len(args) > 0 && (args[0] == "--help" || args[0] == "-h") {
-		fmt.Fprintln(stdout, "Usage: ugoku assets [--json]")
+		fmt.Fprintln(stdout, "Usage:")
+		fmt.Fprintln(stdout, "  kintax assets search <query> [--type sfx|bgm|font|icon|emoji|vector|texture|theme] [--mood ...] [--category ...] [--limit 15] [--json]")
+		fmt.Fprintln(stdout, "  kintax assets pull [--starter|--all-media|--pack id|--bgm id|mood|--font id|--with-local-ai] [--json]")
+		fmt.Fprintln(stdout, "  kintax assets [--json]")
 		return 0
 	}
+	if len(args) > 0 && args[0] == "search" {
+		return cmdAssetsSearch(args[1:], jsonMode, stdout, stderr)
+	}
+	if len(args) > 0 && args[0] == "pull" {
+		return cmdAssetsPull(args[1:], jsonMode, stdout, stderr)
+	}
+
 	cacheDir := render.DefaultCacheDir()
+	m, _ := assets.LoadManifest()
 	if jsonMode {
 		writeJSON(stdout, map[string]any{
 			"cacheDir": cacheDir,
 			"sfx":      audio.SFXNames,
 			"bgm":      audio.BGMTracks,
-			"packs":    audio.OptionalPacks,
+			"manifest": map[string]any{
+				"sfxPacks":    len(m.SFX.Packs),
+				"directSFX":   len(m.SFX.DirectFiles),
+				"dspRecipes":  len(m.SFX.DSPRecipes),
+				"bgmTracks":   len(m.BGM),
+				"fonts":       len(m.Fonts),
+				"iconSets":    len(m.Icons.Sets),
+				"emojiSets":   len(m.Emojis),
+				"textures":    len(m.Textures),
+				"themes":      len(m.Themes),
+			},
+			"packs": audio.OptionalPacks,
 		})
 		return 0
 	}
 	fmt.Fprintf(stdout, "Cache directory: %s\n\n", cacheDir)
-	fmt.Fprintf(stdout, "Built-in SFX (%d, offline synthesized):\n  %s\n\n", len(audio.SFXNames), strings.Join(audio.SFXNames, ", "))
-	fmt.Fprintf(stdout, "Built-in BGM (%d, offline loopable):\n  %s\n\n", len(audio.BGMTracks), strings.Join(audio.BGMTracks, ", "))
-	fmt.Fprintln(stdout, "Optional External Packs:")
-	for _, p := range audio.OptionalPacks {
-		fmt.Fprintf(stdout, "  - %s (%s): %s\n", p.Name, p.License, p.URL)
+	fmt.Fprintf(stdout, "Manifest catalog: %d SFX packs, %d direct SFX, %d DSP recipes, %d BGM tracks, %d fonts, %d themes\n",
+		len(m.SFX.Packs), len(m.SFX.DirectFiles), len(m.SFX.DSPRecipes), len(m.BGM), len(m.Fonts), len(m.Themes))
+	fmt.Fprintf(stdout, "Offline Synth SFX (%d): %s\n", len(audio.SFXNames), strings.Join(audio.SFXNames, ", "))
+	fmt.Fprintf(stdout, "Offline Synth BGM (%d): %s\n\n", len(audio.BGMTracks), strings.Join(audio.BGMTracks, ", "))
+	fmt.Fprintln(stdout, "Commands:")
+	fmt.Fprintln(stdout, "  kintax assets search <query>   Search manifest + cached packs")
+	fmt.Fprintln(stdout, "  kintax assets pull --starter   Pull Starter Pro Pack (~35 MB)")
+	return 0
+}
+
+func cmdAssetsSearch(args []string, jsonMode bool, stdout, stderr io.Writer) int {
+	typeFilter, args := extractValueFlag(args, "--type", "-t")
+	moodFilter, args := extractValueFlag(args, "--mood", "")
+	catFilter, args := extractValueFlag(args, "--category", "-c")
+	limitStr, args := extractValueFlag(args, "--limit", "-n")
+	limit := 15
+	if limitStr != "" {
+		if v, err := strconv.Atoi(limitStr); err == nil && v > 0 {
+			limit = v
+		}
+	}
+	query := strings.Join(args, " ")
+	results, err := assets.SearchAssets(query, assets.SearchOptions{
+		Type:     typeFilter,
+		Mood:     moodFilter,
+		Category: catFilter,
+		Limit:    limit,
+		CacheDir: render.DefaultCacheDir(),
+	})
+	if err != nil {
+		return emitErr(jsonMode, stdout, stderr, "kintax assets search", err, 1)
+	}
+	if jsonMode {
+		writeJSON(stdout, map[string]any{
+			"query":   query,
+			"count":   len(results),
+			"results": results,
+		})
+		return 0
+	}
+	if len(results) == 0 {
+		fmt.Fprintln(stdout, "No matching assets found.")
+		return 0
+	}
+	for _, r := range results {
+		cachedMark := "remote"
+		if r.Cached {
+			cachedMark = "cached"
+		}
+		fmt.Fprintf(stdout, "%-28s %-8s %-18s %-14s %-7s [%s]  %s\n",
+			r.ID, r.Type, r.Category, r.Meta, cachedMark, r.License, r.Snippet)
+	}
+	return 0
+}
+
+func cmdAssetsPull(args []string, jsonMode bool, stdout, stderr io.Writer) int {
+	starter, args := extractBoolFlag(args, "--starter")
+	allMedia, args := extractBoolFlag(args, "--all-media")
+	withAI, args := extractBoolFlag(args, "--with-local-ai")
+	packID, args := extractValueFlag(args, "--pack", "")
+	bgmID, args := extractValueFlag(args, "--bgm", "")
+	fontID, _ := extractValueFlag(args, "--font", "")
+
+	opts := assets.PullOptions{
+		Starter:     starter,
+		AllMedia:    allMedia,
+		WithLocalAI: withAI,
+		PackID:      packID,
+		BGM:         bgmID,
+		FontID:      fontID,
+		CacheDir:    render.DefaultCacheDir(),
+	}
+	var progressFn func(int, int, string)
+	if !jsonMode {
+		progressFn = func(_ int, _ int, msg string) {
+			fmt.Fprintln(stdout, msg)
+		}
+	}
+	summary, err := assets.PullAssets(opts, progressFn)
+	if err != nil {
+		return emitErr(jsonMode, stdout, stderr, "kintax assets pull", err, 1)
+	}
+	if jsonMode {
+		writeJSON(stdout, summary)
+		return 0
+	}
+	fmt.Fprintf(stdout, "\nCached %d items (%.1f MB) in %s\n",
+		len(summary.Items), float64(summary.TotalBytes)/(1024*1024), summary.CacheDir)
+	if len(summary.Licenses) > 0 {
+		fmt.Fprintf(stdout, "Licenses: %s\n", strings.Join(summary.Licenses, ", "))
 	}
 	return 0
 }
@@ -592,10 +700,10 @@ func writeJSON(w io.Writer, v any) {
 
 func printHelp(w io.Writer) {
 	fmt.Fprint(w, strings.TrimLeft(Logo, "\n"))
-	fmt.Fprintf(w, "ugoku v%s — OpenUI Lang 1.0 motion-graphics video engine\n\n", Version)
+	fmt.Fprintf(w, "kintax v%s — OpenUI Lang 1.0 motion-graphics video engine\n\n", Version)
 	fmt.Fprintln(w, "Usage:")
-	fmt.Fprintln(w, "  ugoku <command> [flags]")
-	fmt.Fprintln(w, "  ugoku -e \"<prompt>\" -f <file.oui>")
+	fmt.Fprintln(w, "  kintax <command> [flags]")
+	fmt.Fprintln(w, "  kintax -e \"<prompt>\" -f <file.oui>")
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, "Commands:")
 	fmt.Fprintln(w, "  init                      Initialize starter video.oui and config")
@@ -611,8 +719,8 @@ func printHelp(w io.Writer) {
 	fmt.Fprintln(w, "  frame <file.oui>          Render a single PNG frame (--at 2.5s)")
 	fmt.Fprintln(w, "  preview-sheet <file.oui>  Render a contact sheet PNG of key frames")
 	fmt.Fprintln(w, "  assets                    List built-in SFX, BGM tracks, and optional packs")
-	fmt.Fprintln(w, "  config                    Inspect or update ~/.ugoku/config.json (0600)")
-	fmt.Fprintln(w, "  prompt                    Print the OpenUI 1.0 system prompt for UGOKU")
+	fmt.Fprintln(w, "  config                    Inspect or update ~/.kintax/config.json (0600)")
+	fmt.Fprintln(w, "  prompt                    Print the OpenUI 1.0 system prompt for KINTAX")
 	fmt.Fprintln(w, "  agent                     Detect coding agents and install SKILL.md")
 	fmt.Fprintln(w, "  mcp                       Run stdio MCP server")
 	fmt.Fprintln(w, "  version                   Print version information")

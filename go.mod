@@ -1,4 +1,4 @@
-module github.com/Nirikshak01/ugoku
+module github.com/Nirikshak01/kintax
 
 go 1.27.4
 

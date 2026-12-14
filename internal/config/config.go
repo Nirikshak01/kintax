@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// Config holds persistent UGOKU settings stored at ~/.ugoku/config.json (mode 0600).
+// Config holds persistent KINTAX settings stored at ~/.kintax/config.json (mode 0600).
 type Config struct {
 	LLMProvider string `json:"llm_provider,omitempty"`
 	LLMBaseURL  string `json:"llm_base_url,omitempty"`
@@ -25,16 +25,16 @@ type Config struct {
 	WhisperModel       string `json:"whisper_model,omitempty"`
 }
 
-// DefaultConfigPath returns ~/.ugoku/config.json (or $UGOKU_CONFIG).
+// DefaultConfigPath returns ~/.kintax/config.json (or $KINTAX_CONFIG).
 func DefaultConfigPath() string {
-	if p := os.Getenv("UGOKU_CONFIG"); p != "" {
+	if p := os.Getenv("KINTAX_CONFIG"); p != "" {
 		return p
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
-		return filepath.Join(os.TempDir(), ".ugoku", "config.json")
+		return filepath.Join(os.TempDir(), ".kintax", "config.json")
 	}
-	return filepath.Join(home, ".ugoku", "config.json")
+	return filepath.Join(home, ".kintax", "config.json")
 }
 
 // Load reads config from disk (returning empty defaults if absent).
@@ -102,7 +102,7 @@ func (c *Config) Redacted() map[string]any {
 		"llm_provider":        c.LLMProvider,
 		"llm_base_url":        c.LLMBaseURL,
 		"llm_model":           c.LLMModel,
-		"llm_api_key":         mask(ResolveKey(c.LLMAPIKey, "UGOKU_LLM_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY")),
+		"llm_api_key":         mask(ResolveKey(c.LLMAPIKey, "KINTAX_LLM_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY")),
 		"tts_provider":        c.TTSProvider,
 		"tts_voice":           c.TTSVoice,
 		"elevenlabs_api_key":  mask(ResolveKey(c.ElevenAPIKey, "ELEVENLABS_API_KEY")),

@@ -12,5 +12,5 @@ stat = BigStat("0", "PNG files written to disk", "top", "spring-pop")
 chart = BarChart(["M1", "M2", "M3"], [30, 60, 120], "Render Speedup", "bottom")
 
 outro = Scene([bg, cmd, ding], 3.0, "fade")
-cmd = Keycap("ugoku+render", "No browser • No GPU • MIT", "center")
+cmd = Keycap("kintax+render", "No browser • No GPU • MIT", "center")
 ding = Sfx("ding-chime", 0.1)

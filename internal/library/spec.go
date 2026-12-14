@@ -1,7 +1,7 @@
 package library
 
 import (
-	"github.com/Nirikshak01/ugoku/internal/openui"
+	"github.com/Nirikshak01/kintax/internal/openui"
 )
 
 // VisualComponentNames lists the exact 24 core visual components in v0.0.1.
@@ -41,7 +41,7 @@ var StructuralComponentNames = []string{
 	"Sfx",
 }
 
-// BuildSpec constructs UGOKU's official OpenUI 1.0 LibrarySpec.
+// BuildSpec constructs KINTAX's official OpenUI 1.0 LibrarySpec.
 func BuildSpec() *openui.LibrarySpec {
 	propsMap := openui.NewOrderedMap[*openui.SchemaNode]()
 	defsMap := openui.NewOrderedMap[*openui.SchemaNode]()
@@ -447,8 +447,8 @@ func BuildSpec() *openui.LibrarySpec {
 	)
 
 	spec := &openui.LibrarySpec{
-		ID:      "ugoku",
-		Version: "0.0.1",
+		ID:      "kintax",
+		Version: "0.0.2",
 		Root:    "Video",
 		Schema: &openui.RootSchema{
 			Properties: propsMap,
@@ -490,17 +490,17 @@ func BuildSpec() *openui.LibrarySpec {
 	return spec
 }
 
-// Compile returns the compiled UGOKU library ready for parsing/validation.
+// Compile returns the compiled KINTAX library ready for parsing/validation.
 func Compile() *openui.CompiledLibrary {
 	return BuildSpec().Compile()
 }
 
-// DefaultPromptOptions returns the standard prompt options for ugoku prompt / LLM generation.
+// DefaultPromptOptions returns the standard prompt options for kintax prompt / LLM generation.
 func DefaultPromptOptions() openui.PromptOptions {
 	return openui.PromptOptions{
 		BuiltinFunctions: true,
 		InlineMode:       false,
-		Preamble:         "You are writing UGOKU OpenUI Lang 1.0 programs to generate deterministic motion-graphics videos.",
+		Preamble:         "You are writing KINTAX OpenUI Lang 1.0 programs to generate deterministic motion-graphics videos.",
 		Examples: []string{
 			`root = Video([intro, proof], music, "16:9", 30)
 music = Bgm("tech-pulse", 0.2)

@@ -7,9 +7,9 @@ import (
 	"math"
 	"strings"
 
-	"github.com/Nirikshak01/ugoku/internal/assets"
-	"github.com/Nirikshak01/ugoku/internal/motion"
-	"github.com/Nirikshak01/ugoku/internal/openui"
+	"github.com/Nirikshak01/kintax/internal/assets"
+	"github.com/Nirikshak01/kintax/internal/motion"
+	"github.com/Nirikshak01/kintax/internal/openui"
 	"github.com/fogleman/gg"
 	"golang.org/x/image/font"
 )

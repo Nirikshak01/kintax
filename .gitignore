@@ -1,5 +1,11 @@
-/ugoku
+/kintax
 *.mp4
 *.png
 *.wav
-.ugoku/
+*.ogg
+*.mp3
+*.zip
+*.tar.gz
+*.onnx
+*.bin
+.kintax/

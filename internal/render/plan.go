@@ -9,14 +9,16 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Nirikshak01/ugoku/internal/openui"
+	"github.com/Nirikshak01/kintax/internal/openui"
 )
 
 // PlanOptions overrides Video properties from CLI flags.
 type PlanOptions struct {
-	FullHD bool
-	FPS    int
-	Aspect string
+	FullHD  bool
+	FPS     int
+	Aspect  string
+	Theme   string
+	Offline bool
 }
 
 // VideoPlan is the resolved deterministic timeline ready to render.
@@ -25,6 +27,8 @@ type VideoPlan struct {
 	Height        int
 	FPS           int
 	Aspect        string
+	ThemeName     string
+	Offline       bool
 	Palette       ThemePalette
 	TotalDuration float64
 	TotalFrames   int
@@ -127,16 +131,21 @@ func BuildPlan(res *openui.EvalResult, opts PlanOptions) (*VideoPlan, error) {
 	w, h := ResolveDimensions(aspect, opts.FullHD)
 
 	theme := strProp(props, "theme", "dark")
+	if opts.Theme != "" {
+		theme = opts.Theme
+	}
 	accentHex := strProp(props, "accent", "")
 	bgHex := strProp(props, "bg", "")
 	palette := DefaultPalette(theme, accentHex, bgHex)
 
 	plan := &VideoPlan{
-		Width:   w,
-		Height:  h,
-		FPS:     fps,
-		Aspect:  aspect,
-		Palette: palette,
+		Width:     w,
+		Height:    h,
+		FPS:       fps,
+		Aspect:    aspect,
+		ThemeName: theme,
+		Offline:   opts.Offline,
+		Palette:   palette,
 	}
 
 	if musicRaw, ok := props["music"].(*openui.ComponentValue); ok && musicRaw != nil && musicRaw.Type == "Bgm" {

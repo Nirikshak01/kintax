@@ -3,10 +3,10 @@ package library
 import (
 	"testing"
 
-	"github.com/Nirikshak01/ugoku/internal/openui"
+	"github.com/Nirikshak01/kintax/internal/openui"
 )
 
-func TestUGOKULibraryConformanceAndExample(t *testing.T) {
+func TestKINTAXLibraryConformanceAndExample(t *testing.T) {
 	spec := BuildSpec()
 	if spec.Root != "Video" {
 		t.Fatalf("expected root Video, got %q", spec.Root)
@@ -56,7 +56,7 @@ stat = BigStat("60s", "from one file", "center")`
 	}
 }
 
-func TestUGOKUBrokenComponentDropAndHint(t *testing.T) {
+func TestKINTAXBrokenComponentDropAndHint(t *testing.T) {
 	lib := Compile()
 	prog := `root = Video([intro], null, "16:9", 30)
 intro = Scene([title, bad], 3, "fade")

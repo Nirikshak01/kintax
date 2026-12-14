@@ -17,7 +17,7 @@ type AssetPack struct {
 	Attribution string `json:"attribution"`
 }
 
-// OptionalPacks lists verified optional external audio packs documented in UGOKU.
+// OptionalPacks lists verified optional external audio packs documented in KINTAX.
 var OptionalPacks = []AssetPack{
 	{
 		ID:          "kenney-interface-sounds",

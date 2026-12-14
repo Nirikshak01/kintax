@@ -20,8 +20,8 @@ jobs:
         run: CGO_ENABLED=0 go test ./...
       - name: Verify cross-compilation
         run: |
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build ./cmd/ugoku
-          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build ./cmd/ugoku
-          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build ./cmd/ugoku
-          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build ./cmd/ugoku
-          rm -f ugoku
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build ./cmd/kintax
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build ./cmd/kintax
+          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build ./cmd/kintax
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build ./cmd/kintax
+          rm -f kintax

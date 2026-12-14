@@ -8,12 +8,12 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Nirikshak01/ugoku/internal/assets"
-	"github.com/Nirikshak01/ugoku/internal/config"
-	"github.com/Nirikshak01/ugoku/internal/editor"
-	"github.com/Nirikshak01/ugoku/internal/library"
-	"github.com/Nirikshak01/ugoku/internal/openui"
-	"github.com/Nirikshak01/ugoku/internal/render"
+	"github.com/Nirikshak01/kintax/internal/assets"
+	"github.com/Nirikshak01/kintax/internal/config"
+	"github.com/Nirikshak01/kintax/internal/editor"
+	"github.com/Nirikshak01/kintax/internal/library"
+	"github.com/Nirikshak01/kintax/internal/openui"
+	"github.com/Nirikshak01/kintax/internal/render"
 )
 
 type rpcRequest struct {
@@ -75,7 +75,7 @@ func handleMethod(method string, params json.RawMessage, version string) (any, *
 		return map[string]any{
 			"protocolVersion": "2024-11-05",
 			"capabilities":    map[string]any{"tools": map[string]any{}},
-			"serverInfo":      map[string]any{"name": "ugoku", "version": version},
+			"serverInfo":      map[string]any{"name": "kintax", "version": version},
 		}, nil
 
 	case "ping":
@@ -84,22 +84,22 @@ func handleMethod(method string, params json.RawMessage, version string) (any, *
 	case "tools/list":
 		return map[string]any{
 			"tools": []map[string]any{
-				toolDef("ugoku_prompt", "Get the OpenUI 1.0 system prompt and component signatures for UGOKU.", map[string]any{"type": "object", "properties": map[string]any{}}),
-				toolDef("ugoku_validate", "Validate an OpenUI Lang .oui program or file.", map[string]any{
+				toolDef("kintax_prompt", "Get the OpenUI 1.0 system prompt and component signatures for KINTAX.", map[string]any{"type": "object", "properties": map[string]any{}}),
+				toolDef("kintax_validate", "Validate an OpenUI Lang .oui program or file.", map[string]any{
 					"type":       "object",
 					"properties": map[string]any{"code": map[string]any{"type": "string"}, "file": map[string]any{"type": "string"}},
 				}),
-				toolDef("ugoku_preview_sheet", "Render a contact sheet PNG from a .oui file.", map[string]any{
+				toolDef("kintax_preview_sheet", "Render a contact sheet PNG from a .oui file.", map[string]any{
 					"type":       "object",
 					"properties": map[string]any{"file": map[string]any{"type": "string"}, "output": map[string]any{"type": "string"}},
 					"required":   []string{"file", "output"},
 				}),
-				toolDef("ugoku_render", "Render a .oui file to MP4 with mixed 48kHz audio.", map[string]any{
+				toolDef("kintax_render", "Render a .oui file to MP4 with mixed 48kHz audio.", map[string]any{
 					"type":       "object",
 					"properties": map[string]any{"file": map[string]any{"type": "string"}, "output": map[string]any{"type": "string"}},
 					"required":   []string{"file", "output"},
 				}),
-				toolDef("ugoku_patch", "Merge OpenUI patch statements into a .oui file without an LLM.", map[string]any{
+				toolDef("kintax_patch", "Merge OpenUI patch statements into a .oui file without an LLM.", map[string]any{
 					"type":       "object",
 					"properties": map[string]any{"file": map[string]any{"type": "string"}, "patch": map[string]any{"type": "string"}},
 					"required":   []string{"file", "patch"},
@@ -136,10 +136,10 @@ func toolDef(name, desc string, schema map[string]any) map[string]any {
 
 func dispatchTool(name string, args map[string]any) (string, bool) {
 	switch name {
-	case "ugoku_prompt":
+	case "kintax_prompt":
 		return openui.GenerateSystemPrompt(library.BuildSpec(), library.DefaultPromptOptions()), false
 
-	case "ugoku_validate":
+	case "kintax_validate":
 		code, _ := args["code"].(string)
 		if code == "" {
 			file, _ := args["file"].(string)
@@ -153,7 +153,7 @@ func dispatchTool(name string, args map[string]any) (string, bool) {
 		b, _ := json.MarshalIndent(res, "", "  ")
 		return string(b), res.Root == nil
 
-	case "ugoku_preview_sheet":
+	case "kintax_preview_sheet":
 		file, _ := args["file"].(string)
 		out, _ := args["output"].(string)
 		b, err := os.ReadFile(file)
@@ -170,7 +170,7 @@ func dispatchTool(name string, args map[string]any) (string, bool) {
 		}
 		return fmt.Sprintf("Wrote contact sheet to %s", out), false
 
-	case "ugoku_render":
+	case "kintax_render":
 		file, _ := args["file"].(string)
 		out, _ := args["output"].(string)
 		b, err := os.ReadFile(file)
@@ -196,7 +196,7 @@ func dispatchTool(name string, args map[string]any) (string, bool) {
 		sb, _ := json.MarshalIndent(stats, "", "  ")
 		return string(sb), false
 
-	case "ugoku_patch":
+	case "kintax_patch":
 		file, _ := args["file"].(string)
 		patch, _ := args["patch"].(string)
 		b, err := os.ReadFile(file)
