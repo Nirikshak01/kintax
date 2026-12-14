@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"runtime/debug"
 	"strings"
 	"testing"
 
@@ -92,6 +94,7 @@ func TestGoldenFrameMultiAspect(t *testing.T) {
 }
 
 func TestRenderMP4AndSceneCache(t *testing.T) {
+	cleanupRenderMemory(t)
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("ffmpeg not available")
 	}
@@ -164,4 +167,13 @@ func hasNonUniformPixels(pix []byte) bool {
 		}
 	}
 	return false
+}
+
+func cleanupRenderMemory(t *testing.T) {
+	t.Helper()
+	t.Cleanup(func() {
+		ClearRenderCaches()
+		runtime.GC()
+		debug.FreeOSMemory()
+	})
 }

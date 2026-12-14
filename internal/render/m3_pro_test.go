@@ -16,6 +16,7 @@ import (
 )
 
 func Test5DesignSystemThemesAndCurves(t *testing.T) {
+	cleanupRenderMemory(t)
 	curves := []string{"snappy", "bouncy", "smooth", "cinematic", "gentle", "easeOutExpo", "easeInOutQuart", "overshoot"}
 	for _, c := range curves {
 		if v0 := motion.Ease(c, 0); v0 < -0.01 || v0 > 0.01 {
@@ -61,6 +62,7 @@ kt = KineticText("Theme: ` + th + `", "center", "xl", "snappy")`
 }
 
 func TestAll17ProComponentsAndMorphMatchCut(t *testing.T) {
+	cleanupRenderMemory(t)
 	tmpDir := t.TempDir()
 	imgPath := filepath.Join(tmpDir, "preview.png")
 	sampleImg := image.NewRGBA(image.Rect(0, 0, 160, 100))

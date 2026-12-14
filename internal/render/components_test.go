@@ -15,6 +15,7 @@ import (
 )
 
 func TestAll24ComponentsAndTransitions(t *testing.T) {
+	cleanupRenderMemory(t)
 	// Create a local test PNG image for Image component
 	tmpDir := t.TempDir()
 	imgPath := filepath.Join(tmpDir, "sample.png")

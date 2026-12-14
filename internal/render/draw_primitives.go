@@ -828,7 +828,8 @@ func drawGraphicPrimitiveDirect(
 		if !ok {
 			col = plan.Palette.Text
 		}
-		trackingEm := numProp(c.Props, "tracking", 0.0)
+		baseTrackingEm := numProp(c.Props, "tracking", 0.0)
+		trackingEm := baseTrackingEm
 		if anim.HasTracking {
 			trackingEm = anim.Tracking
 		}
@@ -841,12 +842,15 @@ func drawGraphicPrimitiveDirect(
 		maxW := numProp(c.Props, "maxW", 0)
 		op := numProp(c.Props, "op", 1.0) * anim.Op
 
-		pxSize := size * dt.Scale * anim.Scale
-		face := lc.Fonts.FaceByStyle(fontStyle, weight, pxSize)
-		trackPx := trackingEm * pxSize
+		// Wrap lines at invariant base scale and maximum animated tracking so line counts never snap mid-animation.
+		basePxSize := size * dt.Scale
+		face := lc.Fonts.FaceByStyle(fontStyle, weight, basePxSize)
+		wrapTrackingEm := math.Max(baseTrackingEm, maxAnimatedTracking(c.Props["anim"], baseTrackingEm))
+		wrapTrackPx := wrapTrackingEm * basePxSize
+		drawTrackPx := trackingEm * basePxSize
 		var lines []string
 		if maxW > 0 {
-			lines = wrapLinesTracked(text, face, maxW*dt.Scale, trackPx)
+			lines = wrapLinesTracked(text, face, maxW*dt.Scale, wrapTrackPx)
 		} else {
 			lines = strings.Split(text, "\n")
 		}
@@ -860,22 +864,52 @@ func drawGraphicPrimitiveDirect(
 
 		px := dt.OffX + x*dt.Scale
 		py := dt.OffY + y*dt.Scale
-		lhPx := pxSize * lhMult
+		lhPx := basePxSize * lhMult
 		totalH := float64(len(lines)) * lhPx
-		startY := py - totalH/2 + pxSize*0.82
+		startY := py - totalH/2 + basePxSize*0.82
 
 		dc.Push()
-		if rot != 0 {
+		if rot != 0 || anim.Scale != 1.0 {
 			dc.Translate(px, py)
-			dc.Rotate(rot * math.Pi / 180.0)
+			if rot != 0 {
+				dc.Rotate(rot * math.Pi / 180.0)
+			}
+			if anim.Scale != 1.0 {
+				dc.Scale(anim.Scale, anim.Scale)
+			}
 			dc.Translate(-px, -py)
 		}
 		dc.SetColor(ColorWithAlpha(col, op))
 		for i, ln := range lines {
-			drawTrackedStringAnchored(dc, face, ln, px, startY+float64(i)*lhPx, ax, 0.0, trackPx, dt.Scale)
+			drawTrackedStringAnchored(dc, face, ln, px, startY+float64(i)*lhPx, ax, 0.0, drawTrackPx, dt.Scale)
 		}
 		dc.Pop()
 	}
+}
+
+func maxAnimatedTracking(raw any, base float64) float64 {
+	maxT := base
+	checkObj := func(m map[string]any) {
+		if prop, _ := m["prop"].(string); strings.EqualFold(strings.TrimSpace(prop), "tracking") {
+			if f, ok := m["from"].(float64); ok && f > maxT {
+				maxT = f
+			}
+			if t, ok := m["to"].(float64); ok && t > maxT {
+				maxT = t
+			}
+		}
+	}
+	switch v := raw.(type) {
+	case map[string]any:
+		checkObj(v)
+	case []any:
+		for _, el := range v {
+			if m, ok := el.(map[string]any); ok {
+				checkObj(m)
+			}
+		}
+	}
+	return maxT
 }
 
 func drawGroupChild(
@@ -891,22 +925,14 @@ func drawGroupChild(
 	if ch == nil {
 		return
 	}
-	if rot == 0 {
-		subDT := DesignTransform{
-			W:     dt.W,
-			H:     dt.H,
-			Scale: dt.Scale * scale,
-			OffX:  dt.OffX + gx*dt.Scale,
-			OffY:  dt.OffY + gy*dt.Scale,
-		}
-		drawGraphicPrimitive(dc, lc, plan, sc, subDT, ch, localT, staggerOffset)
-		return
-	}
-	// When group has rotation, render into a temporary RGBA and rotate-composite
 	dc.Push()
 	dc.Translate(dt.OffX+gx*dt.Scale, dt.OffY+gy*dt.Scale)
-	dc.Rotate(rot * math.Pi / 180.0)
-	dc.Scale(scale, scale)
+	if rot != 0 {
+		dc.Rotate(rot * math.Pi / 180.0)
+	}
+	if scale != 1.0 {
+		dc.Scale(scale, scale)
+	}
 	subDT := DesignTransform{
 		W:     dt.W,
 		H:     dt.H,

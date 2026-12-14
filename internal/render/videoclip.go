@@ -365,3 +365,22 @@ func drawVideoClip(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *SceneP
 	}
 	dc.Pop()
 }
+
+// ClearRenderCaches closes open video pipe streams and clears cached decoded images to free RAM.
+func ClearRenderCaches() {
+	videoStreamsMu.Lock()
+	for k, st := range videoStreams {
+		st.mu.Lock()
+		st.closeLocked()
+		st.lastImg = nil
+		st.ring = [videoRingSlots]videoRingFrame{}
+		st.mu.Unlock()
+		delete(videoStreams, k)
+	}
+	videoStreamsMu.Unlock()
+
+	rasterAssetCache.Range(func(k, _ any) bool {
+		rasterAssetCache.Delete(k)
+		return true
+	})
+}

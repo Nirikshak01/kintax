@@ -19,6 +19,7 @@ type Config struct {
 	TTSBaseURL   string `json:"tts_base_url,omitempty"`
 	TTSAPIKey    string `json:"tts_api_key,omitempty"`
 	TTSModel     string `json:"tts_model,omitempty"`
+	StrictTTS    bool   `json:"-"`
 	ElevenAPIKey string `json:"elevenlabs_api_key,omitempty"`
 	OpenAIAPIKey string `json:"openai_api_key,omitempty"`
 

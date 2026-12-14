@@ -75,6 +75,9 @@ func PrepareAudioAndCredits(plan *VideoPlan, cfg *config.Config, cacheDir string
 
 		for _, vp := range sc.Voices {
 			ttsRes, err := audio.SynthesizeTTS(vp.Text, vp.Voice, vp.Speed, effectiveCfg, cacheDir)
+			if err != nil && effectiveCfg != nil && effectiveCfg.StrictTTS {
+				return "", credits, func() {}, fmt.Errorf("scene %s voice: %w", sc.ID, err)
+			}
 			if err == nil && ttsRes != nil && len(ttsRes.Samples) > 0 {
 				startAbs := sc.StartSec + voiceCursor
 				endAbs := startAbs + ttsRes.DurationSec

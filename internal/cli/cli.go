@@ -245,6 +245,7 @@ func cmdRender(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	noCache, args := extractBoolFlag(args, "--no-cache")
 	preview, args := extractBoolFlag(args, "--preview")
 	offline, args := extractBoolFlag(args, "--offline")
+	strictTTS, args := extractBoolFlag(args, "--strict-tts")
 	exportSRT, args := extractBoolFlag(args, "--srt")
 	themeOverride, args := extractValueFlag(args, "--theme", "")
 	outPath, args := extractValueFlag(args, "-o", "--output")
@@ -282,6 +283,9 @@ func cmdRender(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	}
 
 	cfg, _ := config.Load()
+	if cfg != nil && strictTTS {
+		cfg.StrictTTS = true
+	}
 	wavPath, credits, cleanupAudio, err := render.PrepareAudioAndCredits(plan, cfg, render.DefaultCacheDir())
 	if err != nil {
 		return emitErr(jsonMode, stdout, stderr, "kintax render", err, 1)

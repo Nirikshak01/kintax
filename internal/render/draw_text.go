@@ -173,23 +173,20 @@ func drawCaptions(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePl
 		anchor = "bottom"
 	}
 
-	// Chunk cues into display windows of up to maxWords
+	// Chunk cues into display windows of up to maxWords, avoiding 1-word trailing orphans.
 	activeChunkStart := -1
 	activeIdx := -1
 	for i, cue := range sc.CaptionCues {
 		if localT >= cue.StartSec && localT <= cue.EndSec+0.25 {
 			activeIdx = i
-			activeChunkStart = (i / maxWords) * maxWords
 			break
 		}
 	}
 	if activeIdx < 0 {
 		return
 	}
-	chunkEnd := activeChunkStart + maxWords
-	if chunkEnd > len(sc.CaptionCues) {
-		chunkEnd = len(sc.CaptionCues)
-	}
+	var chunkEnd int
+	activeChunkStart, chunkEnd = computeCaptionChunkRange(len(sc.CaptionCues), activeIdx, maxWords)
 	chunk := sc.CaptionCues[activeChunkStart:chunkEnd]
 	words := make([]string, len(chunk))
 	for i, w := range chunk {
@@ -523,4 +520,34 @@ func drawUnderlineDraw(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item P
 		dc.Stroke()
 	}
 	dc.Pop()
+}
+
+// computeCaptionChunkRange returns [start, end) for activeIdx in a cue slice of length total,
+// rebalancing the final two chunks whenever the last chunk would have only 1 orphan word.
+func computeCaptionChunkRange(total, activeIdx, maxWords int) (int, int) {
+	if total <= 0 {
+		return 0, 0
+	}
+	if maxWords <= 1 || total <= maxWords {
+		return 0, total
+	}
+	start := (activeIdx / maxWords) * maxWords
+	end := start + maxWords
+	if end > total {
+		end = total
+	}
+	// If the trailing chunk has only 1 word, rebalance the last two chunks evenly.
+	if total%maxWords == 1 {
+		lastChunkStart := total - 1
+		penultStart := lastChunkStart - maxWords
+		if penultStart >= 0 && activeIdx >= penultStart {
+			remTotal := total - penultStart
+			split := penultStart + (remTotal+1)/2
+			if activeIdx < split {
+				return penultStart, split
+			}
+			return split, total
+		}
+	}
+	return start, end
 }

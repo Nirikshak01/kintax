@@ -18,6 +18,7 @@ import (
 )
 
 func TestVideoClipKenBurnsDeviceFrameAndAudioMix(t *testing.T) {
+	cleanupRenderMemory(t)
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("ffmpeg not installed")
 	}
@@ -132,5 +133,61 @@ cap = Captions("karaoke", "bottom", "sm", 5)`
 	sOut := string(out)
 	if !strings.Contains(sOut, "video") || !strings.Contains(sOut, "audio") || !strings.Contains(sOut, "bt709") {
 		t.Fatalf("expected video+audio+bt709 in rendered MP4, got: %q", sOut)
+	}
+}
+
+func TestTextAnimatedTrackingConstantLineCountAndNoCaptionOrphan(t *testing.T) {
+	cleanupRenderMemory(t)
+
+	// 1. Caption chunking must never leave a 1-word trailing orphan
+	s0, e0 := computeCaptionChunkRange(7, 2, 6)
+	s1, e1 := computeCaptionChunkRange(7, 6, 6)
+	if s0 != 0 || e0 != 4 || s1 != 4 || e1 != 7 {
+		t.Fatalf("expected [0,4) and [4,7) for 7 words / max 6, got [%d,%d) and [%d,%d)", s0, e0, s1, e1)
+	}
+
+	// 2. Animated Text with snappy scale overshoot + tracking pulse must keep constant line count & never overlap eyebrow
+	prog := `root = Video([s1], null, "16:9", 30, "#ff2d6e", "#070912", "linear-dark", false)
+s1 = Scene([bg, grp], 2.0, "cut", "static", "#070912", "overlay", 1280, 720, "fit")
+bg = Rect(0, 0, 1280, 720, "#070912")
+grp = Group([eyebrow, headline], 640, 360, 0, 1.0, 1.0, "normal", 0.0)
+eyebrow = Text("OPENUI 1.0 // 48KHZ AUDIO", 0, -90, "mono", 18, "700", "#22d3ee", 0.1, 1.2, "center", 0, 720, 1.0)
+headline = Text("SHIP VIDEOS FAST.", 0, 0, "condensed", 88, "700", "#ffffff", 0.06, 1.05, "center", 0, 920, 1.0, ["snappy", {prop: "tracking", from: 0.04, to: 0.14, dur: 0.8, yoyo: true, repeat: 2}])`
+
+	lib := library.Compile()
+	res := openui.ParseAndEvaluate(prog, lib, openui.EvalOptions{})
+	if len(res.Errors) != 0 {
+		t.Fatalf("eval errors: %+v", res.Errors)
+	}
+	plan, err := BuildPlan(res, PlanOptions{Offline: true})
+	if err != nil {
+		t.Fatalf("BuildPlan: %v", err)
+	}
+	fonts, err := assets.NewFontCache()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fonts.Close()
+
+	// Check wrapLinesTracked stays invariant across base/max tracking (line count = 1)
+	lc := NewLayoutContext(plan.Width, plan.Height, fonts)
+	face := fonts.FaceByStyle("condensed", "700", 88*1.0)
+	maxT := maxAnimatedTracking(plan.Scenes[0].Visuals[1].Props["children"].([]any)[1].(*openui.ComponentValue).Props["anim"], 0.06)
+	linesAtMax := wrapLinesTracked("SHIP VIDEOS FAST.", face, 920, maxT*88)
+	if len(linesAtMax) != 1 {
+		t.Fatalf("expected 1 constant line at max animated tracking %.2f, got %d (%v)", maxT, len(linesAtMax), linesAtMax)
+	}
+
+	// Render frames across t in [0.1 .. 1.6] and verify eyebrow band (y=260..280) stays pure cyan/bg without white headline overlap
+	for _, ts := range []float64{0.15, 0.35, 0.55, 0.85, 1.25} {
+		img := RenderFrame(plan, ts, fonts)
+		_ = lc
+		// Check strip between eyebrow (y=270) and headline top (y=305): at y=296, x=600..680 must be pure bg (#070912), zero overlap!
+		for x := 600; x < 680; x += 4 {
+			c := img.RGBAAt(x, 296)
+			if c.R > 30 || c.G > 30 || c.B > 35 {
+				t.Fatalf("headline overlapped eyebrow gap at t=%.2fs (x=%d, y=296): %+v", ts, x, c)
+			}
+		}
 	}
 }

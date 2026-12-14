@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,8 +23,13 @@ import (
 
 const defaultEdgeVoice = "en-US-AndrewMultilingualNeural"
 
+var (
+	edgeTTSMu     sync.Mutex
+	lastEdgeTTSAt time.Time
+)
+
 // synthEdgeTTS synthesizes speech using Microsoft Edge Neural TTS (Sec-MS-GEC v2)
-// and captures native WordBoundary 100ns tick timestamps alongside MP3 audio.
+// with serialized pacing and 3-attempt exponential backoff retries, capturing native WordBoundary timestamps.
 func synthEdgeTTS(text, voice string, speed float64, wavPath, metaPath string) (*TTSResult, error) {
 	return synthEdgeTTSFromURL("", text, voice, speed, wavPath, metaPath)
 }
@@ -32,6 +38,38 @@ func synthEdgeTTSFromURL(wssURL, text, voice string, speed float64, wavPath, met
 	if strings.TrimSpace(voice) == "" {
 		voice = defaultEdgeVoice
 	}
+	if wssURL == "" {
+		edgeTTSMu.Lock()
+		defer edgeTTSMu.Unlock()
+		if since := time.Since(lastEdgeTTSAt); since < 350*time.Millisecond {
+			time.Sleep(350*time.Millisecond - since)
+		}
+		defer func() {
+			lastEdgeTTSAt = time.Now()
+		}()
+	}
+
+	backoffs := []time.Duration{500 * time.Millisecond, 1500 * time.Millisecond, 3000 * time.Millisecond}
+	maxAttempts := 3
+	if wssURL != "" {
+		maxAttempts = 1
+	}
+
+	var lastErr error
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		if attempt > 0 {
+			time.Sleep(backoffs[attempt-1])
+		}
+		res, err := synthEdgeTTSAttempt(wssURL, text, voice, speed, wavPath, metaPath)
+		if err == nil {
+			return res, nil
+		}
+		lastErr = err
+	}
+	return nil, lastErr
+}
+
+func synthEdgeTTSAttempt(wssURL, text, voice string, speed float64, wavPath, metaPath string) (*TTSResult, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 

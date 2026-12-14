@@ -91,9 +91,13 @@ func SynthesizeTTS(text, voice string, speed float64, cfg *config.Config, cacheD
 		if err == nil {
 			return res, nil
 		}
-		fmt.Fprintf(os.Stderr, "kintax warning: edge-tts failed (%v); falling back\n", err)
+		fmt.Fprintf(os.Stderr, "WARN: edge-tts failed after 3 retries: %v\n", err)
+		if cfg != nil && cfg.StrictTTS {
+			return nil, fmt.Errorf("strict-tts: edge-tts failed after 3 retries: %w", err)
+		}
 		if _, lpErr := exec.LookPath("espeak-ng"); lpErr == nil {
-			if eRes, eErr := synthEspeak(text, "", speed, wavPath); eErr == nil {
+			fallbackWav := filepath.Join(ttsDir, key+".espeak.wav")
+			if eRes, eErr := synthEspeak(text, "", speed, fallbackWav); eErr == nil {
 				return eRes, nil
 			}
 		}
