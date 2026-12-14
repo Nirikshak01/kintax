@@ -1,0 +1,16 @@
+root = Video([hook, stats, outro], music, "9:16", 30)
+music = Bgm("focus-beat", 0.24, 0.3, 0.6)
+
+hook = Scene([bg, badge, title, hit], 3.0, "fade", "zoom-in")
+bg = GridPulse("#ffffff", 0.08)
+badge = Badge("REEL • 9:16", "accent", "top")
+title = KineticText("Text to MP4 in pure Go.", "center", "xl", "spring-pop")
+hit = Sfx("whoosh-fast", 0.0)
+
+stats = Scene([bg, stat, chart], 4.0, "slide-up")
+stat = BigStat("0", "PNG files written to disk", "top", "spring-pop")
+chart = BarChart(["M1", "M2", "M3"], [30, 60, 120], "Render Speedup", "bottom")
+
+outro = Scene([bg, cmd, ding], 3.0, "fade")
+cmd = Keycap("ugoku+render", "No browser • No GPU • MIT", "center")
+ding = Sfx("ding-chime", 0.1)

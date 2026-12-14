@@ -14,6 +14,7 @@ import (
 	"github.com/Nirikshak01/ugoku/internal/audio"
 	"github.com/Nirikshak01/ugoku/internal/config"
 	"github.com/Nirikshak01/ugoku/internal/library"
+	"github.com/Nirikshak01/ugoku/internal/mcp"
 	"github.com/Nirikshak01/ugoku/internal/openui"
 	"github.com/Nirikshak01/ugoku/internal/render"
 )
@@ -115,6 +116,12 @@ func Run(args []string, stdout, stderr io.Writer) int {
 
 	case "agent":
 		return cmdAgent(rest, jsonMode, stdout, stderr)
+
+	case "mcp":
+		if err := mcp.ServeStdio(os.Stdin, stdout, Version); err != nil {
+			return emitErr(jsonMode, stdout, stderr, "ugoku mcp", err, 1)
+		}
+		return 0
 
 	default:
 		if jsonMode {
@@ -607,6 +614,7 @@ func printHelp(w io.Writer) {
 	fmt.Fprintln(w, "  config                    Inspect or update ~/.ugoku/config.json (0600)")
 	fmt.Fprintln(w, "  prompt                    Print the OpenUI 1.0 system prompt for UGOKU")
 	fmt.Fprintln(w, "  agent                     Detect coding agents and install SKILL.md")
+	fmt.Fprintln(w, "  mcp                       Run stdio MCP server")
 	fmt.Fprintln(w, "  version                   Print version information")
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, "Global Flags:")

@@ -277,7 +277,11 @@ func drawLowerThird(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Plac
 
 	px := lc.MarginX
 	py := lc.H - lc.MarginY - plateH
-	if strings.Contains(strings.ToLower(item.Anchor), "right") {
+	lowAnc := strings.ToLower(item.Anchor)
+	if strings.Contains(lowAnc, "top") {
+		py = lc.MarginY
+	}
+	if strings.Contains(lowAnc, "right") {
 		px = lc.W - lc.MarginX - plateW
 	}
 	slideX := motion.Lerp(-40*lc.Scale, 0, eased)

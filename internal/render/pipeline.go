@@ -375,11 +375,8 @@ func RenderContactSheetPNG(plan *VideoPlan, cols, count int, outPath string) err
 	dc.SetFontFace(face)
 
 	for i := 0; i < count; i++ {
-		frac := 0.0
-		if count > 1 {
-			frac = float64(i) / float64(count-1)
-		}
-		t := frac * math.Max(0, plan.TotalDuration-0.05)
+		frac := (float64(i) + 0.5) / float64(count)
+		t := frac * plan.TotalDuration
 		frame := RenderFrame(plan, t, fonts)
 		thumb := downscaleNearestOrBilinear(frame, thumbW, thumbH)
 

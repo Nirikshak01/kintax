@@ -50,9 +50,9 @@ func drawBarChart(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Placed
 	y := cy - boxH/2
 
 	padX := 44 * lc.Scale
-	topPad := 32 * lc.Scale
+	topPad := 36 * lc.Scale
 	if title != "" {
-		topPad = 64 * lc.Scale
+		topPad = 84 * lc.Scale
 	}
 	botPad := 46 * lc.Scale
 	plotW := boxW - padX*2
@@ -170,9 +170,9 @@ func drawLineChart(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Place
 	y := cy - boxH/2
 
 	padX := 48 * lc.Scale
-	topPad := 36 * lc.Scale
+	topPad := 38 * lc.Scale
 	if title != "" {
-		topPad = 68 * lc.Scale
+		topPad = 82 * lc.Scale
 	}
 	botPad := 46 * lc.Scale
 	plotW := boxW - padX*2

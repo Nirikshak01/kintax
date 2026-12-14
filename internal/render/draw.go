@@ -372,11 +372,22 @@ func drawBadge(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item PlacedCom
 		}
 	}
 
-	face := lc.Fonts.Face(assets.FontInterSemiBold, 22*lc.Scale)
-	tw := measureString(face, text)
+	fontSize := 22 * lc.Scale
 	padX := 22 * lc.Scale
-	pillW := math.Min(item.Box.W, tw+padX*2)
-	pillH := 42 * lc.Scale
+	var face font.Face
+	var tw, pillW float64
+	for step := 0; step < 8; step++ {
+		face = lc.Fonts.Face(assets.FontInterSemiBold, fontSize)
+		tw = measureString(face, text)
+		pillW = tw + padX*2
+		if pillW <= item.Box.W*0.92 || fontSize <= 11*lc.Scale {
+			break
+		}
+		fontSize *= 0.85
+		padX *= 0.88
+	}
+	pillW = math.Min(item.Box.W*0.94, pillW)
+	pillH := math.Max(28*lc.Scale, fontSize*1.9)
 	cx, cy := item.Box.Center()
 	px := cx - pillW/2
 	py := cy - pillH/2
