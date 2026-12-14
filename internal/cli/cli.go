@@ -5,10 +5,14 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Nirikshak01/ugoku/internal/library"
 	"github.com/Nirikshak01/ugoku/internal/openui"
+	"github.com/Nirikshak01/ugoku/internal/render"
 )
 
 const Version = "0.0.1"
@@ -30,7 +34,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 			writeJSON(stdout, map[string]any{
 				"name":     "ugoku",
 				"version":  Version,
-				"commands": []string{"validate", "prompt", "version"},
+				"commands": []string{"validate", "render", "frame", "preview-sheet", "prompt", "version"},
 			})
 			return 0
 		}
@@ -58,6 +62,15 @@ func Run(args []string, stdout, stderr io.Writer) int {
 
 	case "validate":
 		return cmdValidate(rest, jsonMode, stdout, stderr)
+
+	case "render":
+		return cmdRender(rest, jsonMode, stdout, stderr)
+
+	case "frame":
+		return cmdFrame(rest, jsonMode, stdout, stderr)
+
+	case "preview-sheet":
+		return cmdPreviewSheet(rest, jsonMode, stdout, stderr)
 
 	default:
 		if jsonMode {
@@ -115,33 +128,14 @@ func cmdValidate(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 		return 0
 	}
 	path := args[0]
-	var data []byte
-	var err error
-	if path == "-" {
-		data, err = io.ReadAll(os.Stdin)
-	} else {
-		data, err = os.ReadFile(path)
-	}
+	data, err := readInputFile(path)
 	if err != nil {
-		if jsonMode {
-			writeJSON(stdout, map[string]any{"valid": false, "error": err.Error(), "file": path})
-		} else {
-			fmt.Fprintf(stderr, "ugoku validate: %v\n", err)
-		}
-		return 2
+		return emitErr(jsonMode, stdout, stderr, "ugoku validate", err, 2)
 	}
 
 	lib := library.Compile()
 	res := openui.ParseAndEvaluate(string(data), lib, openui.EvalOptions{})
-
-	hasError := false
-	for _, d := range res.Errors {
-		if d.Severity != "warning" {
-			hasError = true
-			break
-		}
-	}
-	valid := res.Root != nil && !hasError
+	valid := !hasFatalErrors(res)
 
 	if jsonMode {
 		writeJSON(stdout, map[string]any{
@@ -160,32 +154,282 @@ func cmdValidate(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 		} else {
 			fmt.Fprintf(stdout, "INVALID %s (%d error(s))\n", path, len(res.Errors))
 		}
-		for _, d := range res.Errors {
-			sev := "error"
-			if d.Severity != "" {
-				sev = d.Severity
-			}
-			stmt := d.StatementID
-			if stmt == "" {
-				stmt = "-"
-			}
-			fmt.Fprintf(stdout, "  [%s] %s (statement=%s): %s\n", sev, d.Code, stmt, d.Message)
-			if d.Hint != "" {
-				fmt.Fprintf(stdout, "    hint: %s\n", d.Hint)
-			}
-		}
-		if len(res.Unresolved) > 0 {
-			fmt.Fprintf(stdout, "  unresolved: %s\n", strings.Join(res.Unresolved, ", "))
-		}
-		if len(res.Orphans) > 0 {
-			fmt.Fprintf(stdout, "  orphans: %s\n", strings.Join(res.Orphans, ", "))
-		}
+		printDiagnostics(stdout, res)
 	}
 
 	if !valid {
 		return 1
 	}
 	return 0
+}
+
+func cmdRender(args []string, jsonMode bool, stdout, stderr io.Writer) int {
+	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
+		fmt.Fprintln(stdout, "Usage: ugoku render <file.oui> [-o out.mp4] [--1080p] [--fps N] [--aspect 16:9|9:16|1:1] [--no-cache] [--json]")
+		if len(args) == 0 {
+			return 2
+		}
+		return 0
+	}
+
+	fullHD, args := extractBoolFlag(args, "--1080p")
+	noCache, args := extractBoolFlag(args, "--no-cache")
+	outPath, args := extractValueFlag(args, "-o", "--output")
+	fpsStr, args := extractValueFlag(args, "--fps", "")
+	aspect, args := extractValueFlag(args, "--aspect", "")
+	preset, args := extractValueFlag(args, "--preset", "")
+
+	if len(args) == 0 {
+		return emitErr(jsonMode, stdout, stderr, "ugoku render", fmt.Errorf("missing input .oui file"), 2)
+	}
+	inPath := args[0]
+
+	fps := 0
+	if fpsStr != "" {
+		v, err := strconv.Atoi(fpsStr)
+		if err != nil || v <= 0 {
+			return emitErr(jsonMode, stdout, stderr, "ugoku render", fmt.Errorf("invalid --fps %q", fpsStr), 2)
+		}
+		fps = v
+	}
+	if outPath == "" {
+		base := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
+		if base == "" || base == "-" {
+			base = "out"
+		}
+		outPath = base + ".mp4"
+	}
+
+	plan, res, code := loadAndPlan(inPath, render.PlanOptions{FullHD: fullHD, FPS: fps, Aspect: aspect}, jsonMode, stdout, stderr, "ugoku render")
+	if code != 0 {
+		return code
+	}
+
+	stats, err := render.RenderMP4(plan, render.RenderOptions{
+		OutputPath: outPath,
+		NoCache:    noCache,
+		Preset:     preset,
+	})
+	if err != nil {
+		return emitErr(jsonMode, stdout, stderr, "ugoku render", err, 1)
+	}
+
+	if jsonMode {
+		writeJSON(stdout, map[string]any{
+			"ok":     true,
+			"file":   inPath,
+			"stats":  stats,
+			"errors": res.Errors,
+		})
+	} else {
+		printDiagnostics(stderr, res)
+		fmt.Fprintf(stdout, "Rendered %s (%dx%d @ %dfps, %d frames, %.2fs) in %s (cache hits=%d misses=%d)\n",
+			stats.OutputPath, stats.Width, stats.Height, stats.FPS, stats.Frames, stats.DurationSec,
+			stats.Elapsed.Round(time.Millisecond), stats.CacheHits, stats.CacheMisses)
+	}
+	return 0
+}
+
+func cmdFrame(args []string, jsonMode bool, stdout, stderr io.Writer) int {
+	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
+		fmt.Fprintln(stdout, "Usage: ugoku frame <file.oui> --at 2.5s [-o frame.png] [--1080p] [--aspect 16:9|9:16|1:1] [--json]")
+		if len(args) == 0 {
+			return 2
+		}
+		return 0
+	}
+	fullHD, args := extractBoolFlag(args, "--1080p")
+	atStr, args := extractValueFlag(args, "--at", "")
+	outPath, args := extractValueFlag(args, "-o", "--output")
+	aspect, args := extractValueFlag(args, "--aspect", "")
+
+	if len(args) == 0 {
+		return emitErr(jsonMode, stdout, stderr, "ugoku frame", fmt.Errorf("missing input .oui file"), 2)
+	}
+	inPath := args[0]
+
+	tSec := 0.0
+	if atStr != "" {
+		v, err := parseTimestampSec(atStr)
+		if err != nil {
+			return emitErr(jsonMode, stdout, stderr, "ugoku frame", err, 2)
+		}
+		tSec = v
+	}
+	if outPath == "" {
+		outPath = "frame.png"
+	}
+
+	plan, res, code := loadAndPlan(inPath, render.PlanOptions{FullHD: fullHD, Aspect: aspect}, jsonMode, stdout, stderr, "ugoku frame")
+	if code != 0 {
+		return code
+	}
+
+	if err := render.RenderSingleFramePNG(plan, tSec, outPath); err != nil {
+		return emitErr(jsonMode, stdout, stderr, "ugoku frame", err, 1)
+	}
+	if jsonMode {
+		writeJSON(stdout, map[string]any{
+			"ok":     true,
+			"output": outPath,
+			"at":     tSec,
+			"width":  plan.Width,
+			"height": plan.Height,
+			"errors": res.Errors,
+		})
+	} else {
+		fmt.Fprintf(stdout, "Wrote frame at %.2fs -> %s (%dx%d)\n", tSec, outPath, plan.Width, plan.Height)
+	}
+	return 0
+}
+
+func cmdPreviewSheet(args []string, jsonMode bool, stdout, stderr io.Writer) int {
+	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
+		fmt.Fprintln(stdout, "Usage: ugoku preview-sheet <file.oui> [-o sheet.png] [--cols 4] [--frames 8] [--aspect 16:9|9:16|1:1] [--json]")
+		if len(args) == 0 {
+			return 2
+		}
+		return 0
+	}
+	outPath, args := extractValueFlag(args, "-o", "--output")
+	colsStr, args := extractValueFlag(args, "--cols", "")
+	framesStr, args := extractValueFlag(args, "--frames", "")
+	aspect, args := extractValueFlag(args, "--aspect", "")
+
+	if len(args) == 0 {
+		return emitErr(jsonMode, stdout, stderr, "ugoku preview-sheet", fmt.Errorf("missing input .oui file"), 2)
+	}
+	inPath := args[0]
+	cols := 4
+	if colsStr != "" {
+		if v, err := strconv.Atoi(colsStr); err == nil && v > 0 {
+			cols = v
+		}
+	}
+	count := 8
+	if framesStr != "" {
+		if v, err := strconv.Atoi(framesStr); err == nil && v > 0 {
+			count = v
+		}
+	}
+	if outPath == "" {
+		outPath = "preview-sheet.png"
+	}
+
+	plan, res, code := loadAndPlan(inPath, render.PlanOptions{Aspect: aspect}, jsonMode, stdout, stderr, "ugoku preview-sheet")
+	if code != 0 {
+		return code
+	}
+
+	if err := render.RenderContactSheetPNG(plan, cols, count, outPath); err != nil {
+		return emitErr(jsonMode, stdout, stderr, "ugoku preview-sheet", err, 1)
+	}
+	if jsonMode {
+		writeJSON(stdout, map[string]any{
+			"ok":       true,
+			"output":   outPath,
+			"cols":     cols,
+			"frames":   count,
+			"duration": plan.TotalDuration,
+			"errors":   res.Errors,
+		})
+	} else {
+		fmt.Fprintf(stdout, "Wrote contact sheet (%d frames, %d cols) -> %s\n", count, cols, outPath)
+	}
+	return 0
+}
+
+func loadAndPlan(inPath string, opts render.PlanOptions, jsonMode bool, stdout, stderr io.Writer, cmdName string) (*render.VideoPlan, *openui.EvalResult, int) {
+	data, err := readInputFile(inPath)
+	if err != nil {
+		return nil, nil, emitErr(jsonMode, stdout, stderr, cmdName, err, 2)
+	}
+	lib := library.Compile()
+	res := openui.ParseAndEvaluate(string(data), lib, openui.EvalOptions{})
+	if res.Root == nil {
+		if jsonMode {
+			writeJSON(stdout, map[string]any{"ok": false, "errors": res.Errors})
+		} else {
+			printDiagnostics(stderr, res)
+		}
+		return nil, res, 1
+	}
+	plan, err := render.BuildPlan(res, opts)
+	if err != nil {
+		return nil, res, emitErr(jsonMode, stdout, stderr, cmdName, err, 1)
+	}
+	return plan, res, 0
+}
+
+func parseTimestampSec(s string) (float64, error) {
+	s = strings.TrimSpace(strings.ToLower(s))
+	if strings.HasSuffix(s, "ms") {
+		v, err := strconv.ParseFloat(strings.TrimSuffix(s, "ms"), 64)
+		if err != nil || v < 0 {
+			return 0, fmt.Errorf("invalid timestamp %q", s)
+		}
+		return v / 1000.0, nil
+	}
+	s = strings.TrimSuffix(s, "s")
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil || v < 0 {
+		return 0, fmt.Errorf("invalid timestamp %q", s)
+	}
+	return v, nil
+}
+
+func readInputFile(path string) ([]byte, error) {
+	if path == "-" {
+		return io.ReadAll(os.Stdin)
+	}
+	return os.ReadFile(path)
+}
+
+func hasFatalErrors(res *openui.EvalResult) bool {
+	if res == nil || res.Root == nil {
+		return true
+	}
+	for _, d := range res.Errors {
+		if d.Severity != "warning" {
+			return true
+		}
+	}
+	return false
+}
+
+func printDiagnostics(w io.Writer, res *openui.EvalResult) {
+	if res == nil {
+		return
+	}
+	for _, d := range res.Errors {
+		sev := "error"
+		if d.Severity != "" {
+			sev = d.Severity
+		}
+		stmt := d.StatementID
+		if stmt == "" {
+			stmt = "-"
+		}
+		fmt.Fprintf(w, "  [%s] %s (statement=%s): %s\n", sev, d.Code, stmt, d.Message)
+		if d.Hint != "" {
+			fmt.Fprintf(w, "    hint: %s\n", d.Hint)
+		}
+	}
+	if len(res.Unresolved) > 0 {
+		fmt.Fprintf(w, "  unresolved: %s\n", strings.Join(res.Unresolved, ", "))
+	}
+	if len(res.Orphans) > 0 {
+		fmt.Fprintf(w, "  orphans: %s\n", strings.Join(res.Orphans, ", "))
+	}
+}
+
+func emitErr(jsonMode bool, stdout, stderr io.Writer, prefix string, err error, code int) int {
+	if jsonMode {
+		writeJSON(stdout, map[string]any{"ok": false, "error": err.Error()})
+	} else {
+		fmt.Fprintf(stderr, "%s: %v\n", prefix, err)
+	}
+	return code
 }
 
 func extractBoolFlag(args []string, flag string) (bool, []string) {
@@ -201,6 +445,31 @@ func extractBoolFlag(args []string, flag string) (bool, []string) {
 	return found, out
 }
 
+func extractValueFlag(args []string, shortFlag, longFlag string) (string, []string) {
+	val := ""
+	out := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == shortFlag || (longFlag != "" && a == longFlag) {
+			if i+1 < len(args) {
+				val = args[i+1]
+				i++
+				continue
+			}
+		}
+		if strings.HasPrefix(a, shortFlag+"=") {
+			val = strings.TrimPrefix(a, shortFlag+"=")
+			continue
+		}
+		if longFlag != "" && strings.HasPrefix(a, longFlag+"=") {
+			val = strings.TrimPrefix(a, longFlag+"=")
+			continue
+		}
+		out = append(out, a)
+	}
+	return val, out
+}
+
 func writeJSON(w io.Writer, v any) {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
@@ -214,11 +483,14 @@ func printHelp(w io.Writer) {
 	fmt.Fprintln(w, "  ugoku <command> [flags]")
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, "Commands:")
-	fmt.Fprintln(w, "  validate <file.oui>   Parse and validate an OpenUI Lang video program")
-	fmt.Fprintln(w, "  prompt                Print the OpenUI 1.0 system prompt for UGOKU")
-	fmt.Fprintln(w, "  version               Print version information")
+	fmt.Fprintln(w, "  validate <file.oui>       Parse and validate an OpenUI Lang video program")
+	fmt.Fprintln(w, "  render <file.oui>         Render an .oui program to MP4")
+	fmt.Fprintln(w, "  frame <file.oui>          Render a single PNG frame (--at 2.5s)")
+	fmt.Fprintln(w, "  preview-sheet <file.oui>  Render a contact sheet PNG of key frames")
+	fmt.Fprintln(w, "  prompt                    Print the OpenUI 1.0 system prompt for UGOKU")
+	fmt.Fprintln(w, "  version                   Print version information")
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, "Global Flags:")
-	fmt.Fprintln(w, "  --json                Output machine-readable JSON")
-	fmt.Fprintln(w, "  --help, -h            Show this help")
+	fmt.Fprintln(w, "  --json                    Output machine-readable JSON")
+	fmt.Fprintln(w, "  --help, -h                Show this help")
 }

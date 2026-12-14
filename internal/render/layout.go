@@ -1,0 +1,322 @@
+package render
+
+import (
+	"math"
+	"strings"
+
+	"github.com/Nirikshak01/ugoku/internal/assets"
+	"github.com/Nirikshak01/ugoku/internal/openui"
+	"golang.org/x/image/font"
+)
+
+// Rect represents a 2D bounding box in pixel coordinates.
+type Rect struct {
+	X, Y, W, H float64
+}
+
+// Center returns the center point of r.
+func (r Rect) Center() (float64, float64) {
+	return r.X + r.W/2, r.Y + r.H/2
+}
+
+// LayoutContext provides frame geometry and font measurement helpers.
+type LayoutContext struct {
+	W, H    float64
+	Scale   float64
+	MarginX float64
+	MarginY float64
+	Safe    Rect
+	Fonts   *assets.FontCache
+}
+
+// NewLayoutContext creates a LayoutContext for the given pixel dimensions.
+func NewLayoutContext(w, h int, fonts *assets.FontCache) LayoutContext {
+	fw, fh := float64(w), float64(h)
+	minDim := math.Min(fw, fh)
+	scale := minDim / 720.0
+	mx := fw * 0.08
+	my := fh * 0.08
+	return LayoutContext{
+		W:       fw,
+		H:       fh,
+		Scale:   scale,
+		MarginX: mx,
+		MarginY: my,
+		Safe:    Rect{X: mx, Y: my, W: fw - 2*mx, H: fh - 2*my},
+		Fonts:   fonts,
+	}
+}
+
+// FontSizePixels converts a named size tier ("xs".."2xl") into scaled pixels.
+func (lc LayoutContext) FontSizePixels(sizeTier string) float64 {
+	var base float64
+	switch strings.ToLower(sizeTier) {
+	case "xs":
+		base = 20
+	case "sm":
+		base = 26
+	case "md":
+		base = 34
+	case "lg":
+		base = 48
+	case "xl":
+		base = 64
+	case "2xl":
+		base = 82
+	default:
+		base = 44
+	}
+	return base * lc.Scale
+}
+
+// AnchorBox returns the target center and available box size for a named anchor inside safe margins.
+func (lc LayoutContext) AnchorBox(anchor string) (cx, cy, maxW, maxH float64) {
+	s := lc.Safe
+	maxW = s.W
+	maxH = s.H
+	switch strings.ToLower(strings.TrimSpace(anchor)) {
+	case "top":
+		return s.X + s.W/2, s.Y + s.H*0.18, s.W, s.H * 0.34
+	case "bottom":
+		return s.X + s.W/2, s.Y + s.H*0.82, s.W, s.H * 0.34
+	case "left":
+		return s.X + s.W*0.28, s.Y + s.H/2, s.W * 0.48, s.H
+	case "right":
+		return s.X + s.W*0.72, s.Y + s.H/2, s.W * 0.48, s.H
+	case "top-left":
+		return s.X + s.W*0.28, s.Y + s.H*0.20, s.W * 0.48, s.H * 0.36
+	case "top-right":
+		return s.X + s.W*0.72, s.Y + s.H*0.20, s.W * 0.48, s.H * 0.36
+	case "bottom-left":
+		return s.X + s.W*0.28, s.Y + s.H*0.80, s.W * 0.48, s.H * 0.36
+	case "bottom-right":
+		return s.X + s.W*0.72, s.Y + s.H*0.80, s.W * 0.48, s.H * 0.36
+	default: // "center", "auto", ""
+		return s.X + s.W/2, s.Y + s.H/2, s.W, s.H
+	}
+}
+
+// FittedText holds wrapped lines and the auto-fitted font size/metrics.
+type FittedText struct {
+	Lines      []string
+	FontSize   float64
+	LineHeight float64
+	TotalW     float64
+	TotalH     float64
+	Face       font.Face
+}
+
+// FitText wraps text cleanly to maxW and shrinks font size if needed so it fits within maxW x maxH.
+func (lc LayoutContext) FitText(text string, fam assets.FontFamily, startSize, minSize, maxW, maxH float64) FittedText {
+	if text == "" {
+		return FittedText{FontSize: startSize, LineHeight: startSize * 1.25}
+	}
+	if minSize < 12*lc.Scale {
+		minSize = 12 * lc.Scale
+	}
+	size := startSize
+	for step := 0; step < 18; step++ {
+		face := lc.Fonts.Face(fam, size)
+		lines := wrapLines(text, face, maxW)
+		lh := size * 1.24
+		totalH := float64(len(lines)) * lh
+		maxLineW := 0.0
+		for _, ln := range lines {
+			w := measureString(face, ln)
+			if w > maxLineW {
+				maxLineW = w
+			}
+		}
+		if (maxLineW <= maxW && totalH <= maxH) || size <= minSize {
+			return FittedText{
+				Lines:      lines,
+				FontSize:   size,
+				LineHeight: lh,
+				TotalW:     maxLineW,
+				TotalH:     totalH,
+				Face:       face,
+			}
+		}
+		size *= 0.88
+		if size < minSize {
+			size = minSize
+		}
+	}
+	face := lc.Fonts.Face(fam, minSize)
+	lines := wrapLines(text, face, maxW)
+	lh := minSize * 1.24
+	return FittedText{
+		Lines:      lines,
+		FontSize:   minSize,
+		LineHeight: lh,
+		TotalW:     maxW,
+		TotalH:     float64(len(lines)) * lh,
+		Face:       face,
+	}
+}
+
+func measureString(face font.Face, s string) float64 {
+	if face == nil || s == "" {
+		return 0
+	}
+	return float64(font.MeasureString(face, s)) / 64.0
+}
+
+func wrapLines(text string, face font.Face, maxW float64) []string {
+	paragraphs := strings.Split(text, "\n")
+	var out []string
+	for _, para := range paragraphs {
+		words := strings.Fields(para)
+		if len(words) == 0 {
+			out = append(out, "")
+			continue
+		}
+		cur := words[0]
+		for _, w := range words[1:] {
+			cand := cur + " " + w
+			if measureString(face, cand) <= maxW {
+				cur = cand
+			} else {
+				out = append(out, cur)
+				cur = w
+			}
+		}
+		out = append(out, cur)
+	}
+	return out
+}
+
+// PlacedComponent assigns a non-overlapping layout box to a visual component.
+type PlacedComponent struct {
+	Comp   *openui.ComponentValue
+	Box    Rect
+	Anchor string
+}
+
+// LayoutSceneVisuals distributes scene components into non-overlapping slots using anchors and auto-stacking.
+func (lc LayoutContext) LayoutSceneVisuals(visuals []*openui.ComponentValue, layoutMode string) []PlacedComponent {
+	var placed []PlacedComponent
+	var flowGroups = make(map[string][]*openui.ComponentValue)
+	var groupOrder []string
+
+	isBackgroundOrOverlay := func(t string) bool {
+		switch t {
+		case "GridPulse", "Captions", "Cursor", "LowerThird", "UnderlineDraw":
+			return true
+		}
+		return false
+	}
+
+	for _, c := range visuals {
+		if c == nil {
+			continue
+		}
+		if isBackgroundOrOverlay(c.Type) {
+			anchor := strProp(c.Props, "anchor", "center")
+			cx, cy, mw, mh := lc.AnchorBox(anchor)
+			placed = append(placed, PlacedComponent{
+				Comp:   c,
+				Anchor: anchor,
+				Box:    Rect{X: cx - mw/2, Y: cy - mh/2, W: mw, H: mh},
+			})
+			continue
+		}
+		anchor := strProp(c.Props, "anchor", "auto")
+		if anchor == "auto" || anchor == "" {
+			anchor = "center"
+		}
+		if _, ok := flowGroups[anchor]; !ok {
+			groupOrder = append(groupOrder, anchor)
+		}
+		flowGroups[anchor] = append(flowGroups[anchor], c)
+	}
+
+	for _, anchor := range groupOrder {
+		group := flowGroups[anchor]
+		cx, cy, maxW, maxH := lc.AnchorBox(anchor)
+		if len(group) == 1 {
+			h := lc.estimateComponentHeight(group[0], maxW, maxH)
+			placed = append(placed, PlacedComponent{
+				Comp:   group[0],
+				Anchor: anchor,
+				Box:    Rect{X: cx - maxW/2, Y: clampBoxY(cy-h/2, h, lc.Safe), W: maxW, H: h},
+			})
+			continue
+		}
+		// Stack multiple components sharing the same anchor cleanly without overlap.
+		gap := 20 * lc.Scale
+		heights := make([]float64, len(group))
+		totalH := 0.0
+		for i, c := range group {
+			h := lc.estimateComponentHeight(c, maxW, maxH/float64(len(group)))
+			heights[i] = h
+			totalH += h
+		}
+		totalH += gap * float64(len(group)-1)
+		if totalH > maxH && totalH > 0 {
+			shrink := maxH / totalH
+			gap *= shrink
+			totalH = 0
+			for i := range heights {
+				heights[i] *= shrink
+				totalH += heights[i]
+			}
+			totalH += gap * float64(len(group)-1)
+		}
+		y := clampBoxY(cy-totalH/2, totalH, lc.Safe)
+		for i, c := range group {
+			placed = append(placed, PlacedComponent{
+				Comp:   c,
+				Anchor: anchor,
+				Box:    Rect{X: cx - maxW/2, Y: y, W: maxW, H: heights[i]},
+			})
+			y += heights[i] + gap
+		}
+	}
+
+	return placed
+}
+
+func clampBoxY(y, h float64, safe Rect) float64 {
+	if y < safe.Y {
+		return safe.Y
+	}
+	if y+h > safe.Y+safe.H {
+		y = safe.Y + safe.H - h
+		if y < safe.Y {
+			return safe.Y
+		}
+	}
+	return y
+}
+
+func (lc LayoutContext) estimateComponentHeight(c *openui.ComponentValue, maxW, maxH float64) float64 {
+	switch c.Type {
+	case "Badge":
+		return 48 * lc.Scale
+	case "Keycap":
+		return 76 * lc.Scale
+	case "Icon", "Emoji":
+		sz := numProp(c.Props, "size", 64) * lc.Scale
+		return math.Min(maxH, sz+16*lc.Scale)
+	case "BigStat", "Counter":
+		return math.Min(maxH, 170*lc.Scale)
+	case "KineticText", "TypewriterText", "WordHighlight":
+		text := strProp(c.Props, "text", "")
+		tier := strProp(c.Props, "size", "xl")
+		if c.Type == "TypewriterText" && strProp(c.Props, "size", "") == "" {
+			tier = "lg"
+		}
+		ft := lc.FitText(text, assets.FontInterBold, lc.FontSizePixels(tier), 18*lc.Scale, maxW*0.92, maxH*0.85)
+		return math.Min(maxH, ft.TotalH+24*lc.Scale)
+	case "BulletList":
+		items, _ := c.Props["items"].([]any)
+		return math.Min(maxH, float64(len(items)*48+64)*lc.Scale)
+	case "Card", "BrowserFrame", "PhoneMockup", "CodeBlock", "TerminalWindow", "BarChart", "LineChart", "Image":
+		return math.Min(maxH, lc.Safe.H*0.62)
+	case "ChatBubble":
+		return math.Min(maxH, 110*lc.Scale)
+	default:
+		return math.Min(maxH, 140*lc.Scale)
+	}
+}

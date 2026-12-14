@@ -1,0 +1,463 @@
+package render
+
+import (
+	"image"
+	"image/color"
+	"image/draw"
+	"math"
+	"strings"
+
+	"github.com/Nirikshak01/ugoku/internal/assets"
+	"github.com/Nirikshak01/ugoku/internal/motion"
+	"github.com/Nirikshak01/ugoku/internal/openui"
+	"github.com/fogleman/gg"
+	"golang.org/x/image/font"
+)
+
+// RenderFrame is a pure deterministic function of (plan, t).
+func RenderFrame(plan *VideoPlan, t float64, fonts *assets.FontCache) *image.RGBA {
+	if plan == nil || len(plan.Scenes) == 0 {
+		return image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	}
+	if t < 0 {
+		t = 0
+	}
+	if t > plan.TotalDuration {
+		t = plan.TotalDuration
+	}
+
+	// Find active scene.
+	sceneIdx := len(plan.Scenes) - 1
+	for i := range plan.Scenes {
+		sc := &plan.Scenes[i]
+		if t < sc.StartSec+sc.DurationSec || i == len(plan.Scenes)-1 {
+			sceneIdx = i
+			break
+		}
+	}
+
+	cur := &plan.Scenes[sceneIdx]
+	localT := t - cur.StartSec
+	if localT < 0 {
+		localT = 0
+	}
+
+	// Check incoming transition from previous scene.
+	if sceneIdx > 0 && cur.Transition != "cut" && cur.TransitionDur > 0 && localT < cur.TransitionDur {
+		prev := &plan.Scenes[sceneIdx-1]
+		prevImg := RenderSceneFrame(plan, prev, prev.DurationSec, fonts)
+		curImg := RenderSceneFrame(plan, cur, localT, fonts)
+		p := motion.Ease("ease-in-out", localT/cur.TransitionDur)
+		return compositeTransition(prevImg, curImg, cur.Transition, p, plan.Palette.Bg)
+	}
+
+	return RenderSceneFrame(plan, cur, localT, fonts)
+}
+
+// RenderSceneFrame renders one scene at scene-local time localT (pure function).
+func RenderSceneFrame(plan *VideoPlan, sc *ScenePlan, localT float64, fonts *assets.FontCache) *image.RGBA {
+	dc := gg.NewContext(plan.Width, plan.Height)
+	bg := plan.Palette.Bg
+	if sc.BgHex != "" {
+		if c, ok := ParseHexColor(sc.BgHex); ok {
+			bg = c
+		}
+	}
+	dc.SetColor(bg)
+	dc.Clear()
+
+	lc := NewLayoutContext(plan.Width, plan.Height, fonts)
+
+	// Apply scene-level camera transform around center.
+	dc.Push()
+	applyCameraTransform(dc, sc, localT, lc)
+
+	// Draw GridPulse backgrounds first so foreground always renders over them.
+	placed := lc.LayoutSceneVisuals(sc.Visuals, sc.Layout)
+	for _, item := range placed {
+		if item.Comp.Type == "GridPulse" {
+			drawComponent(dc, lc, plan, sc, item, localT)
+		}
+	}
+	for _, item := range placed {
+		if item.Comp.Type != "GridPulse" {
+			drawComponent(dc, lc, plan, sc, item, localT)
+		}
+	}
+	dc.Pop()
+
+	return dc.Image().(*image.RGBA)
+}
+
+func applyCameraTransform(dc *gg.Context, sc *ScenePlan, localT float64, lc LayoutContext) {
+	if sc.Camera == "" || sc.Camera == "none" {
+		return
+	}
+	p := motion.Clamp01(localT / math.Max(sc.DurationSec, 0.001))
+	cx, cy := lc.W/2, lc.H/2
+	dc.Translate(cx, cy)
+	switch sc.Camera {
+	case "zoom-in":
+		s := motion.Lerp(1.0, 1.08, p)
+		dc.Scale(s, s)
+	case "zoom-out":
+		s := motion.Lerp(1.08, 1.0, p)
+		dc.Scale(s, s)
+	case "pan-left":
+		dx := motion.Lerp(lc.W*0.02, -lc.W*0.02, p)
+		dc.Translate(dx, 0)
+	case "pan-right":
+		dx := motion.Lerp(-lc.W*0.02, lc.W*0.02, p)
+		dc.Translate(dx, 0)
+	case "shake":
+		// Deterministic frame-rate quantized shake
+		tick := int(math.Floor(localT * 24))
+		rng := motion.SeededRNG(sc.ContentHash, string(rune(tick)))
+		amp := 5.0 * lc.Scale * (1.0 - p*0.6)
+		dc.Translate((rng.Float64()*2-1)*amp, (rng.Float64()*2-1)*amp)
+	}
+	dc.Translate(-cx, -cy)
+}
+
+func compositeTransition(prev, cur *image.RGBA, kind string, p float64, bg color.RGBA) *image.RGBA {
+	b := cur.Bounds()
+	w, h := b.Dx(), b.Dy()
+	out := image.NewRGBA(b)
+	// Fill opaque stage-ground first to prevent any white-flash artifacts.
+	draw.Draw(out, b, &image.Uniform{C: bg}, image.Point{}, draw.Src)
+
+	switch kind {
+	case "fade":
+		blendImages(out, prev, cur, p)
+	case "wipe-left":
+		split := int(float64(w) * p)
+		draw.Draw(out, b, prev, b.Min, draw.Src)
+		draw.Draw(out, image.Rect(0, 0, split, h), cur, image.Point{0, 0}, draw.Src)
+	case "wipe-right":
+		split := int(float64(w) * (1 - p))
+		draw.Draw(out, b, prev, b.Min, draw.Src)
+		draw.Draw(out, image.Rect(split, 0, w, h), cur, image.Point{split, 0}, draw.Src)
+	case "slide-up":
+		dy := int(float64(h) * (1 - p))
+		draw.Draw(out, image.Rect(0, 0, w, h), prev, image.Point{0, int(float64(h) * p * 0.2)}, draw.Src)
+		draw.Draw(out, image.Rect(0, dy, w, h), cur, image.Point{0, 0}, draw.Src)
+	case "slide-left":
+		dx := int(float64(w) * (1 - p))
+		draw.Draw(out, image.Rect(0, 0, w, h), prev, image.Point{int(float64(w) * p * 0.2), 0}, draw.Src)
+		draw.Draw(out, image.Rect(dx, 0, w, h), cur, image.Point{0, 0}, draw.Src)
+	case "zoom-in", "zoom-out":
+		blendImages(out, prev, cur, p)
+	default:
+		draw.Draw(out, b, cur, b.Min, draw.Src)
+	}
+	return out
+}
+
+func blendImages(dst, a, b *image.RGBA, alpha float64) {
+	if alpha <= 0 {
+		copy(dst.Pix, a.Pix)
+		return
+	}
+	if alpha >= 1 {
+		copy(dst.Pix, b.Pix)
+		return
+	}
+	w1 := uint32(math.Round((1 - alpha) * 256))
+	w2 := 256 - w1
+	ap, bp, dp := a.Pix, b.Pix, dst.Pix
+	for i := 0; i+3 < len(dp); i += 4 {
+		dp[i] = uint8((uint32(ap[i])*w1 + uint32(bp[i])*w2) >> 8)
+		dp[i+1] = uint8((uint32(ap[i+1])*w1 + uint32(bp[i+1])*w2) >> 8)
+		dp[i+2] = uint8((uint32(ap[i+2])*w1 + uint32(bp[i+2])*w2) >> 8)
+		dp[i+3] = 255
+	}
+}
+
+func drawComponent(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePlan, item PlacedComponent, localT float64) {
+	c := item.Comp
+	delay := numProp(c.Props, "delay", 0.0)
+	if localT < delay {
+		return
+	}
+	anim := strProp(c.Props, "animation", "spring-pop")
+	animT := motion.Progress(localT, delay, 0.55)
+	eased := motion.Ease(anim, animT)
+
+	switch c.Type {
+	case "GridPulse":
+		drawGridPulse(dc, lc, plan, c, localT)
+	case "KineticText":
+		drawKineticText(dc, lc, plan, item, anim, animT, eased)
+	case "BigStat":
+		drawBigStat(dc, lc, plan, item, anim, animT, eased)
+	case "Badge":
+		drawBadge(dc, lc, plan, item, anim, animT, eased)
+	case "Card":
+		drawCard(dc, lc, plan, sc, item, localT, anim, animT, eased)
+	default:
+		// Placeholder until M3 implements the remaining 19 components.
+		drawFallbackBox(dc, lc, plan, item, eased)
+	}
+}
+
+func applyEntranceTransform(dc *gg.Context, lc LayoutContext, box Rect, anim string, rawP, eased float64) float64 {
+	cx, cy := box.Center()
+	alpha := motion.Clamp01(rawP * 2.2)
+	if anim == "none" {
+		return 1.0
+	}
+	dc.Translate(cx, cy)
+	switch anim {
+	case "spring-pop", "zoom-in":
+		s := motion.Lerp(0.84, 1.0, eased)
+		dc.Scale(s, s)
+	case "slide-up":
+		dc.Translate(0, motion.Lerp(32*lc.Scale, 0, eased))
+	case "slide-down":
+		dc.Translate(0, motion.Lerp(-32*lc.Scale, 0, eased))
+	case "slide-left":
+		dc.Translate(motion.Lerp(40*lc.Scale, 0, eased), 0)
+	case "slide-right":
+		dc.Translate(motion.Lerp(-40*lc.Scale, 0, eased), 0)
+	}
+	dc.Translate(-cx, -cy)
+	return alpha
+}
+
+func drawGridPulse(dc *gg.Context, lc LayoutContext, plan *VideoPlan, c *openui.ComponentValue, localT float64) {
+	col := plan.Palette.Text
+	if hex := strProp(c.Props, "color", ""); hex != "" {
+		if parsed, ok := ParseHexColor(hex); ok {
+			col = parsed
+		}
+	}
+	baseOpacity := numProp(c.Props, "opacity", 0.08)
+	spacing := numProp(c.Props, "spacing", 56) * lc.Scale
+	if spacing < 20 {
+		spacing = 20
+	}
+	speed := numProp(c.Props, "speed", 1.2)
+	pulse := 0.78 + 0.22*math.Sin(localT*speed*2.0)
+
+	dc.SetColor(ColorWithAlpha(col, baseOpacity*pulse))
+	dc.SetLineWidth(1.0 * lc.Scale)
+	for x := math.Mod(lc.W/2, spacing); x < lc.W; x += spacing {
+		dc.DrawLine(x, 0, x, lc.H)
+	}
+	for y := math.Mod(lc.H/2, spacing); y < lc.H; y += spacing {
+		dc.DrawLine(0, y, lc.W, y)
+	}
+	dc.Stroke()
+}
+
+func drawKineticText(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item PlacedComponent, anim string, rawP, eased float64) {
+	c := item.Comp
+	text := strProp(c.Props, "text", "")
+	tier := strProp(c.Props, "size", "xl")
+	col := plan.Palette.Text
+	if hex := strProp(c.Props, "color", ""); hex != "" {
+		if parsed, ok := ParseHexColor(hex); ok {
+			col = parsed
+		}
+	}
+
+	ft := lc.FitText(text, assets.FontInterBold, lc.FontSizePixels(tier), 18*lc.Scale, item.Box.W*0.95, item.Box.H)
+
+	dc.Push()
+	alpha := applyEntranceTransform(dc, lc, item.Box, anim, rawP, eased)
+	dc.SetColor(ColorWithAlpha(col, alpha))
+	dc.SetFontFace(ft.Face)
+
+	cx, cy := item.Box.Center()
+	startY := cy - ft.TotalH/2 + ft.FontSize*0.85
+	for i, line := range ft.Lines {
+		dc.DrawStringAnchored(line, cx, startY+float64(i)*ft.LineHeight, 0.5, 0)
+	}
+	dc.Pop()
+}
+
+func drawBigStat(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item PlacedComponent, anim string, rawP, eased float64) {
+	c := item.Comp
+	value := strProp(c.Props, "value", "")
+	label := strProp(c.Props, "label", "")
+	col := plan.Palette.Text
+	if hex := strProp(c.Props, "color", ""); hex != "" {
+		if parsed, ok := ParseHexColor(hex); ok {
+			col = parsed
+		}
+	}
+
+	valFit := lc.FitText(value, assets.FontInterBold, 112*lc.Scale, 36*lc.Scale, item.Box.W*0.9, item.Box.H*0.65)
+	lblFit := lc.FitText(label, assets.FontInterRegular, 30*lc.Scale, 16*lc.Scale, item.Box.W*0.85, item.Box.H*0.25)
+
+	dc.Push()
+	alpha := applyEntranceTransform(dc, lc, item.Box, anim, rawP, eased)
+	cx, cy := item.Box.Center()
+
+	totalH := valFit.TotalH
+	if label != "" {
+		totalH += 14*lc.Scale + lblFit.TotalH
+	}
+	y := cy - totalH/2 + valFit.FontSize*0.82
+
+	dc.SetColor(ColorWithAlpha(col, alpha))
+	dc.SetFontFace(valFit.Face)
+	for i, line := range valFit.Lines {
+		dc.DrawStringAnchored(line, cx, y+float64(i)*valFit.LineHeight, 0.5, 0)
+	}
+
+	if label != "" {
+		lblY := y + valFit.TotalH + 8*lc.Scale
+		dc.SetColor(ColorWithAlpha(plan.Palette.Muted, alpha))
+		dc.SetFontFace(lblFit.Face)
+		for i, line := range lblFit.Lines {
+			dc.DrawStringAnchored(line, cx, lblY+float64(i)*lblFit.LineHeight, 0.5, 0)
+		}
+	}
+	dc.Pop()
+}
+
+func drawBadge(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item PlacedComponent, anim string, rawP, eased float64) {
+	c := item.Comp
+	text := strProp(c.Props, "text", "")
+	variant := strProp(c.Props, "variant", "solid")
+	accent := plan.Palette.Accent
+	if hex := strProp(c.Props, "color", ""); hex != "" {
+		if parsed, ok := ParseHexColor(hex); ok {
+			accent = parsed
+		}
+	}
+
+	face := lc.Fonts.Face(assets.FontInterSemiBold, 22*lc.Scale)
+	tw := measureString(face, text)
+	padX := 22 * lc.Scale
+	pillW := math.Min(item.Box.W, tw+padX*2)
+	pillH := 42 * lc.Scale
+	cx, cy := item.Box.Center()
+	px := cx - pillW/2
+	py := cy - pillH/2
+
+	dc.Push()
+	alpha := applyEntranceTransform(dc, lc, item.Box, anim, rawP, eased)
+	switch strings.ToLower(variant) {
+	case "outline":
+		dc.SetColor(ColorWithAlpha(plan.Palette.Surface, alpha))
+		dc.DrawRoundedRectangle(px, py, pillW, pillH, pillH/2)
+		dc.FillPreserve()
+		dc.SetColor(ColorWithAlpha(accent, alpha))
+		dc.SetLineWidth(2 * lc.Scale)
+		dc.Stroke()
+		dc.SetColor(ColorWithAlpha(plan.Palette.Text, alpha))
+	case "accent":
+		dc.SetColor(ColorWithAlpha(accent, alpha))
+		dc.DrawRoundedRectangle(px, py, pillW, pillH, pillH/2)
+		dc.Fill()
+		dc.SetColor(ColorWithAlpha(plan.Palette.AccentFg, alpha))
+	default: // "solid"
+		dc.SetColor(ColorWithAlpha(plan.Palette.Surface, alpha))
+		dc.DrawRoundedRectangle(px, py, pillW, pillH, pillH/2)
+		dc.FillPreserve()
+		dc.SetColor(ColorWithAlpha(plan.Palette.Border, alpha))
+		dc.SetLineWidth(1.5 * lc.Scale)
+		dc.Stroke()
+		dc.SetColor(ColorWithAlpha(plan.Palette.Text, alpha))
+	}
+	dc.SetFontFace(face)
+	dc.DrawStringAnchored(text, cx, cy, 0.5, 0.35)
+	dc.Pop()
+}
+
+func drawCard(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePlan, item PlacedComponent, localT float64, anim string, rawP, eased float64) {
+	c := item.Comp
+	title := strProp(c.Props, "title", "")
+	subtitle := strProp(c.Props, "subtitle", "")
+	layout := strProp(c.Props, "layout", "column")
+	rawChildren, _ := c.Props["children"].([]any)
+
+	cardW := math.Min(item.Box.W, lc.Safe.W*0.86)
+	cardH := math.Min(item.Box.H, lc.Safe.H*0.82)
+	cx, cy := item.Box.Center()
+	x := cx - cardW/2
+	y := cy - cardH/2
+	rad := 18 * lc.Scale
+
+	dc.Push()
+	alpha := applyEntranceTransform(dc, lc, item.Box, anim, rawP, eased)
+	dc.SetColor(ColorWithAlpha(plan.Palette.Surface, alpha))
+	dc.DrawRoundedRectangle(x, y, cardW, cardH, rad)
+	dc.FillPreserve()
+	dc.SetColor(ColorWithAlpha(plan.Palette.Border, alpha))
+	dc.SetLineWidth(1.5 * lc.Scale)
+	dc.Stroke()
+
+	pad := 28 * lc.Scale
+	innerY := y + pad
+	innerW := cardW - 2*pad
+
+	if title != "" {
+		tFit := lc.FitText(title, assets.FontInterSemiBold, 28*lc.Scale, 16*lc.Scale, innerW, 56*lc.Scale)
+		dc.SetColor(ColorWithAlpha(plan.Palette.Text, alpha))
+		dc.SetFontFace(tFit.Face)
+		dc.DrawString(title, x+pad, innerY+tFit.FontSize*0.85)
+		innerY += tFit.TotalH + 6*lc.Scale
+	}
+	if subtitle != "" {
+		sFit := lc.FitText(subtitle, assets.FontInterRegular, 18*lc.Scale, 13*lc.Scale, innerW, 36*lc.Scale)
+		dc.SetColor(ColorWithAlpha(plan.Palette.Muted, alpha))
+		dc.SetFontFace(sFit.Face)
+		dc.DrawString(subtitle, x+pad, innerY+sFit.FontSize*0.85)
+		innerY += sFit.TotalH + 14*lc.Scale
+	} else if title != "" {
+		innerY += 10 * lc.Scale
+	}
+
+	var children []*openui.ComponentValue
+	for _, rc := range rawChildren {
+		if ch, ok := rc.(*openui.ComponentValue); ok && ch != nil {
+			children = append(children, ch)
+		}
+	}
+	remH := (y + cardH - pad) - innerY
+	if len(children) > 0 && remH > 20 {
+		gap := 14 * lc.Scale
+		if layout == "row" {
+			colW := (innerW - gap*float64(len(children)-1)) / float64(len(children))
+			for i, ch := range children {
+				box := Rect{X: x + pad + float64(i)*(colW+gap), Y: innerY, W: colW, H: remH}
+				drawComponent(dc, lc, plan, sc, PlacedComponent{Comp: ch, Box: box, Anchor: "center"}, localT)
+			}
+		} else {
+			rowH := (remH - gap*float64(len(children)-1)) / float64(len(children))
+			for i, ch := range children {
+				box := Rect{X: x + pad, Y: innerY + float64(i)*(rowH+gap), W: innerW, H: rowH}
+				drawComponent(dc, lc, plan, sc, PlacedComponent{Comp: ch, Box: box, Anchor: "center"}, localT)
+			}
+		}
+	}
+	dc.Pop()
+}
+
+func drawFallbackBox(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item PlacedComponent, eased float64) {
+	cx, cy := item.Box.Center()
+	w := math.Min(item.Box.W*0.6, 360*lc.Scale)
+	h := math.Min(item.Box.H*0.6, 90*lc.Scale)
+	dc.Push()
+	dc.SetColor(ColorWithAlpha(plan.Palette.Surface, eased))
+	dc.DrawRoundedRectangle(cx-w/2, cy-h/2, w, h, 12*lc.Scale)
+	dc.FillPreserve()
+	dc.SetColor(ColorWithAlpha(plan.Palette.Border, eased))
+	dc.SetLineWidth(1.5 * lc.Scale)
+	dc.Stroke()
+	face := lc.Fonts.Face(assets.FontJetBrainsRegular, 20*lc.Scale)
+	dc.SetFontFace(face)
+	dc.SetColor(ColorWithAlpha(plan.Palette.Muted, eased))
+	dc.DrawStringAnchored(item.Comp.Type, cx, cy, 0.5, 0.35)
+	dc.Pop()
+}
+
+func drawAlignedWrapped(dc *gg.Context, face font.Face, lines []string, x, y, lh float64, ax float64) {
+	dc.SetFontFace(face)
+	for i, line := range lines {
+		dc.DrawStringAnchored(line, x, y+float64(i)*lh, ax, 0)
+	}
+}
