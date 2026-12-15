@@ -195,17 +195,22 @@ func drawCaptions(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePl
 	lineText := strings.Join(words, " ")
 
 	fontSize := lc.FontSizePixels(tier)
-	ft := lc.FitText(lineText, assets.FontInterSemiBold, fontSize, 14*lc.Scale, lc.Safe.W*0.88, lc.H*0.22)
+	if strings.EqualFold(tier, "sm") || tier == "" {
+		fontSize = 30 * lc.Scale
+	} else if fontSize < 28*lc.Scale {
+		fontSize = 28 * lc.Scale
+	}
+	ft := lc.FitText(lineText, assets.FontInterSemiBold, fontSize, 22*lc.Scale, lc.Safe.W*0.84, lc.H*0.24)
 	cx, _, _, _ := lc.AnchorBox(anchor)
-	cy := lc.H - lc.MarginY - 28*lc.Scale
+	cy := lc.H - lc.MarginY - math.Max(32*lc.Scale, ft.TotalH*0.5+14*lc.Scale)
 	if strings.HasPrefix(anchor, "top") {
-		cy = lc.MarginY + 36*lc.Scale
+		cy = lc.MarginY + math.Max(38*lc.Scale, ft.TotalH*0.5+14*lc.Scale)
 	}
 
 	dc.Push()
 	dc.SetFontFace(ft.Face)
-	boxW := ft.TotalW + 34*lc.Scale
-	boxH := ft.TotalH + 18*lc.Scale
+	boxW := ft.TotalW + 44*lc.Scale
+	boxH := ft.TotalH + 20*lc.Scale
 	bx := cx - boxW/2
 	by := cy - boxH/2
 
@@ -219,31 +224,42 @@ func drawCaptions(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePl
 		dc.Stroke()
 	}
 
-	if (style == "karaoke" || style == "pill") && len(ft.Lines) == 1 {
+	if style == "karaoke" || style == "pill" {
 		spaceW := measureString(ft.Face, " ")
-		xCur := cx - ft.TotalW/2
-		ly := cy + ft.FontSize*0.32
-		for i, cue := range chunk {
-			ww := measureString(ft.Face, cue.Word)
-			isActive := activeChunkStart+i == activeIdx
-			if isActive {
-				pop := 1.0
-				dur := math.Max(0.08, cue.EndSec-cue.StartSec)
-				pWord := motion.Clamp01((localT - cue.StartSec) / math.Min(0.12, dur))
-				pop = motion.Lerp(0.94, 1.08, motion.Ease("overshoot", pWord))
-				padX := 7 * lc.Scale * pop
-				padY := 4 * lc.Scale * pop
-				dc.SetColor(ColorWithAlpha(plan.Palette.Accent, 0.92))
-				dc.DrawRoundedRectangle(xCur-padX, cy-ft.FontSize*0.62-padY, ww+padX*2, ft.FontSize*1.24+padY*2, 7*lc.Scale)
-				dc.Fill()
-				dc.SetColor(plan.Palette.AccentFg)
-			} else if activeChunkStart+i < activeIdx {
-				dc.SetColor(plan.Palette.Text)
-			} else {
-				dc.SetColor(plan.Palette.Muted)
+		startY := cy - ft.TotalH/2 + ft.FontSize*0.85
+		wordCursor := 0
+		for li, ln := range ft.Lines {
+			lineWords := strings.Fields(ln)
+			lw := measureString(ft.Face, ln)
+			xCur := cx - lw/2
+			ly := startY + float64(li)*ft.LineHeight
+			for wi, wText := range lineWords {
+				ww := measureString(ft.Face, wText)
+				cueIdx := activeChunkStart + wordCursor
+				wordCursor++
+				isActive := cueIdx == activeIdx
+				if isActive && cueIdx < len(sc.CaptionCues) {
+					cue := sc.CaptionCues[cueIdx]
+					dur := math.Max(0.08, cue.EndSec-cue.StartSec)
+					pWord := motion.Clamp01((localT - cue.StartSec) / math.Min(0.12, dur))
+					pop := motion.Lerp(0.94, 1.08, motion.Ease("overshoot", pWord))
+					padX := 6 * lc.Scale * pop
+					padY := 3 * lc.Scale * pop
+					dc.SetColor(ColorWithAlpha(plan.Palette.Accent, 0.92))
+					dc.DrawRoundedRectangle(xCur-padX, ly-ft.FontSize*0.86-padY, ww+padX*2, ft.FontSize*1.16+padY*2, 7*lc.Scale)
+					dc.Fill()
+					dc.SetColor(plan.Palette.AccentFg)
+				} else if cueIdx < activeIdx {
+					dc.SetColor(plan.Palette.Text)
+				} else {
+					dc.SetColor(plan.Palette.Muted)
+				}
+				dc.DrawString(wText, xCur, ly)
+				xCur += ww
+				if wi < len(lineWords)-1 {
+					xCur += spaceW
+				}
 			}
-			dc.DrawString(cue.Word, xCur, ly)
-			xCur += ww + spaceW
 		}
 	} else {
 		dc.SetColor(plan.Palette.Text)
@@ -272,14 +288,21 @@ func drawLowerThird(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Plac
 	eased := motion.Ease(anim, p)
 	alpha := motion.Clamp01(p * 2.5)
 
-	tFace := lc.Fonts.Face(assets.FontInterBold, 26*lc.Scale)
-	sFace := lc.Fonts.Face(assets.FontInterRegular, 18*lc.Scale)
-	tw := measureString(tFace, title)
-	sw := measureString(sFace, subtitle)
-	plateW := math.Min(lc.Safe.W*0.72, math.Max(tw, sw)+54*lc.Scale)
-	plateH := 76 * lc.Scale
-	if subtitle == "" {
-		plateH = 52 * lc.Scale
+	maxTextW := lc.Safe.W*0.86 - 52*lc.Scale
+	tFit := lc.FitText(title, assets.FontInterBold, 30*lc.Scale, 22*lc.Scale, maxTextW, lc.H*0.18)
+	var sFit FittedText
+	if subtitle != "" {
+		sFit = lc.FitText(subtitle, assets.FontInterRegular, 22*lc.Scale, 18*lc.Scale, maxTextW, lc.H*0.12)
+	}
+	contentW := math.Max(tFit.TotalW, sFit.TotalW)
+	plateW := math.Min(lc.Safe.W*0.92, contentW+56*lc.Scale)
+	padY := 14 * lc.Scale
+	plateH := tFit.TotalH + padY*2
+	if subtitle != "" {
+		plateH += 6*lc.Scale + sFit.TotalH
+	}
+	if plateH < 64*lc.Scale {
+		plateH = 64 * lc.Scale
 	}
 
 	px := lc.MarginX
@@ -309,15 +332,19 @@ func drawLowerThird(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Plac
 	dc.Fill()
 
 	tx := px + 28*lc.Scale
+	curY := py + padY + tFit.FontSize*0.84
 	dc.SetColor(ColorWithAlpha(plan.Palette.Text, alpha))
-	dc.SetFontFace(tFace)
+	dc.SetFontFace(tFit.Face)
+	for i, ln := range tFit.Lines {
+		dc.DrawString(ln, tx, curY+float64(i)*tFit.LineHeight)
+	}
 	if subtitle != "" {
-		dc.DrawString(title, tx, py+32*lc.Scale)
+		subY := py + padY + tFit.TotalH + 6*lc.Scale + sFit.FontSize*0.84
 		dc.SetColor(ColorWithAlpha(plan.Palette.Muted, alpha))
-		dc.SetFontFace(sFace)
-		dc.DrawString(subtitle, tx, py+58*lc.Scale)
-	} else {
-		dc.DrawString(title, tx, py+34*lc.Scale)
+		dc.SetFontFace(sFit.Face)
+		for i, ln := range sFit.Lines {
+			dc.DrawString(ln, tx, subY+float64(i)*sFit.LineHeight)
+		}
 	}
 	dc.Pop()
 }
@@ -326,25 +353,49 @@ func drawBulletList(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Plac
 	c := item.Comp
 	rawItems, _ := c.Props["items"].([]any)
 	title := strProp(c.Props, "title", "")
-	stagger := numProp(c.Props, "stagger", 0.25)
+	stagger := numProp(c.Props, "stagger", 0.09)
 	delay := numProp(c.Props, "delay", 0.0)
 	anim := strProp(c.Props, "animation", "slide-up")
 
-	boxW := math.Min(item.Box.W, lc.Safe.W*0.86)
+	boxW := math.Min(item.Box.W, lc.Safe.W*0.92)
 	cx, cy := item.Box.Center()
 	startX := cx - boxW/2
 
 	titleFace := lc.Fonts.Face(assets.FontInterBold, 30*lc.Scale)
 	itemSize := 25 * lc.Scale
-	if len(rawItems) > 5 {
-		itemSize = 21 * lc.Scale
+	if len(rawItems) > 5 || item.Box.W < 420*lc.Scale {
+		itemSize = 20 * lc.Scale
 	}
-	itemFace := lc.Fonts.Face(assets.FontInterRegular, itemSize)
-	rowH := itemSize * 1.65
+	dotR := math.Max(7*lc.Scale, itemSize*0.38)
+	textXOff := dotR*2 + 14*lc.Scale
+	availTextW := math.Max(60*lc.Scale, boxW-textXOff)
 
-	totalH := float64(len(rawItems)) * rowH
-	if title != "" {
-		totalH += 48 * lc.Scale
+	// Fit font size so all bullet items fit within item.Box.W and item.Box.H without clipping
+	type bulletLines struct {
+		lines []string
+	}
+	var itemFace = lc.Fonts.Face(assets.FontInterRegular, itemSize)
+	var wrapped []bulletLines
+	var rowH, totalH float64
+	for step := 0; step < 8; step++ {
+		itemFace = lc.Fonts.Face(assets.FontInterRegular, itemSize)
+		lh := itemSize * 1.32
+		wrapped = make([]bulletLines, len(rawItems))
+		totalH = 0
+		if title != "" {
+			totalH += 44 * lc.Scale
+		}
+		for i, raw := range rawItems {
+			txt := openui.ToString(raw)
+			lns := wrapLines(txt, itemFace, availTextW)
+			wrapped[i] = bulletLines{lines: lns}
+			totalH += math.Max(itemSize*1.6, float64(len(lns))*lh+8*lc.Scale)
+		}
+		if totalH <= item.Box.H || itemSize <= 16*lc.Scale {
+			rowH = lh
+			break
+		}
+		itemSize = math.Max(16*lc.Scale, itemSize*0.88)
 	}
 	y := cy - totalH/2
 
@@ -354,37 +405,42 @@ func drawBulletList(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Plac
 		dc.SetColor(ColorWithAlpha(plan.Palette.Text, tp))
 		dc.SetFontFace(titleFace)
 		dc.DrawString(title, startX, y+28*lc.Scale)
-		y += 48 * lc.Scale
+		y += 44 * lc.Scale
 	}
 
-	for i, raw := range rawItems {
+	ry := y
+	for i := range rawItems {
 		itemDelay := delay + float64(i)*stagger
+		lns := wrapped[i].lines
+		itemH := math.Max(itemSize*1.6, float64(len(lns))*rowH+8*lc.Scale)
 		if localT < itemDelay {
+			ry += itemH
 			continue
 		}
 		p := motion.Progress(localT, itemDelay, 0.45)
 		eased := motion.Ease(anim, p)
 		alpha := motion.Clamp01(p * 2.2)
 		dy := motion.Lerp(16*lc.Scale, 0, eased)
-		ry := y + float64(i)*rowH + dy
+		cyItem := ry + dy
 
 		// Accent check circle
-		dotR := 10 * lc.Scale
 		dc.SetColor(ColorWithAlpha(plan.Palette.Accent, alpha))
-		dc.DrawCircle(startX+dotR, ry+itemSize*0.5, dotR)
+		dc.DrawCircle(startX+dotR, cyItem+itemSize*0.5, dotR)
 		dc.Fill()
 
 		dc.SetColor(ColorWithAlpha(plan.Palette.AccentFg, alpha))
 		dc.SetLineWidth(2.2 * lc.Scale)
-		dc.MoveTo(startX+dotR*0.55, ry+itemSize*0.5)
-		dc.LineTo(startX+dotR*0.9, ry+itemSize*0.5+dotR*0.35)
-		dc.LineTo(startX+dotR*1.5, ry+itemSize*0.5-dotR*0.35)
+		dc.MoveTo(startX+dotR*0.55, cyItem+itemSize*0.5)
+		dc.LineTo(startX+dotR*0.9, cyItem+itemSize*0.5+dotR*0.35)
+		dc.LineTo(startX+dotR*1.5, cyItem+itemSize*0.5-dotR*0.35)
 		dc.Stroke()
 
-		txt := openui.ToString(raw)
 		dc.SetColor(ColorWithAlpha(plan.Palette.Text, alpha))
 		dc.SetFontFace(itemFace)
-		dc.DrawString(txt, startX+dotR*2+14*lc.Scale, ry+itemSize*0.82)
+		for li, ln := range lns {
+			dc.DrawString(ln, startX+textXOff, cyItem+itemSize*0.82+float64(li)*rowH)
+		}
+		ry += itemH
 	}
 	dc.Pop()
 }

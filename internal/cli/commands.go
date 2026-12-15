@@ -171,7 +171,7 @@ func okErr(err error, msg string) string {
 
 func cmdNew(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	if len(args) > 0 && (args[0] == "--help" || args[0] == "-h") {
-		fmt.Fprintln(stdout, "Usage: kintax new [file.oui] [--template launch|explainer|social|minimal] [--force] [--json]")
+		fmt.Fprintln(stdout, "Usage: kintax new [file.oui] [--template launch|explainer|social|hook|video-title|photo-story|stat-reveal|comparison|quote|code-demo|outro] [--force] [--json]")
 		return 0
 	}
 	force, args := extractBoolFlag(args, "--force")

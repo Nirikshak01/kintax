@@ -19,7 +19,7 @@ import (
 	"github.com/Nirikshak01/kintax/internal/render"
 )
 
-const Version = "0.0.2"
+const Version = "0.0.3"
 
 const Logo = `
  _  _____ _   _ _____  _    __  __
@@ -234,7 +234,7 @@ func cmdValidate(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 
 func cmdRender(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(stdout, "Usage: kintax render <file.oui> [-o out.mp4] [--1080p] [--fps N] [--aspect 16:9|9:16|1:1] [--no-cache] [--json]")
+		fmt.Fprintln(stdout, "Usage: kintax render <file.oui> [-o out.mp4] [--1080p] [--fps N] [--aspect 16:9|9:16|1:1] [--allow-silent] [--no-cache] [--json]")
 		if len(args) == 0 {
 			return 2
 		}
@@ -246,6 +246,7 @@ func cmdRender(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	preview, args := extractBoolFlag(args, "--preview")
 	offline, args := extractBoolFlag(args, "--offline")
 	strictTTS, args := extractBoolFlag(args, "--strict-tts")
+	allowSilent, args := extractBoolFlag(args, "--allow-silent")
 	exportSRT, args := extractBoolFlag(args, "--srt")
 	themeOverride, args := extractValueFlag(args, "--theme", "")
 	outPath, args := extractValueFlag(args, "-o", "--output")
@@ -283,8 +284,11 @@ func cmdRender(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	}
 
 	cfg, _ := config.Load()
-	if cfg != nil && strictTTS {
-		cfg.StrictTTS = true
+	if cfg != nil {
+		cfg.AllowSilent = allowSilent
+		if strictTTS || !allowSilent {
+			cfg.StrictTTS = true
+		}
 	}
 	wavPath, credits, cleanupAudio, err := render.PrepareAudioAndCredits(plan, cfg, render.DefaultCacheDir())
 	if err != nil {

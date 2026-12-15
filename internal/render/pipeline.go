@@ -2,6 +2,7 @@ package render
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
@@ -11,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -92,7 +94,7 @@ func RenderMP4(plan *VideoPlan, opts RenderOptions) (*RenderStats, error) {
 	if opts.AudioPath != "" {
 		ffArgs = append(ffArgs, "-i", opts.AudioPath)
 		if !opts.Preview {
-			ffArgs = append(ffArgs, "-af", "loudnorm=I=-14:TP=-1.0:LRA=11", "-ar", "48000")
+			ffArgs = append(ffArgs, "-af", measureLoudnormFilter(opts.AudioPath), "-ar", "48000")
 		}
 		ffArgs = append(ffArgs, "-c:a", "aac", "-b:a", "192k", "-shortest")
 	}
@@ -439,6 +441,45 @@ func downscaleNearestOrBilinear(src *image.RGBA, dstW, dstH int) *image.RGBA {
 		}
 	}
 	return dst
+}
+
+// measureLoudnormFilter runs pass-1 EBU R128 loudness analysis on wavPath
+// and returns a two-pass linear loudnorm filter targeting -14.0 LUFS (±1).
+func measureLoudnormFilter(wavPath string) string {
+	const fallback = "loudnorm=I=-14:TP=-1.0:LRA=11"
+	cmd := exec.Command("ffmpeg",
+		"-v", "info",
+		"-i", wavPath,
+		"-af", "loudnorm=I=-14:TP=-1.0:LRA=11:print_format=json",
+		"-f", "null", "-",
+	)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fallback
+	}
+	txt := string(out)
+	start := strings.LastIndex(txt, "{")
+	end := strings.LastIndex(txt, "}")
+	if start < 0 || end <= start {
+		return fallback
+	}
+	var stats struct {
+		InputI       string `json:"input_i"`
+		InputTP      string `json:"input_tp"`
+		InputLRA     string `json:"input_lra"`
+		InputThresh  string `json:"input_thresh"`
+		TargetOffset string `json:"target_offset"`
+	}
+	if err := json.Unmarshal([]byte(txt[start:end+1]), &stats); err != nil {
+		return fallback
+	}
+	if stats.InputI == "" || strings.Contains(strings.ToLower(stats.InputI), "inf") {
+		return fallback
+	}
+	return fmt.Sprintf(
+		"loudnorm=I=-14:TP=-1.0:LRA=11:measured_I=%s:measured_TP=%s:measured_LRA=%s:measured_thresh=%s:offset=%s:linear=true",
+		stats.InputI, stats.InputTP, stats.InputLRA, stats.InputThresh, stats.TargetOffset,
+	)
 }
 
 // Unused import guard for draw

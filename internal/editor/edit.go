@@ -524,6 +524,9 @@ func maxInt(a, b int) int {
 
 // Template returns a clean starter .oui program by template name.
 func Template(name string) string {
+	if tmpl, ok := SceneTemplate(name); ok {
+		return tmpl
+	}
 	switch strings.ToLower(strings.TrimSpace(name)) {
 	case "social":
 		return `root = Video([hook, stat], music, "9:16", 30)

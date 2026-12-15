@@ -37,9 +37,26 @@ func TranscribeWords(wavPath string, cfg *config.Config) ([]WordTimestamp, error
 	case "openai":
 		key := config.ResolveKey(cfg.OpenAIAPIKey, "OPENAI_API_KEY", "KINTAX_LLM_API_KEY")
 		if key == "" {
-			return nil, nil
+			return nil, fmt.Errorf("openai transcription requires OPENAI_API_KEY")
 		}
-		return transcribeOpenAICompat("https://api.openai.com/v1/audio/transcriptions", "whisper-1", key, wavPath)
+		endpoint := strings.TrimSpace(cfg.WhisperURL)
+		if endpoint == "" {
+			endpoint = strings.TrimSpace(os.Getenv("KINTAX_WHISPER_URL"))
+		}
+		if endpoint == "" {
+			endpoint = "https://api.openai.com/v1/audio/transcriptions"
+		}
+		return transcribeOpenAICompat(endpoint, "whisper-1", key, wavPath)
+	case "openai-compat", "whisper":
+		endpoint := strings.TrimSpace(cfg.WhisperURL)
+		if endpoint == "" {
+			endpoint = strings.TrimSpace(os.Getenv("KINTAX_WHISPER_URL"))
+		}
+		if endpoint == "" {
+			return nil, fmt.Errorf("openai-compat transcription requires whisper_url or KINTAX_WHISPER_URL")
+		}
+		key := config.ResolveKey(cfg.OpenAIAPIKey, "OPENAI_API_KEY", "GROQ_API_KEY", "KINTAX_LLM_API_KEY")
+		return transcribeOpenAICompat(endpoint, "whisper-1", key, wavPath)
 	case "whisper.cpp":
 		if cfg.WhisperBin == "" || cfg.WhisperModel == "" {
 			return nil, nil

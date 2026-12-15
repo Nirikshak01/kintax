@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Nirikshak01/kintax/internal/audio"
 	"github.com/Nirikshak01/kintax/internal/openui"
 )
 
@@ -286,6 +287,9 @@ func buildScenePlan(idx int, sc *openui.ComponentValue, startSec float64, vp *Vi
 	}
 	sp.DurationSec = dur
 	sp.CaptionCues = EstimateCaptionCues(sp.Voices)
+	if len(sp.CaptionCues) == 0 {
+		sp.CaptionCues = loadSceneSRTCues(sp.Visuals, dur)
+	}
 
 	// Content hash for scene-level caching (independent of StartSec).
 	hashPayload, _ := json.Marshal(struct {
@@ -324,6 +328,54 @@ func buildScenePlan(idx int, sc *openui.ComponentValue, startSec float64, vp *Vi
 	sp.ContentHash = hex.EncodeToString(sum[:16])
 
 	return sp
+}
+
+func loadSceneSRTCues(visuals []*openui.ComponentValue, sceneDur float64) []CaptionWord {
+	var srtPath string
+	var trimStart, speed float64
+	speed = 1.0
+	for _, v := range visuals {
+		if v == nil {
+			continue
+		}
+		if v.Type == "Captions" {
+			if p := strProp(v.Props, "srt", ""); p != "" {
+				srtPath = p
+			}
+		} else if v.Type == "VideoClip" {
+			trimStart = numProp(v.Props, "trimStart", 0.0)
+			if s := numProp(v.Props, "speed", 1.0); s > 0 {
+				speed = s
+			}
+		}
+	}
+	if srtPath == "" {
+		return nil
+	}
+	words, err := audio.ParseSRT(srtPath)
+	if err != nil || len(words) == 0 {
+		return nil
+	}
+	var out []CaptionWord
+	for _, w := range words {
+		st := (w.StartSec - trimStart) / speed
+		en := (w.EndSec - trimStart) / speed
+		if en <= 0 {
+			continue
+		}
+		if st < 0 {
+			st = 0
+		}
+		if sceneDur > 0 && st > sceneDur {
+			break
+		}
+		out = append(out, CaptionWord{
+			Word:     w.Word,
+			StartSec: st,
+			EndSec:   en,
+		})
+	}
+	return out
 }
 
 // EstimateSpeechDuration estimates speech duration in seconds from word count.

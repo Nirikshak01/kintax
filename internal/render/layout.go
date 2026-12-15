@@ -54,9 +54,9 @@ func (lc LayoutContext) FontSizePixels(sizeTier string) float64 {
 	var base float64
 	switch strings.ToLower(sizeTier) {
 	case "xs":
-		base = 20
+		base = 22
 	case "sm":
-		base = 26
+		base = 28
 	case "md":
 		base = 34
 	case "lg":
@@ -72,27 +72,48 @@ func (lc LayoutContext) FontSizePixels(sizeTier string) float64 {
 }
 
 // AnchorBox returns the target center and available box size for a named anchor inside safe margins.
+// In portrait (9:16), horizontal pairs ("left"/"right", "top-left"/"top-right", "bottom-left"/"bottom-right")
+// automatically reflow into vertical stacks so content never squeezes into narrow columns.
 func (lc LayoutContext) AnchorBox(anchor string) (cx, cy, maxW, maxH float64) {
 	s := lc.Safe
 	maxW = s.W
 	maxH = s.H
+	portrait := lc.H > lc.W*1.05
 	switch strings.ToLower(strings.TrimSpace(anchor)) {
 	case "top":
 		return s.X + s.W/2, s.Y + s.H*0.18, s.W, s.H * 0.34
 	case "bottom":
 		return s.X + s.W/2, s.Y + s.H*0.82, s.W, s.H * 0.34
 	case "left":
-		return s.X + s.W*0.24, s.Y + s.H/2, s.W * 0.45, s.H
+		if portrait {
+			return s.X + s.W/2, s.Y + s.H*0.26, s.W, s.H * 0.46
+		}
+		return s.X + s.W*0.245, s.Y + s.H/2, s.W * 0.47, s.H
 	case "right":
-		return s.X + s.W*0.76, s.Y + s.H/2, s.W * 0.45, s.H
+		if portrait {
+			return s.X + s.W/2, s.Y + s.H*0.74, s.W, s.H * 0.46
+		}
+		return s.X + s.W*0.755, s.Y + s.H/2, s.W * 0.47, s.H
 	case "top-left":
-		return s.X + s.W*0.24, s.Y + s.H*0.20, s.W * 0.45, s.H * 0.36
+		if portrait {
+			return s.X + s.W/2, s.Y + s.H*0.16, s.W, s.H * 0.28
+		}
+		return s.X + s.W*0.245, s.Y + s.H*0.20, s.W * 0.47, s.H * 0.36
 	case "top-right":
-		return s.X + s.W*0.76, s.Y + s.H*0.20, s.W * 0.45, s.H * 0.36
+		if portrait {
+			return s.X + s.W/2, s.Y + s.H*0.36, s.W, s.H * 0.28
+		}
+		return s.X + s.W*0.755, s.Y + s.H*0.20, s.W * 0.47, s.H * 0.36
 	case "bottom-left":
-		return s.X + s.W*0.24, s.Y + s.H*0.80, s.W * 0.45, s.H * 0.36
+		if portrait {
+			return s.X + s.W/2, s.Y + s.H*0.64, s.W, s.H * 0.28
+		}
+		return s.X + s.W*0.245, s.Y + s.H*0.80, s.W * 0.47, s.H * 0.36
 	case "bottom-right":
-		return s.X + s.W*0.76, s.Y + s.H*0.80, s.W * 0.45, s.H * 0.36
+		if portrait {
+			return s.X + s.W/2, s.Y + s.H*0.84, s.W, s.H * 0.28
+		}
+		return s.X + s.W*0.755, s.Y + s.H*0.80, s.W * 0.47, s.H * 0.36
 	default: // "center", "auto", ""
 		return s.X + s.W/2, s.Y + s.H/2, s.W, s.H
 	}
@@ -126,8 +147,8 @@ func (lc LayoutContext) fitTextWithFace(text string, faceFn func(float64) font.F
 	if text == "" {
 		return FittedText{FontSize: startSize, LineHeight: startSize * 1.25}
 	}
-	if minSize < 12*lc.Scale {
-		minSize = 12 * lc.Scale
+	if minSize < 16*lc.Scale {
+		minSize = 16 * lc.Scale
 	}
 	size := startSize
 	for step := 0; step < 18; step++ {
@@ -292,8 +313,8 @@ func (lc LayoutContext) FitTextTracked(text string, faceFn func(float64) font.Fa
 	if text == "" {
 		return FittedText{FontSize: startSize, LineHeight: startSize * lineHeightMult}
 	}
-	if minSize < 12*lc.Scale {
-		minSize = 12 * lc.Scale
+	if minSize < 16*lc.Scale {
+		minSize = 16 * lc.Scale
 	}
 	size := startSize
 	for step := 0; step < 18; step++ {
@@ -364,10 +385,11 @@ func wrapLines(text string, face font.Face, maxW float64) []string {
 
 // PlacedComponent assigns a non-overlapping layout box to a visual component.
 type PlacedComponent struct {
-	Comp   *openui.ComponentValue
-	Box    Rect
-	Anchor string
-	Order  int
+	Comp         *openui.ComponentValue
+	Box          Rect
+	Anchor       string
+	Order        int
+	DefaultDelay float64
 }
 
 // LayoutSceneVisuals distributes scene components into non-overlapping slots using anchors and auto-stacking.
@@ -392,6 +414,7 @@ func (lc LayoutContext) LayoutSceneVisuals(visuals []*openui.ComponentValue, lay
 		return false
 	}
 
+	tmpScene := &ScenePlan{Visuals: visuals, Layout: layoutMode}
 	for idx, c := range visuals {
 		if c == nil {
 			continue
@@ -400,6 +423,15 @@ func (lc LayoutContext) LayoutSceneVisuals(visuals []*openui.ComponentValue, lay
 			placed = append(placed, PlacedComponent{
 				Comp:   c,
 				Anchor: "design",
+				Box:    Rect{X: 0, Y: 0, W: lc.W, H: lc.H},
+				Order:  idx,
+			})
+			continue
+		}
+		if IsBackgroundMedia(c, tmpScene) {
+			placed = append(placed, PlacedComponent{
+				Comp:   c,
+				Anchor: "bg",
 				Box:    Rect{X: 0, Y: 0, W: lc.W, H: lc.H},
 				Order:  idx,
 			})
@@ -475,6 +507,22 @@ func (lc LayoutContext) LayoutSceneVisuals(visuals []*openui.ComponentValue, lay
 			})
 			continue
 		}
+		// Side-by-side split in 16:9 / 1:1, automatically stacking vertically in 9:16 portrait.
+		if strings.EqualFold(layoutMode, "split") && anchor == "center" && lc.W >= lc.H {
+			gap := 24 * lc.Scale
+			colW := (maxW - gap*float64(len(group)-1)) / float64(len(group))
+			startX := cx - maxW/2
+			for i, oc := range group {
+				h := lc.estimateComponentHeight(oc.comp, colW, maxH)
+				placed = append(placed, PlacedComponent{
+					Comp:   oc.comp,
+					Anchor: anchor,
+					Box:    Rect{X: startX + float64(i)*(colW+gap), Y: clampBoxY(cy-h/2, h, regionSafe), W: colW, H: h},
+					Order:  oc.order,
+				})
+			}
+			continue
+		}
 		// Stack multiple components sharing the same anchor cleanly without overlap.
 		gap := 20 * lc.Scale
 		heights := make([]float64, len(group))
@@ -510,6 +558,17 @@ func (lc LayoutContext) LayoutSceneVisuals(visuals []*openui.ComponentValue, lay
 	sort.SliceStable(placed, func(i, j int) bool {
 		return placed[i].Order < placed[j].Order
 	})
+
+	// Assign 90ms (60-120ms) automatic stagger across non-background foreground elements
+	fgIdx := 0
+	for i := range placed {
+		t := placed[i].Comp.Type
+		if placed[i].Anchor == "bg" || t == "GridPulse" || t == "MeshBg" || t == "Captions" || t == "Cursor" {
+			continue
+		}
+		placed[i].DefaultDelay = float64(fgIdx) * 0.09
+		fgIdx++
+	}
 
 	return placed
 }
@@ -553,9 +612,11 @@ func (lc LayoutContext) estimateComponentHeight(c *openui.ComponentValue, maxW, 
 		return math.Min(maxH, 250*lc.Scale)
 	case "PathDraw":
 		return math.Min(maxH, 280*lc.Scale)
-	case "Card", "BrowserFrame", "PhoneMockup", "CodeBlock", "TerminalWindow", "BarChart", "LineChart", "Image",
-		"DeviceFrame", "BentoGrid", "NodeGraph", "AreaChart", "DonutChart", "CodeDiff", "CompareSlider", "ZoomLens", "VideoClip":
-		return math.Min(maxH, lc.Safe.H*0.78)
+	case "BentoGrid":
+		return maxH
+	case "Card", "MotionCard", "BrowserFrame", "PhoneMockup", "CodeBlock", "TerminalWindow", "BarChart", "LineChart", "Image",
+		"DeviceFrame", "NodeGraph", "AreaChart", "DonutChart", "CodeDiff", "CompareSlider", "ZoomLens", "VideoClip":
+		return math.Min(maxH, lc.Safe.H*0.84)
 	case "ChatBubble":
 		return math.Min(maxH, 110*lc.Scale)
 	default:

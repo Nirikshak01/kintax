@@ -62,19 +62,24 @@ func drawBentoGrid(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *SceneP
 	if cols < 1 {
 		cols = 2
 	}
+	if lc.H > lc.W*1.05 {
+		if len(cards) <= 3 {
+			cols = 1
+		} else if cols > 2 {
+			cols = 2
+		}
+	}
 	if cols > len(cards) {
 		cols = len(cards)
-	}
-	if lc.H > lc.W && cols > 2 {
-		cols = 2
 	}
 	rows := (len(cards) + cols - 1) / cols
 	gap := numProp(c.Props, "gap", 18) * lc.Scale
 	delay := numProp(c.Props, "delay", 0.0)
 	spotlight := boolProp(c.Props, "spotlight", true)
 
-	gridW := math.Min(item.Box.W, lc.Safe.W*0.94)
-	gridH := math.Min(item.Box.H, lc.Safe.H*0.86)
+	// Fill available frame slot cleanly edge-to-edge within safe margins
+	gridW := math.Max(120*lc.Scale, item.Box.W)
+	gridH := math.Max(120*lc.Scale, item.Box.H)
 	cx, cy := item.Box.Center()
 	gx := cx - gridW/2
 	gy := cy - gridH/2
@@ -95,7 +100,7 @@ func drawBentoGrid(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *SceneP
 		x := gx + float64(col)*(cellW+gap)
 		y := gy + float64(r)*(cellH+gap)
 
-		cp := motion.Ease("snappy", motion.Progress(localT, delay+float64(i)*0.11, 0.50))
+		cp := motion.Ease("snappy", motion.Progress(localT, delay+float64(i)*0.09, 0.50))
 		if cp <= 0.01 {
 			continue
 		}
@@ -123,12 +128,20 @@ func drawBentoGrid(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *SceneP
 		}
 		dc.Stroke()
 
+		// Hard-clip inner component to stay strictly inside its Bento card
+		padX := math.Min(16*lc.Scale, cellW*0.07)
+		padY := math.Min(14*lc.Scale, cellH*0.07)
+		dc.Push()
+		dc.DrawRoundedRectangle(x+2*lc.Scale, y+2*lc.Scale, cellW-4*lc.Scale, cellH-4*lc.Scale, 14*lc.Scale)
+		dc.Clip()
 		inner := PlacedComponent{
 			Comp:   card,
-			Box:    Rect{X: x + 12*lc.Scale, Y: y + 12*lc.Scale, W: cellW - 24*lc.Scale, H: cellH - 24*lc.Scale},
+			Box:    Rect{X: x + padX, Y: y + padY, W: math.Max(20, cellW-2*padX), H: math.Max(20, cellH-2*padY)},
 			Anchor: "center",
 		}
 		drawComponent(dc, lc, plan, sc, inner, math.Max(0, localT-float64(i)*0.08))
+		dc.ResetClip()
+		dc.Pop()
 		dc.Pop()
 	}
 	dc.Pop()

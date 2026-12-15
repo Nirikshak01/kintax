@@ -38,7 +38,7 @@ em = Emoji("🚀", 48)`
 	}
 
 	tmpDir := t.TempDir()
-	wavPath, credits, cleanup, err := PrepareAudioAndCredits(plan, &config.Config{TTSProvider: "none"}, tmpDir)
+	wavPath, credits, cleanup, err := PrepareAudioAndCredits(plan, &config.Config{TTSProvider: "none", AllowSilent: true}, tmpDir)
 	if err != nil {
 		t.Fatalf("PrepareAudioAndCredits: %v", err)
 	}

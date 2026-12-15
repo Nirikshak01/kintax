@@ -20,13 +20,15 @@ type Config struct {
 	TTSAPIKey    string `json:"tts_api_key,omitempty"`
 	TTSModel     string `json:"tts_model,omitempty"`
 	StrictTTS    bool   `json:"-"`
+	AllowSilent  bool   `json:"-"`
 	ElevenAPIKey string `json:"elevenlabs_api_key,omitempty"`
 	OpenAIAPIKey string `json:"openai_api_key,omitempty"`
 
-	TranscribeProvider string `json:"transcribe_provider,omitempty"` // groq, openai, whisper.cpp, estimated
+	TranscribeProvider string `json:"transcribe_provider,omitempty"` // groq, openai, openai-compat, whisper.cpp, estimated
 	GroqAPIKey         string `json:"groq_api_key,omitempty"`
 	WhisperBin         string `json:"whisper_bin,omitempty"`
 	WhisperModel       string `json:"whisper_model,omitempty"`
+	WhisperURL         string `json:"whisper_url,omitempty"`
 }
 
 // DefaultConfigPath returns ~/.kintax/config.json (or $KINTAX_CONFIG).

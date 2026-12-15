@@ -121,25 +121,25 @@ func SynthesizeTTS(text, voice string, speed float64, cfg *config.Config, cacheD
 	case "elevenlabs":
 		apiKey := config.ResolveKey(cfg.ElevenAPIKey, "ELEVENLABS_API_KEY")
 		if apiKey == "" {
-			return &TTSResult{Provider: "none"}, nil
+			return nil, fmt.Errorf("elevenlabs TTS selected but ELEVENLABS_API_KEY is not set")
 		}
 		return synthElevenLabs(text, voice, apiKey, wavPath, metaPath)
 
 	case "openai":
 		apiKey := config.ResolveKey(cfg.OpenAIAPIKey, "OPENAI_API_KEY", "KINTAX_LLM_API_KEY")
 		if apiKey == "" {
-			return &TTSResult{Provider: "none"}, nil
+			return nil, fmt.Errorf("openai TTS selected but OPENAI_API_KEY is not set")
 		}
 		return synthOpenAICompatTTS(text, voice, speed, "https://api.openai.com/v1", "tts-1", apiKey, wavPath)
 
 	case "espeak-ng":
 		if _, err := exec.LookPath("espeak-ng"); err != nil {
-			return &TTSResult{Provider: "none"}, nil
+			return nil, fmt.Errorf("espeak-ng TTS selected but espeak-ng binary is not installed")
 		}
 		return synthEspeak(text, voice, speed, wavPath)
 
 	default:
-		return &TTSResult{Provider: "none"}, nil
+		return nil, fmt.Errorf("unknown tts_provider %q", provider)
 	}
 }
 

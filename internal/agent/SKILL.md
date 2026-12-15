@@ -40,13 +40,20 @@ MCP equivalents: `kintax_search_assets`, `kintax_pull_assets`, `kintax_schema`.
    - Sync `Sfx("dsp_sub_boom", 0.0)`, `Sfx("whoosh_fast_air", 0.0)`, and `Sfx("dsp_bubble_pop", 0.14)` to visual hits.
    - Mix `Bgm` at `0.15-0.24` volume, auto-ducked under `Voice` (`edge-tts`) and mastered to `-14 LUFS`.
 
-## 3. User Footage & Screenshot Editing Playbook
+## 3. User Footage & Screenshot Editing Playbook (STRICT)
 
-When the user supplies `.mp4/.mov/.webm` screen recordings or `.png/.jpg` screenshots:
-1. Inspect dimensions, fps, duration, and audio: `kintax probe recording.mp4 --json` (or MCP `kintax_probe_media`).
-2. Layer `VideoClip` full-bleed (`fit="cover"`) under a frosted `GlassRect` card, `Captions("karaoke")`, `LowerThird`, `Annotate`, and `ZoomLens` — OR frame inside `DeviceFrame("macbook-pro-14" | "iphone17" | "pixel10" | "nothing-phone-3", [clip1])`.
-3. For screenshots, apply Ken Burns pan/zoom: `Image("shot.png", "cover", "caption", "center", "fade-in", 0.0, 1.0, 1.15, 20, -10)`.
-4. Trim, split, or speed-ramp without an LLM:
+When the user supplies `.mp4/.mov/.webm` screen recordings, `.png/.jpg` photos/screenshots, or `.srt` subtitles:
+1. **MANDATORY Probe + Visual Inspection BEFORE writing `.oui`**:
+   - Run `kintax probe <file> --json` (or MCP `kintax_probe_media`) on **every** user media file to check exact width, height, orientation, fps, duration, and audio streams.
+   - **Visually inspect every user image** (`read_file`) AND extract + visually inspect at least one frame of **every user video** (`ffmpeg -ss 0.5 -i clip.mp4 -vframes 1 /tmp/probe_frame.png` + `read_file`) **before** authoring the `.oui`.
+   - From that inspection, verify where the main subject sits (`focalX`, `focalY` in `0..1`, e.g., `focalY=0.22` for top-framed portraits) and choose `fit="cover"`, `"contain"`, or `"blur-fill"` so heads/subjects are never cropped off.
+2. **Full-Bleed Background Media + Scrim**:
+   - Place full-bleed `Image` or `VideoClip` (`fit="cover"` or `"blur-fill"`, `layer="bg"`) with `KineticText`, `LowerThird`, and `Captions` on top — KINTAX automatically draws a directional contrast scrim behind titles/captions.
+3. **Captions for User Video**:
+   - Import `.srt` directly via `Captions("karaoke", "bottom", "sm", 6, null, "subs.srt")`, OR transcribe speech via configured Whisper (`kintax config set transcribe_provider openai|groq|whisper.cpp` + `Captions("karaoke", "bottom", "sm", 6, null, null, null, true)`).
+4. **Narration Safety**:
+   - If a scene contains `Voice(...)` and TTS fails or is offline without cache, `kintax render` exits non-zero with a clear fix unless `--allow-silent` is passed.
+5. **Trim, Split, or Speed-Ramp Without an LLM**:
    ```sh
    kintax cut video.oui --split demo=4.5s --speed demo_part2=1.5 --clip-trim clip1=1.2:8.0
    kintax hook video.oui --scene demo --zoom clip1@0.5 --annotate circle:clip1@1.0 --sfx dsp_bubble_pop@0.2
@@ -65,9 +72,14 @@ When the user supplies `.mp4/.mov/.webm` screen recordings or `.png/.jpg` screen
 
 - One statement per line: `name = Component(positional args)` (`root = Video(...)` is entry).
 - Forward references hoisted; `null` skips optional middle args; trailing optional args can be omitted.
+- **8 Fillable Scene Templates** (`kintax new <file.oui> --template <name>`, each tested in `16:9` & `9:16`):
+  `hook`, `video-title`, `photo-story`, `stat-reveal`, `comparison`, `quote`, `code-demo`, `outro`
+- **Text Presets** (`KineticText` / `MaskText` / `TypewriterText` / `MarkerHighlight` / `Odometer`): `word-rise`, `masked-reveal`, `type`, `highlight-sweep`, `kinetic-stack`, `number-roll`.
+- **Transitions (auto-paired with SFX)**: `whip-pan`, `zoom-through`, `mask-wipe`, `match-cut`, `blur-cut`, `rack-focus`, `wipe-diagonal`, `fade`, `slide-up`, `slide-left`.
+- **MotionCard Archetypes**: `MotionCard("title"|"quote"|"stat"|"profile"|"product"|"social", title*, subtitle?, body?, meta?, avatar?, media?, anchor?, animation?, delay?, accent?)`
 - **Timeline/Audio**: `Video(scenes*, music?, aspect?, fps?, accent?, bg?, theme?, grain?)`, `Scene(children*, duration?, transition?, camera?, bg?, layout?, designW?, designH?, designFit?)`, `Bgm(track*, volume?, fadeIn?, fadeOut?)`, `Voice(text*, voice?, speed?, volume?, pause?)`, `Sfx(sound*, at?, volume?)`
 - **17 Graphic Primitives & Compositor**: `DefGrad`, `MeshBg`, `PatternRect`, `GlassRect`, `Frame`, `Pill`, `Divider`, `Barcode`, `Group`, `Rect`, `Circle`, `Ellipse`, `Star`, `Polygon`, `Line`, `Path`, `Text`
 - **24 Core Visuals**: `KineticText`, `TypewriterText`, `WordHighlight`, `Captions`, `LowerThird`, `BulletList`, `BigStat`, `Counter`, `Badge`, `CodeBlock`, `TerminalWindow`, `BrowserFrame`, `PhoneMockup`, `Card`, `ChatBubble`, `Keycap`, `Cursor`, `BarChart`, `LineChart`, `Icon`, `Emoji`, `Image`, `UnderlineDraw`, `GridPulse`
-- **18 Studio Pro & Media**: `VideoClip`, `CameraFocus`, `MaskText`, `CipherText`, `MarkerHighlight`, `WordMorph`, `PathDraw`, `Annotate`, `NodeGraph`, `Odometer`, `AreaChart`, `DonutChart`, `SplitBar`, `BentoGrid`, `CodeDiff`, `CompareSlider`, `ZoomLens`, `DeviceFrame`
+- **19 Studio Pro & Media**: `VideoClip`, `MotionCard`, `CameraFocus`, `MaskText`, `CipherText`, `MarkerHighlight`, `WordMorph`, `PathDraw`, `Annotate`, `NodeGraph`, `Odometer`, `AreaChart`, `DonutChart`, `SplitBar`, `BentoGrid`, `CodeDiff`, `CompareSlider`, `ZoomLens`, `DeviceFrame`
 
 Run `kintax prompt` (or MCP `kintax_schema`) for exact positional argument schemas.

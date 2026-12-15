@@ -55,6 +55,7 @@ func PrepareAudioAndCredits(plan *VideoPlan, cfg *config.Config, cacheDir string
 	}
 
 	effectiveCfg := cfg
+	allowSilent := cfg != nil && cfg.AllowSilent
 	if plan.Offline && effectiveCfg != nil {
 		cp := *effectiveCfg
 		if cp.TTSProvider == "edge-tts" || cp.TTSProvider == "edge" || cp.TTSProvider == "elevenlabs" || cp.TTSProvider == "openai" || cp.TTSProvider == "openai-compat" {
@@ -75,10 +76,27 @@ func PrepareAudioAndCredits(plan *VideoPlan, cfg *config.Config, cacheDir string
 
 		for _, vp := range sc.Voices {
 			ttsRes, err := audio.SynthesizeTTS(vp.Text, vp.Voice, vp.Speed, effectiveCfg, cacheDir)
-			if err != nil && effectiveCfg != nil && effectiveCfg.StrictTTS {
-				return "", credits, func() {}, fmt.Errorf("scene %s voice: %w", sc.ID, err)
+			if err != nil {
+				if !allowSilent {
+					prov := "edge-tts"
+					if effectiveCfg != nil && effectiveCfg.TTSProvider != "" {
+						prov = effectiveCfg.TTSProvider
+					}
+					return "", credits, func() {}, fmt.Errorf("scene %s requested narration %q but TTS failed (%s: %v). Fix: check internet for edge-tts, set OPENAI_API_KEY / ELEVENLABS_API_KEY, install espeak-ng, or pass --allow-silent to render without voice audio", sc.ID, truncateSpeech(vp.Text, 40), prov, err)
+				}
+				continue
 			}
-			if err == nil && ttsRes != nil && len(ttsRes.Samples) > 0 {
+			if ttsRes == nil || len(ttsRes.Samples) == 0 {
+				if strings.TrimSpace(vp.Text) != "" && !allowSilent {
+					prov := "none"
+					if effectiveCfg != nil && effectiveCfg.TTSProvider != "" {
+						prov = effectiveCfg.TTSProvider
+					}
+					return "", credits, func() {}, fmt.Errorf("scene %s requested narration %q but no TTS audio was produced (provider=%q, offline=%v). Fix: disable --offline or configure tts_provider (edge-tts, openai, elevenlabs, espeak-ng), or pass --allow-silent to render without voice audio", sc.ID, truncateSpeech(vp.Text, 40), prov, plan.Offline)
+				}
+				continue
+			}
+			if len(ttsRes.Samples) > 0 {
 				startAbs := sc.StartSec + voiceCursor
 				endAbs := startAbs + ttsRes.DurationSec
 				voiceClips = append(voiceClips, audio.VoiceClip{
@@ -133,16 +151,36 @@ func PrepareAudioAndCredits(plan *VideoPlan, cfg *config.Config, cacheDir string
 
 		if len(actualCues) > 0 {
 			sc.CaptionCues = actualCues
+		} else if len(sc.CaptionCues) == 0 {
+			if cues, tErr := transcribeSceneMediaCaptions(sc, cfg, plan.ProgramHash, sIdx); tErr != nil {
+				return "", credits, func() {}, tErr
+			} else if len(cues) > 0 {
+				sc.CaptionCues = cues
+			}
 		}
 		if maxVoiceEnd > sc.DurationSec {
 			sc.DurationSec = maxVoiceEnd + 0.35
 		}
 
 		// Explicit Sfx components (try manifest CC0 packs/direct first, fall back to offline DSP/synth)
+		hasIntroSFX := false
 		for _, sx := range sc.Sfx {
+			if sx.At <= 0.08 {
+				hasIntroSFX = true
+			}
 			ev, cr := resolveSFXEvent(sx.Sound, sc.StartSec+math.Max(0, sx.At), sx.Volume, cacheDir, plan.Offline, false)
 			sfxEvents = append(sfxEvents, ev)
 			credits = append(credits, cr)
+		}
+
+		// Automatic matching SFX for non-cut scene transitions
+		if sIdx > 0 && !hasIntroSFX && sc.Transition != "" && sc.Transition != "cut" {
+			transSound := transitionSFXName(sc.Transition)
+			if transSound != "" {
+				ev, cr := resolveSFXEvent(transSound, sc.StartSec, 0.48, cacheDir, plan.Offline, true)
+				sfxEvents = append(sfxEvents, ev)
+				credits = append(credits, cr)
+			}
 		}
 
 		// Auto-triggered SFX from Cursor clicks & typing components
@@ -468,4 +506,102 @@ func formatSRTTime(sec float64) string {
 	s := msTotal / 1000
 	ms := msTotal % 1000
 	return fmt.Sprintf("%02d:%02d:%02d,%03d", h, m, s, ms)
+}
+
+func transitionSFXName(transition string) string {
+	switch strings.ToLower(strings.TrimSpace(transition)) {
+	case "whip-pan":
+		return "whoosh_fast_air"
+	case "zoom-through", "zoom-in", "zoom-out":
+		return "dsp_sub_boom"
+	case "mask-wipe", "wipe-left", "wipe-right", "wipe-diagonal":
+		return "dsp_air_whoosh"
+	case "match-cut":
+		return "dsp_bubble_pop"
+	case "blur-cut", "rack-focus":
+		return "whoosh_deep_warm"
+	case "fade", "slide-up", "slide-left":
+		return "dsp_air_whoosh"
+	default:
+		return ""
+	}
+}
+
+func truncateSpeech(s string, max int) string {
+	r := []rune(strings.TrimSpace(s))
+	if len(r) <= max {
+		return string(r)
+	}
+	return string(r[:max]) + "..."
+}
+
+// transcribeSceneMediaCaptions handles Whisper API transcription for Captions components on user VideoClip/audio files
+// when no Voice narration and no .srt file are present.
+func transcribeSceneMediaCaptions(sc *ScenePlan, cfg *config.Config, programHash string, sIdx int) ([]CaptionWord, error) {
+	if sc == nil {
+		return nil, nil
+	}
+	var capComp *openui.ComponentValue
+	var clipComp *openui.ComponentValue
+	for _, v := range sc.Visuals {
+		if v == nil {
+			continue
+		}
+		if v.Type == "Captions" {
+			capComp = v
+		} else if v.Type == "VideoClip" && clipComp == nil {
+			clipComp = v
+		}
+	}
+	if capComp == nil {
+		return nil, nil
+	}
+	// If SRT is set, plan.go already handles it (or re-parse if needed)
+	if srtPath := strProp(capComp.Props, "srt", ""); srtPath != "" {
+		return loadSceneSRTCues(sc.Visuals, sc.DurationSec), nil
+	}
+
+	mediaSrc := strProp(capComp.Props, "src", "")
+	wantTranscribe := boolProp(capComp.Props, "transcribe", false) || mediaSrc != ""
+	if !wantTranscribe {
+		return nil, nil
+	}
+	trimStart, trimEnd, speed := 0.0, 0.0, 1.0
+	if mediaSrc == "" && clipComp != nil {
+		mediaSrc = strProp(clipComp.Props, "src", "")
+		trimStart = numProp(clipComp.Props, "trimStart", 0.0)
+		trimEnd = numProp(clipComp.Props, "trimEnd", 0.0)
+		if sp := numProp(clipComp.Props, "speed", 1.0); sp > 0 {
+			speed = sp
+		}
+	}
+	if mediaSrc == "" {
+		return nil, nil
+	}
+	if cfg == nil || cfg.TranscribeProvider == "" || cfg.TranscribeProvider == "estimated" {
+		return nil, fmt.Errorf("scene %s Captions requested transcription of %q but transcribe_provider is not configured. Fix: pass an .srt file via Captions(..., srt=\"subs.srt\") or run 'kintax config set transcribe_provider openai|groq|whisper.cpp'", sc.ID, mediaSrc)
+	}
+	pcm, err := ExtractVideoClipAudioPCM(mediaSrc, trimStart, trimEnd, speed)
+	if err != nil {
+		return nil, fmt.Errorf("scene %s transcribe %q: extract audio failed: %w", sc.ID, mediaSrc, err)
+	}
+	tmpWav := filepath.Join(os.TempDir(), fmt.Sprintf("kintax-cap-src-%s-%d.wav", programHash, sIdx))
+	if err := audio.WriteWAV(tmpWav, pcm); err != nil {
+		return nil, err
+	}
+	defer os.Remove(tmpWav)
+
+	words, err := audio.TranscribeWords(tmpWav, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("scene %s transcribe %q (%s): %w", sc.ID, mediaSrc, cfg.TranscribeProvider, err)
+	}
+	out := make([]CaptionWord, 0, len(words))
+	for _, w := range words {
+		out = append(out, CaptionWord{
+			Word:     w.Word,
+			StartSec: w.StartSec,
+			EndSec:   w.EndSec,
+		})
+	}
+	return out, nil
 }

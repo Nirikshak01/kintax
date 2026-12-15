@@ -81,9 +81,9 @@ func RenderSceneFrame(plan *VideoPlan, sc *ScenePlan, localT float64, fonts *ass
 	}
 	applySceneCameraAndFocus(dc, sc, placed, localT, lc)
 
-	// Draw MeshBg & GridPulse backgrounds first, main components & primitives in declaration order, overlays on top.
+	// Draw MeshBg, GridPulse, and background media ("bg") first, foreground components & primitives in order, overlays on top.
 	for _, item := range placed {
-		if item.Comp.Type == "GridPulse" || item.Comp.Type == "MeshBg" {
+		if item.Comp.Type == "GridPulse" || item.Comp.Type == "MeshBg" || item.Anchor == "bg" {
 			if isGraphicPrimitiveType(item.Comp.Type) {
 				drawGraphicPrimitive(dc, lc, plan, sc, dt, item.Comp, localT, 0)
 			} else {
@@ -93,7 +93,7 @@ func RenderSceneFrame(plan *VideoPlan, sc *ScenePlan, localT float64, fonts *ass
 	}
 	for _, item := range placed {
 		t := item.Comp.Type
-		if t != "GridPulse" && t != "MeshBg" && !isOverlayLayerType(t) {
+		if t != "GridPulse" && t != "MeshBg" && item.Anchor != "bg" && !isOverlayLayerType(t) {
 			if isGraphicPrimitiveType(t) {
 				drawGraphicPrimitive(dc, lc, plan, sc, dt, item.Comp, localT, 0)
 			} else {
@@ -158,8 +158,8 @@ func compositeTransition(prev, cur *image.RGBA, kind string, p float64, bg color
 		prevScaled := scaleRGBA(prev, motion.Lerp(1.0, 1.32, vp))
 		curScaled := scaleRGBA(cur, motion.Lerp(0.88, 1.0, vp))
 		blendImages(out, prevScaled, curScaled, vp)
-	case "rack-focus":
-		// Optical rack-focus blur-cut: prev blurs out during first half, cur sharpens in during second half.
+	case "rack-focus", "blur-cut":
+		// Optical rack-focus / blur-cut: prev blurs out during first half, cur sharpens in during second half.
 		if p < 0.5 {
 			r := int(math.Round((p / 0.5) * 18.0))
 			blurred := BlurImage(prev, r)
@@ -169,6 +169,46 @@ func compositeTransition(prev, cur *image.RGBA, kind string, p float64, bg color
 			blurred := BlurImage(cur, r)
 			blendImages(out, prev, blurred, 0.35+(p-0.5)*1.3)
 		}
+	case "whip-pan":
+		// Fast horizontal whip pan with directional motion blur smear
+		vp := motion.Ease("easeInOutQuart", p)
+		shift := int(math.Round(float64(w) * vp))
+		blurTap := int(math.Round(math.Sin(vp*math.Pi) * 28.0))
+		// Compose prev sliding out left and cur sliding in from right
+		draw.Draw(out, image.Rect(0, 0, w-shift, h), prev, image.Point{shift, 0}, draw.Src)
+		draw.Draw(out, image.Rect(w-shift, 0, w, h), cur, image.Point{0, 0}, draw.Src)
+		if blurTap >= 2 {
+			out = horizontalWhipBlur(out, blurTap)
+		}
+	case "mask-wipe":
+		// Expanding geometric radial circle mask wipe from center
+		vp := motion.Ease("easeOutExpo", p)
+		copy(out.Pix, prev.Pix)
+		cx, cy := float64(w)*0.5, float64(h)*0.5
+		maxR := math.Hypot(cx, cy) + 20.0
+		rad := vp * maxR
+		feather := 14.0
+		for y := 0; y < h; y++ {
+			dy := float64(y) - cy
+			rowOff := y * out.Stride
+			for x := 0; x < w; x++ {
+				d := math.Hypot(float64(x)-cx, dy)
+				if d < rad-feather {
+					off := rowOff + x*4
+					copy(out.Pix[off:off+4], cur.Pix[off:off+4])
+				} else if d < rad+feather {
+					a := motion.Clamp01((rad + feather - d) / (2 * feather))
+					off := rowOff + x*4
+					out.Pix[off] = uint8(float64(prev.Pix[off])*(1-a) + float64(cur.Pix[off])*a)
+					out.Pix[off+1] = uint8(float64(prev.Pix[off+1])*(1-a) + float64(cur.Pix[off+1])*a)
+					out.Pix[off+2] = uint8(float64(prev.Pix[off+2])*(1-a) + float64(cur.Pix[off+2])*a)
+					out.Pix[off+3] = 255
+				}
+			}
+		}
+	case "match-cut":
+		vp := motion.Ease("easeInOutQuart", p)
+		blendImages(out, prev, cur, vp)
 	case "wipe-diagonal":
 		vp := motion.Ease("easeInOutQuart", p)
 		copy(out.Pix, prev.Pix)
@@ -196,6 +236,37 @@ func compositeTransition(prev, cur *image.RGBA, kind string, p float64, bg color
 		draw.Draw(out, b, cur, b.Min, draw.Src)
 	}
 	return out
+}
+
+func horizontalWhipBlur(src *image.RGBA, radius int) *image.RGBA {
+	if src == nil || radius < 1 {
+		return src
+	}
+	b := src.Bounds()
+	w, h := b.Dx(), b.Dy()
+	dst := image.NewRGBA(b)
+	for y := 0; y < h; y++ {
+		sRow := y * src.Stride
+		dRow := y * dst.Stride
+		for x := 0; x < w; x++ {
+			var rr, gg, bb int
+			cnt := 0
+			for dx := -radius; dx <= radius; dx += maxInt(1, radius/3) {
+				sx := clampInt(x+dx, 0, w-1)
+				off := sRow + sx*4
+				rr += int(src.Pix[off])
+				gg += int(src.Pix[off+1])
+				bb += int(src.Pix[off+2])
+				cnt++
+			}
+			doff := dRow + x*4
+			dst.Pix[doff] = uint8(rr / cnt)
+			dst.Pix[doff+1] = uint8(gg / cnt)
+			dst.Pix[doff+2] = uint8(bb / cnt)
+			dst.Pix[doff+3] = 255
+		}
+	}
+	return dst
 }
 
 func scaleRGBA(src *image.RGBA, factor float64) *image.RGBA {
@@ -252,20 +323,45 @@ func blendImages(dst, a, b *image.RGBA, alpha float64) {
 
 func drawComponent(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePlan, item PlacedComponent, localT float64) {
 	c := item.Comp
-	delay := numProp(c.Props, "delay", 0.0)
+	delay := numProp(c.Props, "delay", item.DefaultDelay)
 	if localT < delay {
 		return
 	}
-	anim := strProp(c.Props, "animation", "spring-pop")
-	animT := motion.Progress(localT, delay, 0.55)
+	anim := strProp(c.Props, "animation", "snappy")
+	animT := motion.Progress(localT, delay, 0.52)
 	eased := motion.Ease(anim, animT)
 
-	// Optional exit animation in the final 0.40s of the scene.
-	exitAnim := strProp(c.Props, "exit", "none")
+	// Subtle continuous idle float/breathe on foreground elements so frames never freeze statically
+	isStaticOverlay := item.Anchor == "bg" || isOverlayLayerType(c.Type) || c.Type == "GridPulse" || c.Type == "VideoClip" || c.Type == "Image"
+	idlePush := false
+	if !isStaticOverlay && animT > 0.75 && strProp(c.Props, "idle", "auto") != "none" {
+		dc.Push()
+		idlePush = true
+		cx, cy := item.Box.Center()
+		phase := (localT-delay)*2.1 + float64(item.Order)*0.9
+		idleDY := math.Sin(phase) * 2.2 * lc.Scale
+		idleS := 1.0 + 0.004*math.Sin(phase*0.8)
+		dc.Translate(cx, cy+idleDY)
+		dc.Scale(idleS, idleS)
+		dc.Translate(-cx, -cy)
+	}
+	if idlePush {
+		defer dc.Pop()
+	}
+
+	// Enter -> idle -> exit lifecycle (default subtle exit settle unless exit="none" or morphId shared element)
+	exitAnim := strProp(c.Props, "exit", "auto")
+	if strProp(c.Props, "morphId", "") != "" || isStaticOverlay {
+		if exitAnim == "auto" {
+			exitAnim = "none"
+		}
+	} else if exitAnim == "auto" {
+		exitAnim = "settle-up"
+	}
 	didPush := false
-	if exitAnim != "" && exitAnim != "none" && sc.DurationSec > 0.6 && localT > sc.DurationSec-0.40 {
-		ep := motion.Ease("ease-in", motion.Clamp01((localT-(sc.DurationSec-0.40))/0.40))
-		if ep >= 0.99 {
+	if exitAnim != "" && exitAnim != "none" && sc != nil && sc.DurationSec > 0.85 && localT > sc.DurationSec-0.30 {
+		ep := motion.Ease("ease-in", motion.Clamp01((localT-(sc.DurationSec-0.30))/0.30))
+		if exitAnim == "vanish" && ep >= 0.99 {
 			return
 		}
 		dc.Push()
@@ -281,8 +377,12 @@ func drawComponent(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *SceneP
 			dc.Translate(-40*lc.Scale*ep, 0)
 		case "slide-right":
 			dc.Translate(40*lc.Scale*ep, 0)
+		case "settle-up":
+			dc.Translate(0, -10*lc.Scale*ep)
+			s := motion.Lerp(1.0, 0.96, ep)
+			dc.Scale(s, s)
 		case "zoom-out", "zoom-in", "spring-pop":
-			s := motion.Lerp(1.0, 0.85, ep)
+			s := motion.Lerp(1.0, 0.88, ep)
 			dc.Scale(s, s)
 		}
 		dc.Translate(-cx, -cy)
@@ -295,7 +395,7 @@ func drawComponent(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *SceneP
 	case "GridPulse":
 		drawGridPulse(dc, lc, plan, c, localT)
 	case "KineticText":
-		drawKineticText(dc, lc, plan, item, anim, animT, eased)
+		drawKineticText(dc, lc, plan, sc, item, localT, delay, anim, animT, eased)
 	case "TypewriterText":
 		drawTypewriterText(dc, lc, plan, item, localT)
 	case "WordHighlight":
@@ -375,6 +475,8 @@ func drawComponent(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *SceneP
 		drawZoomLens(dc, lc, plan, sc, item, localT)
 	case "DeviceFrame":
 		drawDeviceFrame(dc, lc, plan, sc, item, localT, anim, animT, eased)
+	case "MotionCard":
+		drawMotionCard(dc, lc, plan, item, localT, anim, animT, eased)
 	default:
 		drawFallbackBox(dc, lc, plan, item, eased)
 	}
@@ -388,9 +490,13 @@ func applyEntranceTransform(dc *gg.Context, lc LayoutContext, box Rect, anim str
 	}
 	dc.Translate(cx, cy)
 	switch anim {
-	case "spring-pop", "zoom-in":
-		s := motion.Lerp(0.84, 1.0, eased)
+	case "spring-pop", "zoom-in", "snappy", "overshoot", "bouncy":
+		s := motion.Lerp(0.86, 1.0, eased)
 		dc.Scale(s, s)
+	case "smooth", "cinematic", "gentle", "easeOutExpo", "easeInOutQuart":
+		s := motion.Lerp(0.94, 1.0, eased)
+		dc.Scale(s, s)
+		dc.Translate(0, motion.Lerp(22*lc.Scale, 0, eased))
 	case "slide-up":
 		dc.Translate(0, motion.Lerp(32*lc.Scale, 0, eased))
 	case "slide-down":
@@ -430,8 +536,26 @@ func drawGridPulse(dc *gg.Context, lc LayoutContext, plan *VideoPlan, c *openui.
 	dc.Stroke()
 }
 
-func drawKineticText(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item PlacedComponent, anim string, rawP, eased float64) {
+func drawKineticText(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePlan, item PlacedComponent, localT, delay float64, anim string, rawP, eased float64) {
 	c := item.Comp
+	switch strings.ToLower(anim) {
+	case "masked-reveal":
+		drawMaskText(dc, lc, plan, item, localT)
+		return
+	case "type":
+		drawTypewriterText(dc, lc, plan, item, localT)
+		return
+	case "highlight-sweep":
+		if _, ok := c.Props["highlight"]; !ok {
+			words := strings.Fields(strProp(c.Props, "text", ""))
+			if len(words) > 0 {
+				c.Props["highlight"] = words[len(words)-1]
+			}
+		}
+		drawMarkerHighlight(dc, lc, plan, item, localT)
+		return
+	}
+
 	text := strProp(c.Props, "text", "")
 	tier := strProp(c.Props, "size", "xl")
 	col := plan.Palette.Text
@@ -442,14 +566,78 @@ func drawKineticText(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Pla
 	}
 
 	ft := lc.FitTextByID(text, plan.Palette.DisplayFont, "700", lc.FontSizePixels(tier), 18*lc.Scale, item.Box.W*0.95, item.Box.H)
+	cx, cy := item.Box.Center()
+	startY := cy - ft.TotalH/2 + ft.FontSize*0.85
+	_ = sc
+
+	if strings.ToLower(anim) == "word-rise" {
+		dc.Push()
+		dc.SetFontFace(ft.Face)
+		spaceW := measureString(ft.Face, " ")
+		wordIdx := 0
+		for li, ln := range ft.Lines {
+			ly := startY + float64(li)*ft.LineHeight
+			words := strings.Fields(ln)
+			lw := measureString(ft.Face, ln)
+			xCur := cx - lw/2
+			clipTop := ly - ft.FontSize*0.92
+			clipH := ft.LineHeight * 1.08
+			for wi, w := range words {
+				ww := measureString(ft.Face, w)
+				wp := motion.Ease("easeOutExpo", motion.Progress(localT, delay+float64(wordIdx)*0.075, 0.44))
+				wordIdx++
+				if wp > 0.01 {
+					dy := (1.0 - wp) * ft.FontSize * 0.82
+					dc.Push()
+					dc.DrawRectangle(xCur-4*lc.Scale, clipTop, ww+8*lc.Scale, clipH)
+					dc.Clip()
+					dc.SetColor(ColorWithAlpha(col, motion.Clamp01(wp*2.2)))
+					dc.DrawString(w, xCur, ly+dy)
+					dc.ResetClip()
+					dc.Pop()
+				}
+				xCur += ww
+				if wi < len(words)-1 {
+					xCur += spaceW
+				}
+			}
+		}
+		dc.Pop()
+		return
+	}
+
+	if strings.ToLower(anim) == "kinetic-stack" {
+		dc.Push()
+		dc.SetFontFace(ft.Face)
+		for li, ln := range ft.Lines {
+			lp := motion.Ease("snappy", motion.Progress(localT, delay+float64(li)*0.09, 0.45))
+			if lp <= 0.01 {
+				continue
+			}
+			ly := startY + float64(li)*ft.LineHeight
+			s := motion.Lerp(1.16, 1.0, lp)
+			dy := motion.Lerp(26*lc.Scale, 0, lp)
+			dc.Push()
+			dc.Translate(cx, ly+dy)
+			dc.Scale(s, s)
+			dc.Translate(-cx, -ly)
+			cLine := col
+			if li == len(ft.Lines)-1 && len(ft.Lines) > 1 {
+				cLine = plan.Palette.Accent
+			}
+			dc.SetColor(ColorWithAlpha(cLine, motion.Clamp01(lp*2.2)))
+			dc.DrawStringAnchored(ln, cx, ly, 0.5, 0)
+			dc.Pop()
+		}
+		dc.Pop()
+		return
+	}
 
 	dc.Push()
 	alpha := applyEntranceTransform(dc, lc, item.Box, anim, rawP, eased)
 	dc.SetColor(ColorWithAlpha(col, alpha))
 	dc.SetFontFace(ft.Face)
 
-	cx, cy := item.Box.Center()
-	startY := cy - ft.TotalH/2 + ft.FontSize*0.85
 	for i, line := range ft.Lines {
 		dc.DrawStringAnchored(line, cx, startY+float64(i)*ft.LineHeight, 0.5, 0)
 	}
@@ -565,8 +753,8 @@ func drawCard(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePlan, 
 	layout := strProp(c.Props, "layout", "column")
 	rawChildren, _ := c.Props["children"].([]any)
 
-	cardW := math.Min(item.Box.W, lc.Safe.W*0.86)
-	cardH := math.Min(item.Box.H, lc.Safe.H*0.82)
+	cardW := math.Min(item.Box.W, lc.Safe.W*0.92)
+	cardH := math.Min(item.Box.H, lc.Safe.H*0.86)
 	cx, cy := item.Box.Center()
 	x := cx - cardW/2
 	y := cy - cardH/2
@@ -581,25 +769,33 @@ func drawCard(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePlan, 
 	dc.SetLineWidth(1.5 * lc.Scale)
 	dc.Stroke()
 
-	pad := 28 * lc.Scale
+	dc.Push()
+	dc.DrawRoundedRectangle(x, y, cardW, cardH, rad)
+	dc.Clip()
+
+	pad := math.Min(26*lc.Scale, math.Min(cardW, cardH)*0.09)
 	innerY := y + pad
 	innerW := cardW - 2*pad
 
 	if title != "" {
-		tFit := lc.FitText(title, assets.FontInterSemiBold, 28*lc.Scale, 16*lc.Scale, innerW, 56*lc.Scale)
+		tFit := lc.FitText(title, assets.FontInterSemiBold, 28*lc.Scale, 18*lc.Scale, innerW, math.Max(48*lc.Scale, cardH*0.28))
 		dc.SetColor(ColorWithAlpha(plan.Palette.Text, alpha))
 		dc.SetFontFace(tFit.Face)
-		dc.DrawString(title, x+pad, innerY+tFit.FontSize*0.85)
+		for li, ln := range tFit.Lines {
+			dc.DrawString(ln, x+pad, innerY+tFit.FontSize*0.85+float64(li)*tFit.LineHeight)
+		}
 		innerY += tFit.TotalH + 6*lc.Scale
 	}
 	if subtitle != "" {
-		sFit := lc.FitText(subtitle, assets.FontInterRegular, 18*lc.Scale, 13*lc.Scale, innerW, 36*lc.Scale)
+		sFit := lc.FitText(subtitle, assets.FontInterRegular, 20*lc.Scale, 16*lc.Scale, innerW, math.Max(36*lc.Scale, cardH*0.22))
 		dc.SetColor(ColorWithAlpha(plan.Palette.Muted, alpha))
 		dc.SetFontFace(sFit.Face)
-		dc.DrawString(subtitle, x+pad, innerY+sFit.FontSize*0.85)
-		innerY += sFit.TotalH + 14*lc.Scale
+		for li, ln := range sFit.Lines {
+			dc.DrawString(ln, x+pad, innerY+sFit.FontSize*0.85+float64(li)*sFit.LineHeight)
+		}
+		innerY += sFit.TotalH + 12*lc.Scale
 	} else if title != "" {
-		innerY += 10 * lc.Scale
+		innerY += 8 * lc.Scale
 	}
 
 	var children []*openui.ComponentValue
@@ -609,9 +805,11 @@ func drawCard(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePlan, 
 		}
 	}
 	remH := (y + cardH - pad) - innerY
-	if len(children) > 0 && remH > 20 {
+	if len(children) > 0 && remH > 16 {
 		gap := 14 * lc.Scale
-		if layout == "row" {
+		// Reflow row layout into vertical stack in 9:16 portrait
+		useRow := layout == "row" && lc.W >= lc.H
+		if useRow {
 			colW := (innerW - gap*float64(len(children)-1)) / float64(len(children))
 			for i, ch := range children {
 				box := Rect{X: x + pad + float64(i)*(colW+gap), Y: innerY, W: colW, H: remH}
@@ -625,6 +823,8 @@ func drawCard(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePlan, 
 			}
 		}
 	}
+	dc.ResetClip()
+	dc.Pop()
 	dc.Pop()
 }
 

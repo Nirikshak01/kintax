@@ -61,6 +61,7 @@ var ProComponentNames = []string{
 	"ZoomLens",
 	"DeviceFrame",
 	"VideoClip",
+	"MotionCard",
 }
 
 // GraphicPrimitiveNames lists the v0.1.0 EGAKU-style drawable primitives and compositor layers.
@@ -140,7 +141,7 @@ func BuildSpec() *openui.LibrarySpec {
 		return enumStr("center", "top", "bottom", "left", "right", "top-left", "top-right", "bottom-left", "bottom-right", "auto")
 	}
 	animSchema := func() *openui.SchemaNode {
-		return enumStr("none", "fade-in", "spring-pop", "snappy", "bouncy", "smooth", "cinematic", "gentle", "overshoot", "easeOutExpo", "easeInOutQuart", "slide-up", "slide-down", "slide-left", "slide-right", "zoom-in", "type")
+		return enumStr("none", "fade-in", "spring-pop", "snappy", "bouncy", "smooth", "cinematic", "gentle", "overshoot", "easeOutExpo", "easeInOutQuart", "slide-up", "slide-down", "slide-left", "slide-right", "zoom-in", "type", "word-rise", "kinetic-stack", "masked-reveal", "highlight-sweep", "number-roll")
 	}
 	sizeSchema := func() *openui.SchemaNode {
 		return enumStr("xs", "sm", "md", "lg", "xl", "2xl")
@@ -165,7 +166,7 @@ func BuildSpec() *openui.LibrarySpec {
 		[][2]any{
 			{"children", arrOf(&openui.SchemaNode{AnyOf: sceneChildRefs})},
 			{"duration", anyOf(num(), str())},
-			{"transition", enumStr("cut", "fade", "wipe-left", "wipe-right", "wipe-diagonal", "zoom-in", "zoom-out", "zoom-through", "rack-focus", "slide-up", "slide-left")},
+			{"transition", enumStr("cut", "fade", "wipe-left", "wipe-right", "wipe-diagonal", "mask-wipe", "whip-pan", "zoom-in", "zoom-out", "zoom-through", "rack-focus", "blur-cut", "match-cut", "slide-up", "slide-left")},
 			{"camera", enumStr("none", "static", "zoom-in", "zoom-out", "pan-left", "pan-right", "shake")},
 			{"bg", str()},
 			{"layout", enumStr("auto", "stack", "overlay", "split")},
@@ -246,13 +247,16 @@ func BuildSpec() *openui.LibrarySpec {
 		[]string{"text", "highlight"},
 	)
 
-	addComp("Captions", "Timed verbatim subtitle overlay synced to scene voiceover.",
+	addComp("Captions", "Timed verbatim subtitle overlay synced to scene voiceover, an .srt file, or Whisper transcription.",
 		[][2]any{
 			{"style", enumStr("clean", "pill", "karaoke", "minimal")},
 			{"anchor", anchorSchema()},
 			{"size", sizeSchema()},
 			{"maxWords", num()},
 			{"color", str()},
+			{"srt", str()},
+			{"src", str()},
+			{"transcribe", boolN()},
 		},
 		nil,
 	)
@@ -469,10 +473,10 @@ func BuildSpec() *openui.LibrarySpec {
 		[]string{"char"},
 	)
 
-	addComp("Image", "Local or cached image asset with cover/contain fit, Ken Burns pan/zoom, and optional caption.",
+	addComp("Image", "Local or cached image asset with cover/contain/blur-fill fit, smart focal crop, Ken Burns pan/zoom, and optional caption.",
 		[][2]any{
 			{"src", str()},
-			{"fit", enumStr("contain", "cover")},
+			{"fit", enumStr("contain", "cover", "blur-fill")},
 			{"caption", str()},
 			{"anchor", anchorSchema()},
 			{"animation", animSchema()},
@@ -482,22 +486,30 @@ func BuildSpec() *openui.LibrarySpec {
 			{"panX", num()},
 			{"panY", num()},
 			{"radius", num()},
+			{"focalX", num()},
+			{"focalY", num()},
+			{"layer", enumStr("auto", "bg", "foreground")},
+			{"scrim", enumStr("auto", "none", "dark", "top", "bottom", "full")},
 		},
 		[]string{"src"},
 	)
 
-	addComp("VideoClip", "Streams a real video file (.mp4/.mov/.webm) with trim, speed ramp, and synchronized audio mixing.",
+	addComp("VideoClip", "Streams a real video file (.mp4/.mov/.webm) with trim, speed ramp, smart focal crop, blur-fill, and synchronized audio mixing.",
 		[][2]any{
 			{"src", str()},
 			{"trimStart", num()},
 			{"trimEnd", num()},
 			{"speed", num()},
 			{"volume", num()},
-			{"fit", enumStr("cover", "contain")},
+			{"fit", enumStr("cover", "contain", "blur-fill")},
 			{"radius", num()},
 			{"anchor", anchorSchema()},
 			{"opacity", num()},
 			{"startSec", num()},
+			{"focalX", num()},
+			{"focalY", num()},
+			{"layer", enumStr("auto", "bg", "foreground")},
+			{"scrim", enumStr("auto", "none", "dark", "top", "bottom", "full")},
 		},
 		[]string{"src"},
 	)
@@ -734,6 +746,23 @@ func BuildSpec() *openui.LibrarySpec {
 			{"delay", num()},
 		},
 		[]string{"device", "children"},
+	)
+
+	addComp("MotionCard", "Studio motion card supporting 6 curated archetypes: title, quote, stat, profile, product, and social post.",
+		[][2]any{
+			{"variant", enumStr("title", "quote", "stat", "profile", "product", "social", "social-post")},
+			{"title", str()},
+			{"subtitle", str()},
+			{"body", str()},
+			{"meta", str()},
+			{"avatar", str()},
+			{"media", str()},
+			{"anchor", anchorSchema()},
+			{"animation", animSchema()},
+			{"delay", num()},
+			{"accent", str()},
+		},
+		[]string{"variant", "title"},
 	)
 
 	// EGAKU-Style Graphic Primitives & Compositor (v0.1.0)
@@ -1025,7 +1054,7 @@ func BuildSpec() *openui.LibrarySpec {
 
 	spec := &openui.LibrarySpec{
 		ID:      "kintax",
-		Version: "0.1.0",
+		Version: "0.0.3",
 		Root:    "Video",
 		Schema: &openui.RootSchema{
 			Properties: propsMap,
@@ -1055,7 +1084,7 @@ func BuildSpec() *openui.LibrarySpec {
 			},
 			{
 				Name:       "Studio Pro & Motion",
-				Components: []string{"CameraFocus", "MaskText", "CipherText", "MarkerHighlight", "WordMorph", "NodeGraph", "Odometer", "AreaChart", "DonutChart", "SplitBar", "BentoGrid", "CodeDiff", "CompareSlider", "ZoomLens", "DeviceFrame"},
+				Components: []string{"CameraFocus", "MaskText", "CipherText", "MarkerHighlight", "WordMorph", "NodeGraph", "Odometer", "AreaChart", "DonutChart", "SplitBar", "BentoGrid", "CodeDiff", "CompareSlider", "ZoomLens", "DeviceFrame", "MotionCard"},
 			},
 			{
 				Name:       "Graphic Primitives & Compositor",
@@ -1085,7 +1114,7 @@ func DefaultPromptOptions() openui.PromptOptions {
 	return openui.PromptOptions{
 		BuiltinFunctions: true,
 		InlineMode:       false,
-		Preamble:         "You are writing KINTAX v0.1.0 OpenUI Lang 1.0 programs to generate deterministic Jitter/Swiss/Bauhaus motion-graphics and hybrid videos.",
+		Preamble:         "You are writing KINTAX v0.0.3 OpenUI Lang 1.0 programs to generate deterministic Jitter/Swiss/Bauhaus motion-graphics and hybrid videos.",
 		Examples: []string{
 			`root = Video([intro, proof], music, "16:9", 30)
 music = Bgm("tech-pulse", 0.2)

@@ -49,12 +49,12 @@ func drawBarChart(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Placed
 	x := cx - boxW/2
 	y := cy - boxH/2
 
-	padX := 44 * lc.Scale
-	topPad := 36 * lc.Scale
+	padX := math.Min(44*lc.Scale, boxW*0.12)
+	topPad := math.Min(36*lc.Scale, boxH*0.16)
 	if title != "" {
-		topPad = 84 * lc.Scale
+		topPad = math.Min(84*lc.Scale, boxH*0.26)
 	}
-	botPad := 46 * lc.Scale
+	botPad := math.Min(46*lc.Scale, boxH*0.18)
 	plotW := boxW - padX*2
 	plotH := boxH - topPad - botPad
 	if plotW < 40 || plotH < 40 {
@@ -423,7 +423,12 @@ func drawImage(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePlan,
 	zoomEnd := numProp(c.Props, "zoomEnd", 1.0)
 	panX := numProp(c.Props, "panX", 0.0)
 	panY := numProp(c.Props, "panY", 0.0)
-	radius := numProp(c.Props, "radius", 14.0) * lc.Scale
+	isBg := item.Anchor == "bg" || strings.EqualFold(strProp(c.Props, "layer", ""), "bg")
+	defaultRadius := 14.0
+	if isBg {
+		defaultRadius = 0.0
+	}
+	radius := numProp(c.Props, "radius", defaultRadius) * lc.Scale
 	if zoomStart <= 0 {
 		zoomStart = 1.0
 	}
@@ -431,18 +436,34 @@ func drawImage(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePlan,
 		zoomEnd = 1.0
 	}
 
-	boxW := math.Min(item.Box.W, lc.Safe.W*0.86)
-	boxH := math.Min(item.Box.H, lc.Safe.H*0.78)
-	if caption != "" {
-		boxH -= 32 * lc.Scale
-	}
-	cx, cy := item.Box.Center()
-	if caption != "" {
-		cy -= 14 * lc.Scale
+	var boxW, boxH, cx, cy float64
+	if isBg {
+		boxW = lc.W
+		boxH = lc.H
+		cx = lc.W * 0.5
+		cy = lc.H * 0.5
+		if anim == "spring-pop" || anim == "" {
+			anim = "none"
+		}
+	} else {
+		boxW = math.Min(item.Box.W, lc.Safe.W*0.92)
+		boxH = math.Min(item.Box.H, lc.Safe.H*0.84)
+		if caption != "" {
+			boxH -= 32 * lc.Scale
+		}
+		cx, cy = item.Box.Center()
+		if caption != "" {
+			cy -= 14 * lc.Scale
+		}
 	}
 
 	dc.Push()
-	alpha := applyEntranceTransform(dc, lc, item.Box, anim, rawP, eased)
+	alpha := 1.0
+	if isBg && anim == "none" {
+		alpha = 1.0
+	} else {
+		alpha = applyEntranceTransform(dc, lc, item.Box, anim, rawP, eased)
+	}
 
 	var img image.Image
 	if cached, ok := rasterAssetCache.Load("img:" + src); ok {
@@ -464,52 +485,129 @@ func drawImage(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePlan,
 			}
 			kbP := motion.Ease("ease-in-out", motion.Clamp01(localT/dur))
 			kbZoom := motion.Lerp(zoomStart, zoomEnd, kbP)
+			fx, fy := ResolveFocalPoint(c, "img:"+src, img)
 
 			sx := boxW / sw
 			sy := boxH / sh
-			baseScale := math.Min(sx, sy)
-			if fit == "cover" {
-				baseScale = math.Max(sx, sy)
+
+			if fit == "blur-fill" {
+				clipX := cx - boxW/2
+				clipY := cy - boxH/2
+				if !isBg {
+					DrawCardShadow(dc, clipX, clipY, boxW, boxH, radius, alpha, lc.Scale, plan.Palette.IsDark)
+				}
+				dc.DrawRoundedRectangle(clipX, clipY, boxW, boxH, radius)
+				dc.Clip()
+
+				// 1. Blurred smart-cover backdrop filling full box
+				DrawBlurFillBackdrop(dc, img, clipX, clipY, boxW, boxH, fx, fy, alpha)
+
+				// 2. Crisp contain foreground centered inside box
+				containScale := math.Min(sx, sy) * kbZoom
+				fgW := sw * containScale
+				fgH := sh * containScale
+				fgX := cx - fgW/2 + panX*kbP*lc.Scale
+				fgY := cy - fgH/2 + panY*kbP*lc.Scale
+				DrawCardShadow(dc, fgX, fgY, fgW, fgH, 8*lc.Scale, alpha*0.8, lc.Scale, true)
+				dc.Push()
+				dc.Translate(fgX, fgY)
+				dc.Scale(containScale, containScale)
+				dc.DrawImage(img, 0, 0)
+				dc.Pop()
+				dc.ResetClip()
+
+				if !isBg && radius > 0 {
+					dc.SetColor(ColorWithAlpha(plan.Palette.Border, 0.75*alpha))
+					dc.SetLineWidth(1.5 * lc.Scale)
+					dc.DrawRoundedRectangle(clipX, clipY, boxW, boxH, radius)
+					dc.Stroke()
+				}
+			} else {
+				baseScale := math.Min(sx, sy)
+				if fit == "cover" {
+					baseScale = math.Max(sx, sy)
+				}
+				scale := baseScale * kbZoom
+				dw := sw * scale
+				dh := sh * scale
+				clipW := math.Min(sw*baseScale, boxW)
+				clipH := math.Min(sh*baseScale, boxH)
+				if fit == "cover" || isBg {
+					clipW = boxW
+					clipH = boxH
+				}
+				clipX := cx - clipW/2
+				clipY := cy - clipH/2
+
+				var x0, y0 float64
+				if fit == "cover" {
+					offX, offY := ComputeSmartCoverOffset(dw, dh, clipW, clipH, fx, fy)
+					x0 = clipX + offX + panX*kbP*lc.Scale
+					y0 = clipY + offY + panY*kbP*lc.Scale
+					// Keep edges sealed inside clip rect
+					if x0 > clipX {
+						x0 = clipX
+					}
+					if x0 < clipX+clipW-dw {
+						x0 = clipX + clipW - dw
+					}
+					if y0 > clipY {
+						y0 = clipY
+					}
+					if y0 < clipY+clipH-dh {
+						y0 = clipY + clipH - dh
+					}
+				} else {
+					x0 = cx - dw/2 + panX*kbP*lc.Scale
+					y0 = cy - dh/2 + panY*kbP*lc.Scale
+				}
+
+				if !isBg {
+					DrawCardShadow(dc, clipX, clipY, clipW, clipH, radius, alpha, lc.Scale, plan.Palette.IsDark)
+				}
+				dc.DrawRoundedRectangle(clipX, clipY, clipW, clipH, radius)
+				dc.Clip()
+				dc.Push()
+				dc.Translate(x0, y0)
+				dc.Scale(scale, scale)
+				dc.DrawImage(img, 0, 0)
+				dc.Pop()
+				dc.ResetClip()
+
+				if !isBg && radius > 0 {
+					dc.SetColor(ColorWithAlpha(plan.Palette.Border, 0.75*alpha))
+					dc.SetLineWidth(1.5 * lc.Scale)
+					dc.DrawRoundedRectangle(clipX, clipY, clipW, clipH, radius)
+					dc.Stroke()
+				}
 			}
-			scale := baseScale * kbZoom
-			dw := sw * scale
-			dh := sh * scale
-			clipW := math.Min(sw*baseScale, boxW)
-			clipH := math.Min(sh*baseScale, boxH)
-			x0 := cx - dw/2 + panX*kbP*lc.Scale
-			y0 := cy - dh/2 + panY*kbP*lc.Scale
 
-			DrawCardShadow(dc, cx-clipW/2, cy-clipH/2, clipW, clipH, radius, alpha, lc.Scale, plan.Palette.IsDark)
-			dc.DrawRoundedRectangle(cx-clipW/2, cy-clipH/2, clipW, clipH, radius)
-			dc.Clip()
-			dc.Push()
-			dc.Translate(x0, y0)
-			dc.Scale(scale, scale)
-			dc.DrawImage(img, 0, 0)
-			dc.Pop()
-			dc.ResetClip()
-
-			dc.SetColor(ColorWithAlpha(plan.Palette.Border, 0.75*alpha))
-			dc.SetLineWidth(1.5 * lc.Scale)
-			dc.DrawRoundedRectangle(cx-clipW/2, cy-clipH/2, clipW, clipH, radius)
-			dc.Stroke()
+			if isBg {
+				hasTop, hasBottom, hasCenter := AnalyzeSceneScrimRegions(sc, c)
+				scrimMode := strProp(c.Props, "scrim", "auto")
+				DrawContrastScrim(dc, 0, 0, lc.W, lc.H, scrimMode, hasTop, hasBottom, hasCenter, alpha)
+			}
 		}
 	} else {
 		// Graceful placeholder frame if local path/URL not found
 		dc.SetColor(ColorWithAlpha(plan.Palette.Surface, alpha))
-		dc.DrawRoundedRectangle(cx-boxW/2, cy-boxH/2, boxW, boxH, 14*lc.Scale)
+		dc.DrawRoundedRectangle(cx-boxW/2, cy-boxH/2, boxW, boxH, math.Max(0, radius))
 		dc.FillPreserve()
-		dc.SetColor(ColorWithAlpha(plan.Palette.Border, alpha))
-		dc.SetLineWidth(1.5 * lc.Scale)
-		dc.Stroke()
+		if !isBg {
+			dc.SetColor(ColorWithAlpha(plan.Palette.Border, alpha))
+			dc.SetLineWidth(1.5 * lc.Scale)
+			dc.Stroke()
+		} else {
+			dc.ClearPath()
+		}
 		face := lc.Fonts.Face(assets.FontJetBrainsRegular, 16*lc.Scale)
 		dc.SetFontFace(face)
 		dc.SetColor(ColorWithAlpha(plan.Palette.Muted, alpha))
 		dc.DrawStringAnchored("Image: "+src, cx, cy, 0.5, 0.35)
 	}
 
-	if caption != "" {
-		cf := lc.Fonts.Face(assets.FontInterRegular, 17*lc.Scale)
+	if caption != "" && !isBg {
+		cf := lc.Fonts.Face(assets.FontInterRegular, math.Max(18*lc.Scale, 17*lc.Scale))
 		dc.SetFontFace(cf)
 		dc.SetColor(ColorWithAlpha(plan.Palette.Muted, alpha))
 		dc.DrawStringAnchored(caption, cx, cy+boxH/2+24*lc.Scale, 0.5, 0)

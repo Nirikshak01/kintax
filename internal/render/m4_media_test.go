@@ -95,7 +95,7 @@ cap = Captions("karaoke", "bottom", "sm", 5)`
 	}
 
 	// Render full MP4 using bt709 YouTube preset + audio mix + SRT export
-	wavPath, _, cleanup, err := PrepareAudioAndCredits(plan, &config.Config{TTSProvider: "none"}, tmpDir)
+	wavPath, _, cleanup, err := PrepareAudioAndCredits(plan, &config.Config{TTSProvider: "none", AllowSilent: true}, tmpDir)
 	if err != nil {
 		t.Fatalf("PrepareAudioAndCredits: %v", err)
 	}

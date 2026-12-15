@@ -18,6 +18,7 @@ import (
 
 	"github.com/Nirikshak01/kintax/internal/assets"
 	"github.com/Nirikshak01/kintax/internal/audio"
+	"github.com/Nirikshak01/kintax/internal/openui"
 	"github.com/fogleman/gg"
 )
 
@@ -128,12 +129,110 @@ type videoPipeStream struct {
 }
 
 var (
-	videoStreamsMu sync.Mutex
-	videoStreams   = make(map[string]*videoPipeStream)
+	videoStreamsMu  sync.Mutex
+	videoStreams    = make(map[string]*videoPipeStream)
+	mediaProbeCache sync.Map // key: path -> *MediaProbeInfo
 )
 
-// decodeVideoFrameAt streams/fetches one w x h RGBA frame from src at timestamp tSec without disk PNGs.
-func decodeVideoFrameAt(src string, w, h, fps int, tSec float64) *image.RGBA {
+func cachedProbeMedia(path string) *MediaProbeInfo {
+	if path == "" {
+		return nil
+	}
+	if v, ok := mediaProbeCache.Load(path); ok {
+		return v.(*MediaProbeInfo)
+	}
+	info, err := ProbeMedia(path)
+	if err != nil || info == nil {
+		return nil
+	}
+	mediaProbeCache.Store(path, info)
+	return info
+}
+
+func resolveVideoFocalPoint(c *openui.ComponentValue, src string, tSec float64) (float64, float64) {
+	hasX := false
+	hasY := false
+	fx := 0.5
+	fy := 0.38
+	if c != nil {
+		if v, ok := c.Props["focalX"]; ok && v != nil {
+			fx = clamp01(numProp(c.Props, "focalX", 0.5))
+			hasX = true
+		}
+		if v, ok := c.Props["focalY"]; ok && v != nil {
+			fy = clamp01(numProp(c.Props, "focalY", 0.38))
+			hasY = true
+		}
+	}
+	if hasX && hasY {
+		return fx, fy
+	}
+	cacheKey := "vid:" + src
+	var ax, ay float64
+	if cached, ok := focalPointCache.Load(cacheKey); ok {
+		pt := cached.([2]float64)
+		ax, ay = pt[0], pt[1]
+	} else {
+		ax, ay = detectVideoSaliency(src, tSec)
+		focalPointCache.Store(cacheKey, [2]float64{ax, ay})
+	}
+	if !hasX {
+		fx = ax
+	}
+	if !hasY {
+		fy = ay
+	}
+	return fx, fy
+}
+
+func clamp01(v float64) float64 {
+	if v < 0 {
+		return 0
+	}
+	if v > 1 {
+		return 1
+	}
+	return v
+}
+
+func detectVideoSaliency(src string, tSec float64) (float64, float64) {
+	info := cachedProbeMedia(src)
+	if info == nil || !info.HasVideo || info.Width < 4 || info.Height < 4 {
+		return 0.5, 0.38
+	}
+	pw := 120
+	ph := int(math.Round(float64(pw) * float64(info.Height) / float64(info.Width)))
+	if ph < 16 {
+		ph = 16
+	}
+	if ph%2 != 0 {
+		ph++
+	}
+	cmd := exec.Command("ffmpeg",
+		"-v", "error",
+		"-ss", fmt.Sprintf("%.3f", math.Max(0, tSec)),
+		"-i", src,
+		"-vframes", "1",
+		"-vf", fmt.Sprintf("scale=%d:%d", pw, ph),
+		"-f", "rawvideo",
+		"-pix_fmt", "rgba",
+		"pipe:1",
+	)
+	out, err := cmd.Output()
+	if err != nil || len(out) < pw*ph*4 {
+		return 0.5, 0.38
+	}
+	img := &image.RGBA{
+		Pix:    out[:pw*ph*4],
+		Stride: pw * 4,
+		Rect:   image.Rect(0, 0, pw, ph),
+	}
+	return DetectFocalPoint(img)
+}
+
+// decodeVideoFrameAt streams/fetches one RGBA frame from src at timestamp tSec without disk PNGs.
+// In "cover" mode it smart-crops around (fx, fy) to exact w x h; in "contain"/"blur-fill" mode it returns aspect-preserving dimensions fitting inside w x h.
+func decodeVideoFrameAt(src string, w, h, fps int, tSec float64, fit string, fx, fy float64) *image.RGBA {
 	if src == "" || w < 2 || h < 2 {
 		return nil
 	}
@@ -143,15 +242,49 @@ func decodeVideoFrameAt(src string, w, h, fps int, tSec float64) *image.RGBA {
 	if tSec < 0 {
 		tSec = 0
 	}
-	// Make dimensions even for clean scaling
+	// Make target dimensions even for clean scaling
 	if w%2 != 0 {
 		w++
 	}
 	if h%2 != 0 {
 		h++
 	}
-	frameBytes := w * h * 4
-	streamKey := fmt.Sprintf("%s|%dx%d@%d", src, w, h, fps)
+
+	outW, outH := w, h
+	vf := fmt.Sprintf("fps=%d,scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d", fps, w, h, w, h)
+	info := cachedProbeMedia(src)
+	if info != nil && info.HasVideo && info.Width > 0 && info.Height > 0 {
+		sw, sh := float64(info.Width), float64(info.Height)
+		if fit == "contain" || fit == "blur-fill" {
+			sc := math.Min(float64(w)/sw, float64(h)/sh)
+			outW = maxInt(2, int(math.Round(sw*sc))&^1)
+			outH = maxInt(2, int(math.Round(sh*sc))&^1)
+			vf = fmt.Sprintf("fps=%d,scale=%d:%d", fps, outW, outH)
+		} else {
+			sc := math.Max(float64(w)/sw, float64(h)/sh)
+			dw := math.Ceil(sw * sc)
+			dh := math.Ceil(sh * sc)
+			if int(dw)%2 != 0 {
+				dw++
+			}
+			if int(dh)%2 != 0 {
+				dh++
+			}
+			if int(dw) < w {
+				dw = float64(w)
+			}
+			if int(dh) < h {
+				dh = float64(h)
+			}
+			offX, offY := ComputeSmartCoverOffset(dw, dh, float64(w), float64(h), fx, fy)
+			cropX := clampInt(int(math.Round(-offX)), 0, maxInt(0, int(dw)-w))
+			cropY := clampInt(int(math.Round(-offY)), 0, maxInt(0, int(dh)-h))
+			vf = fmt.Sprintf("fps=%d,scale=%d:%d,crop=%d:%d:%d:%d", fps, int(dw), int(dh), w, h, cropX, cropY)
+		}
+	}
+
+	frameBytes := outW * outH * 4
+	streamKey := fmt.Sprintf("%s|%s|%dx%d@%d|%.2f,%.2f", src, fit, outW, outH, fps, fx, fy)
 
 	videoStreamsMu.Lock()
 	st, ok := videoStreams[streamKey]
@@ -165,7 +298,7 @@ func decodeVideoFrameAt(src string, w, h, fps int, tSec float64) *image.RGBA {
 				break
 			}
 		}
-		st = &videoPipeStream{src: src, w: w, h: h, fps: fps, curTime: -999}
+		st = &videoPipeStream{src: src, w: outW, h: outH, fps: fps, curTime: -999}
 		videoStreams[streamKey] = st
 	}
 	videoStreamsMu.Unlock()
@@ -185,7 +318,6 @@ func decodeVideoFrameAt(src string, w, h, fps int, tSec float64) *image.RGBA {
 	// If backwards jump outside ring buffer or large forward jump, reopen scoped stream cleanly at tSec
 	if st.cmd == nil || tSec < st.curTime-dt*0.4 || tSec-st.curTime > 1.2 {
 		st.closeLocked()
-		vf := fmt.Sprintf("fps=%d,scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d", fps, w, h, w, h)
 		cmd := exec.Command("ffmpeg",
 			"-v", "error",
 			"-ss", fmt.Sprintf("%.4f", tSec),
@@ -207,6 +339,8 @@ func decodeVideoFrameAt(src string, w, h, fps int, tSec float64) *image.RGBA {
 		st.curTime = tSec - dt
 	}
 
+	// Always use st.w * st.h * 4 for reading decoded frames
+	frameBytes = st.w * st.h * 4
 	buf := make([]byte, frameBytes)
 	for st.curTime < tSec-dt*0.45 {
 		if _, err := io.ReadFull(st.stdout, buf); err != nil {
@@ -214,7 +348,7 @@ func decodeVideoFrameAt(src string, w, h, fps int, tSec float64) *image.RGBA {
 			return st.lastImg
 		}
 		st.curTime += dt
-		img := image.NewRGBA(image.Rect(0, 0, w, h))
+		img := image.NewRGBA(image.Rect(0, 0, st.w, st.h))
 		copy(img.Pix, buf)
 		st.lastImg = img
 		st.ring[st.ringIdx] = videoRingFrame{tSec: st.curTime, img: img}
@@ -305,10 +439,14 @@ func drawVideoClip(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *SceneP
 		speed = 1.0
 	}
 	fit := strings.ToLower(strProp(c.Props, "fit", "cover"))
-	radius := numProp(c.Props, "radius", 14) * lc.Scale
+	isBg := item.Anchor == "bg" || strings.EqualFold(strProp(c.Props, "layer", ""), "bg")
+	defaultRadius := 14.0
+	if isBg {
+		defaultRadius = 0.0
+	}
+	radius := numProp(c.Props, "radius", defaultRadius) * lc.Scale
 	startOffset := numProp(c.Props, "startSec", 0.0)
 	opacity := numProp(c.Props, "opacity", 1.0)
-	_ = fit
 
 	relT := localT - startOffset
 	if relT < 0 {
@@ -319,32 +457,60 @@ func drawVideoClip(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *SceneP
 		clipT = trimEnd
 	}
 
-	boxW := item.Box.W
-	boxH := item.Box.H
-	// Full-bleed when anchored center and sized as scene background container
-	if item.Anchor == "center" && boxW >= lc.Safe.W*0.95 && len(sc.Visuals) <= 4 && item.Box.X <= lc.MarginX+2 {
-		// Allow crisp edge-to-edge when explicitly fit="cover" and near safe bounds, or stay inside box nicely
+	var boxW, boxH, cx, cy float64
+	if isBg {
+		boxW = lc.W
+		boxH = lc.H
+		cx = lc.W * 0.5
+		cy = lc.H * 0.5
+	} else {
+		boxW = item.Box.W
+		boxH = item.Box.H
+		cx, cy = item.Box.Center()
 	}
 
-	cx, cy := item.Box.Center()
 	w := int(math.Round(boxW))
 	h := int(math.Round(boxH))
-	frameImg := decodeVideoFrameAt(src, w, h, plan.FPS, clipT)
+	fx, fy := resolveVideoFocalPoint(c, src, trimStart)
+	frameImg := decodeVideoFrameAt(src, w, h, plan.FPS, clipT, fit, fx, fy)
 
 	dc.Push()
 	x := cx - boxW/2
 	y := cy - boxH/2
-	DrawCardShadow(dc, x, y, boxW, boxH, radius, opacity, lc.Scale, plan.Palette.IsDark)
+	if !isBg {
+		DrawCardShadow(dc, x, y, boxW, boxH, radius, opacity, lc.Scale, plan.Palette.IsDark)
+	}
 
 	if frameImg != nil {
+		fb := frameImg.Bounds()
+		fw, fh := float64(fb.Dx()), float64(fb.Dy())
 		dc.Push()
 		dc.DrawRoundedRectangle(x, y, boxW, boxH, radius)
 		dc.Clip()
-		dc.DrawImage(frameImg, int(math.Round(x)), int(math.Round(y)))
+		if fit == "blur-fill" {
+			DrawBlurFillBackdrop(dc, frameImg, x, y, boxW, boxH, fx, fy, opacity)
+			dx := cx - fw/2
+			dy := cy - fh/2
+			DrawCardShadow(dc, dx, dy, fw, fh, 8*lc.Scale, opacity*0.8, lc.Scale, true)
+			dc.DrawImage(frameImg, int(math.Round(dx)), int(math.Round(dy)))
+		} else if fit == "contain" {
+			dc.SetColor(ColorWithAlpha(plan.Palette.Bg, opacity))
+			dc.DrawRectangle(x, y, boxW, boxH)
+			dc.Fill()
+			dx := cx - fw/2
+			dy := cy - fh/2
+			dc.DrawImage(frameImg, int(math.Round(dx)), int(math.Round(dy)))
+		} else {
+			dc.DrawImage(frameImg, int(math.Round(x)), int(math.Round(y)))
+		}
 		dc.ResetClip()
 		dc.Pop()
 
-		if radius > 0 {
+		if isBg {
+			hasTop, hasBottom, hasCenter := AnalyzeSceneScrimRegions(sc, c)
+			scrimMode := strProp(c.Props, "scrim", "auto")
+			DrawContrastScrim(dc, 0, 0, lc.W, lc.H, scrimMode, hasTop, hasBottom, hasCenter, opacity)
+		} else if radius > 0 {
 			dc.SetColor(ColorWithAlpha(plan.Palette.Border, 0.7*opacity))
 			dc.SetLineWidth(1.5 * lc.Scale)
 			dc.DrawRoundedRectangle(x, y, boxW, boxH, radius)
@@ -352,11 +518,15 @@ func drawVideoClip(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *SceneP
 		}
 	} else {
 		dc.SetColor(ColorWithAlpha(plan.Palette.Surface, opacity))
-		dc.DrawRoundedRectangle(x, y, boxW, boxH, radius)
+		dc.DrawRoundedRectangle(x, y, boxW, boxH, math.Max(0, radius))
 		dc.FillPreserve()
-		dc.SetColor(ColorWithAlpha(plan.Palette.Border, opacity))
-		dc.SetLineWidth(1.5 * lc.Scale)
-		dc.Stroke()
+		if !isBg {
+			dc.SetColor(ColorWithAlpha(plan.Palette.Border, opacity))
+			dc.SetLineWidth(1.5 * lc.Scale)
+			dc.Stroke()
+		} else {
+			dc.ClearPath()
+		}
 		face := lc.Fonts.Face(assets.FontJetBrainsRegular, 15*lc.Scale)
 		dc.SetFontFace(face)
 		dc.SetColor(ColorWithAlpha(plan.Palette.Muted, opacity))
@@ -381,6 +551,14 @@ func ClearRenderCaches() {
 
 	rasterAssetCache.Range(func(k, _ any) bool {
 		rasterAssetCache.Delete(k)
+		return true
+	})
+	mediaProbeCache.Range(func(k, _ any) bool {
+		mediaProbeCache.Delete(k)
+		return true
+	})
+	focalPointCache.Range(func(k, _ any) bool {
+		focalPointCache.Delete(k)
 		return true
 	})
 }
