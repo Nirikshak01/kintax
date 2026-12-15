@@ -19,12 +19,12 @@ var focalPointCache sync.Map // key: string -> [2]float64
 // using edge-gradient saliency, border-contrast separation, and portrait upper-bias.
 func DetectFocalPoint(img image.Image) (float64, float64) {
 	if img == nil {
-		return 0.5, 0.38
+		return 0.5, 0.35
 	}
 	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()
 	if w < 4 || h < 4 {
-		return 0.5, 0.38
+		return 0.5, 0.35
 	}
 
 	const grid = 48
@@ -100,7 +100,7 @@ func DetectFocalPoint(img image.Image) (float64, float64) {
 		sumY += cells[i].y * cells[i].s
 	}
 	if sumW <= 1e-6 {
-		return 0.5, 0.38
+		return 0.5, 0.35
 	}
 	fx := math.Max(0.10, math.Min(0.90, sumX/sumW))
 	fy := math.Max(0.10, math.Min(0.90, sumY/sumW))
@@ -112,14 +112,14 @@ func ResolveFocalPoint(c *openui.ComponentValue, cacheKey string, img image.Imag
 	hasManualX := false
 	hasManualY := false
 	fx := 0.5
-	fy := 0.38
+	fy := 0.35
 	if c != nil {
 		if v, ok := c.Props["focalX"]; ok && v != nil {
 			fx = motion.Clamp01(numProp(c.Props, "focalX", 0.5))
 			hasManualX = true
 		}
 		if v, ok := c.Props["focalY"]; ok && v != nil {
-			fy = motion.Clamp01(numProp(c.Props, "focalY", 0.38))
+			fy = motion.Clamp01(numProp(c.Props, "focalY", 0.35))
 			hasManualY = true
 		}
 	}
@@ -135,12 +135,12 @@ func ResolveFocalPoint(c *openui.ComponentValue, cacheKey string, img image.Imag
 			autoX, autoY = DetectFocalPoint(img)
 			focalPointCache.Store(cacheKey, [2]float64{autoX, autoY})
 		} else {
-			autoX, autoY = 0.5, 0.38
+			autoX, autoY = 0.5, 0.35
 		}
 	} else if img != nil {
 		autoX, autoY = DetectFocalPoint(img)
 	} else {
-		autoX, autoY = 0.5, 0.38
+		autoX, autoY = 0.5, 0.35
 	}
 	if !hasManualX {
 		fx = autoX

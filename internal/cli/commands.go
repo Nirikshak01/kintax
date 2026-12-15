@@ -121,27 +121,52 @@ func cmdDoctor(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 		"GROQ_API_KEY":       os.Getenv("GROQ_API_KEY") != "",
 	}
 
+	cfg, _ := config.Load()
+	ttsProv := "edge-tts"
+	transcribeProv := "estimated"
+	llmProv := "unconfigured"
+	if cfg != nil {
+		if cfg.TTSProvider != "" {
+			ttsProv = cfg.TTSProvider
+		}
+		if cfg.TranscribeProvider != "" {
+			transcribeProv = cfg.TranscribeProvider
+		}
+		if cfg.LLMProvider != "" {
+			llmProv = cfg.LLMProvider
+		}
+	}
+	embeddedFonts := []string{"Inter (400/600/700)", "Geist (400/700)", "JetBrains Mono (400/700)", "Instrument Serif (400)", "Doto (400/700)", "Oswald (400/700)"}
+
 	healthy := ffErr == nil && cacheErr == nil && fontErr == nil
 
 	if jsonMode {
 		writeJSON(stdout, map[string]any{
-			"ok":         healthy,
-			"ffmpeg":     ffmpegPath,
-			"ffprobe":    ffprobePath,
-			"espeak_ng":  espeakPath,
-			"cacheDir":   cacheDir,
-			"cacheOk":    cacheErr == nil,
-			"fontsOk":    fontErr == nil,
-			"configPath": cfgPath,
-			"configMode": cfgPerms,
-			"envKeysSet": envSet,
+			"ok":            healthy,
+			"version":       Version,
+			"ffmpeg":        ffmpegPath,
+			"ffprobe":       ffprobePath,
+			"espeak_ng":     espeakPath,
+			"cacheDir":      cacheDir,
+			"cacheOk":       cacheErr == nil,
+			"fontsOk":       fontErr == nil,
+			"embeddedFonts": embeddedFonts,
+			"ttsProvider":   ttsProv,
+			"transcribe":    transcribeProv,
+			"llmProvider":   llmProv,
+			"configPath":    cfgPath,
+			"configMode":    cfgPerms,
+			"envKeysSet":    envSet,
 		})
 	} else {
 		fmt.Fprintf(stdout, "kintax v%s diagnostics:\n", Version)
 		fmt.Fprintf(stdout, "  ffmpeg:     %s\n", statusPath(ffmpegPath, ffErr, true))
 		fmt.Fprintf(stdout, "  ffprobe:    %s\n", statusPath(ffprobePath, fpErr, false))
 		fmt.Fprintf(stdout, "  espeak-ng:  %s\n", statusPath(espeakPath, esErr, false))
-		fmt.Fprintf(stdout, "  fonts:      %s\n", okErr(fontErr, "embedded Inter + JetBrains Mono (OFL)"))
+		fmt.Fprintf(stdout, "  fonts:      %s\n", okErr(fontErr, "embedded SIL OFL: "+strings.Join(embeddedFonts, ", ")))
+		fmt.Fprintf(stdout, "  tts:        %s (supported: edge-tts, openai, openai-compat, elevenlabs, espeak-ng, none)\n", ttsProv)
+		fmt.Fprintf(stdout, "  transcribe: %s (supported: groq, openai, openai-compat, whisper.cpp, estimated)\n", transcribeProv)
+		fmt.Fprintf(stdout, "  llm:        %s\n", llmProv)
 		fmt.Fprintf(stdout, "  cache:      %s (%s)\n", cacheDir, okErr(cacheErr, "writable"))
 		fmt.Fprintf(stdout, "  config:     %s (mode %s)\n", cfgPath, cfgPerms)
 	}

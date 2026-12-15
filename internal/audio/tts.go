@@ -96,6 +96,7 @@ func SynthesizeTTS(text, voice string, speed float64, cfg *config.Config, cacheD
 			return nil, fmt.Errorf("strict-tts: edge-tts failed after 3 retries: %w", err)
 		}
 		if _, lpErr := exec.LookPath("espeak-ng"); lpErr == nil {
+			fmt.Fprintf(os.Stderr, "WARN: falling back to robotic espeak-ng TTS for %q (pass --strict-tts to fail fast)\n", text)
 			fallbackWav := filepath.Join(ttsDir, key+".espeak.wav")
 			if eRes, eErr := synthEspeak(text, "", speed, fallbackWav); eErr == nil {
 				return eRes, nil

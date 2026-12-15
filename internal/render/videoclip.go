@@ -153,14 +153,14 @@ func resolveVideoFocalPoint(c *openui.ComponentValue, src string, tSec float64) 
 	hasX := false
 	hasY := false
 	fx := 0.5
-	fy := 0.38
+	fy := 0.35
 	if c != nil {
 		if v, ok := c.Props["focalX"]; ok && v != nil {
 			fx = clamp01(numProp(c.Props, "focalX", 0.5))
 			hasX = true
 		}
 		if v, ok := c.Props["focalY"]; ok && v != nil {
-			fy = clamp01(numProp(c.Props, "focalY", 0.38))
+			fy = clamp01(numProp(c.Props, "focalY", 0.35))
 			hasY = true
 		}
 	}
@@ -198,7 +198,7 @@ func clamp01(v float64) float64 {
 func detectVideoSaliency(src string, tSec float64) (float64, float64) {
 	info := cachedProbeMedia(src)
 	if info == nil || !info.HasVideo || info.Width < 4 || info.Height < 4 {
-		return 0.5, 0.38
+		return 0.5, 0.35
 	}
 	pw := 120
 	ph := int(math.Round(float64(pw) * float64(info.Height) / float64(info.Width)))
@@ -220,7 +220,7 @@ func detectVideoSaliency(src string, tSec float64) (float64, float64) {
 	)
 	out, err := cmd.Output()
 	if err != nil || len(out) < pw*ph*4 {
-		return 0.5, 0.38
+		return 0.5, 0.35
 	}
 	img := &image.RGBA{
 		Pix:    out[:pw*ph*4],

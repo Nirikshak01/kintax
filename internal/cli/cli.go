@@ -19,7 +19,9 @@ import (
 	"github.com/Nirikshak01/kintax/internal/render"
 )
 
-const Version = "0.0.3"
+// Version is overridden at release build time via:
+// -ldflags "-X github.com/Nirikshak01/kintax/internal/cli.Version=<tag>"
+var Version = "0.2.0-dev"
 
 const Logo = `
  _  _____ _   _ _____  _    __  __

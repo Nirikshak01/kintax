@@ -587,16 +587,16 @@
       "attribution": "\"Clean Soul\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
     },
     {
-      "id": "3_am_west_end",
-      "name": "3 am West End",
+      "id": "lobby_time",
+      "name": "Lobby Time",
       "mood": "coding_lofi",
-      "bpm": null,
-      "duration": "4:51",
-      "url": "https://freepd.com/music/3%20am%20West%20End.mp3",
+      "bpm": 76,
+      "duration": "3:12",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Lobby%20Time.mp3",
       "starter_pack": true,
-      "license": "CC0-1.0",
-      "attribution_required": false,
-      "attribution": "\"3 am West End\" by statusq via FreePD.com (CC0 1.0 Public Domain)"
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "\"Lobby Time\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
     },
     {
       "id": "study_and_relax",

@@ -9,9 +9,9 @@ diag2 = Line(760, 640, 1160, 80, "#ff2d6e", 2.5, "round", 0.55, {prop: "trim", f
 star1 = Star(1060, 180, 48, 18, 10, "#facc15", null, 0, 0, 72, 0.95)
 glass1 = GlassRect(180, 150, 920, 420, 24, 20, "#0b0f1c", 0.42, 0.30, {prop: "scale", from: 0.92, to: 1.0, dur: 0.42, ease: "snappy"})
 tag1 = Pill("TOKYO // MOTION ENGINE", 640, 225, "#ff2d6e", "#ffffff", "mono", 14, 18, 7)
-slam1 = Text("SHIBUYA", 640, 330, "condensed", 112, "700", "#ffffff", 0.08, 1.0, "center", 0, 860, 1.0, [{prop: "dy", from: 48, to: 0, dur: 0.42, ease: "easeOutExpo"}, {prop: "op", from: 0, to: 1, dur: 0.25}])
-slam2 = Text("PULSE 01", 640, 445, "condensed", 96, "700", "#22d3ee", 0.12, 1.0, "center", 0, 860, 1.0, [{prop: "dy", from: 48, to: 0, dur: 0.45, delay: 0.14, ease: "overshoot"}, {prop: "op", from: 0, to: 1, dur: 0.25, delay: 0.14}])
-bar1 = Barcode(220, 495, 160, 40, "SHBY-2026", "#cbd5e1", true)
+slam1 = Text("SHIBUYA", 640, 322, "condensed", 112, "700", "#ffffff", 0.08, 1.0, "center", 0, 860, 1.0, [{prop: "dy", from: 48, to: 0, dur: 0.42, ease: "easeOutExpo"}, {prop: "op", from: 0, to: 1, dur: 0.25}])
+slam2 = Text("PULSE 01", 640, 428, "condensed", 92, "700", "#22d3ee", 0.12, 1.0, "center", 0, 860, 1.0, [{prop: "dy", from: 48, to: 0, dur: 0.45, delay: 0.14, ease: "overshoot"}, {prop: "op", from: 0, to: 1, dur: 0.25, delay: 0.14}])
+bar1 = Barcode(220, 512, 160, 38, "SHBY-2026", "#cbd5e1", true)
 boom1 = Sfx("dsp_sub_boom", 0.0, 0.85)
 hit1 = Sfx("dsp_bubble_pop", 0.14, 0.65)
 

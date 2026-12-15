@@ -42,7 +42,7 @@ func TestManifestLoadAndEmbeddedFonts(t *testing.T) {
 	defer fc.Close()
 	fc.SetOffline(true, t.TempDir())
 
-	for _, id := range []string{"inter", "geist-sans", "jetbrains-mono", "instrument-serif", "doto"} {
+	for _, id := range []string{"inter", "geist-sans", "jetbrains-mono", "instrument-serif", "doto", "oswald"} {
 		if f := fc.FaceByID(id, "400", 24); f == nil {
 			t.Fatalf("embedded starter font %s (400) returned nil", id)
 		}
@@ -111,5 +111,39 @@ func TestPullAndExtractZipMockServer(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dest, "sfx", "pop.ogg")); err != nil {
 		t.Fatalf("expected extracted sfx/pop.ogg: %v", err)
+	}
+}
+
+func TestDownloadFileResumeAndRetry(t *testing.T) {
+	payload := []byte("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+	attempts := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		attempts++
+		rng := r.Header.Get("Range")
+		if rng == "bytes=10-" {
+			rw.Header().Set("Content-Range", "bytes 10-35/36")
+			rw.WriteHeader(http.StatusPartialContent)
+			_, _ = rw.Write(payload[10:])
+			return
+		}
+		_, _ = rw.Write(payload)
+	}))
+	defer srv.Close()
+
+	dest := filepath.Join(t.TempDir(), "resumed.bin")
+	// Seed partial .part file with first 10 bytes
+	if err := os.WriteFile(dest+".part", payload[:10], 0644); err != nil {
+		t.Fatal(err)
+	}
+	n, err := downloadFileCached(srv.URL+"/resumed.bin", dest)
+	if err != nil {
+		t.Fatalf("downloadFileCached resume: %v", err)
+	}
+	if n != int64(len(payload)) {
+		t.Fatalf("expected %d bytes, got %d", len(payload), n)
+	}
+	got, err := os.ReadFile(dest)
+	if err != nil || !bytes.Equal(got, payload) {
+		t.Fatalf("resumed content mismatch: got=%q err=%v", string(got), err)
 	}
 }

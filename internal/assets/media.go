@@ -29,7 +29,7 @@ type AssetCredit struct {
 	Attribution string
 }
 
-var httpClient = &http.Client{Timeout: 8 * time.Second}
+var httpClient = &http.Client{Timeout: 30 * time.Second}
 
 // ResolveIcon loads an Iconify SVG from cache or fetches https://api.iconify.design/{prefix}/{name}.svg.
 func ResolveIcon(name, cacheDir string) ([]byte, *AssetCredit, error) {

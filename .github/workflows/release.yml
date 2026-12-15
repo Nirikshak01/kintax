@@ -29,7 +29,7 @@ jobs:
             GOARCH="${target#*/}"
             STAGE="dist/stage_${GOOS}_${GOARCH}"
             mkdir -p "$STAGE"
-            CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -trimpath -ldflags="-s -w" -o "$STAGE/kintax" ./cmd/kintax
+            CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -trimpath -ldflags="-s -w -X github.com/Nirikshak01/kintax/internal/cli.Version=${TAG#v}" -o "$STAGE/kintax" ./cmd/kintax
             cp LICENSE README.md "$STAGE/"
             ARCHIVE="kintax_${TAG}_${GOOS}_${GOARCH}.tar.gz"
             tar -C "$STAGE" -czf "dist/$ARCHIVE" kintax LICENSE README.md

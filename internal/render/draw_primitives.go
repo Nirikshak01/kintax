@@ -891,11 +891,15 @@ func maxAnimatedTracking(raw any, base float64) float64 {
 	maxT := base
 	checkObj := func(m map[string]any) {
 		if prop, _ := m["prop"].(string); strings.EqualFold(strings.TrimSpace(prop), "tracking") {
-			if f, ok := m["from"].(float64); ok && f > maxT {
-				maxT = f
+			if _, ok := m["from"]; ok {
+				if f := numProp(m, "from", maxT); f > maxT {
+					maxT = f
+				}
 			}
-			if t, ok := m["to"].(float64); ok && t > maxT {
-				maxT = t
+			if _, ok := m["to"]; ok {
+				if t := numProp(m, "to", maxT); t > maxT {
+					maxT = t
+				}
 			}
 		}
 	}

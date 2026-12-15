@@ -13,7 +13,14 @@ import (
 	"time"
 )
 
-var pullHTTPClient = &http.Client{Timeout: 60 * time.Second}
+var pullHTTPClient = &http.Client{
+	Timeout: 180 * time.Second,
+	Transport: &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		ResponseHeaderTimeout: 30 * time.Second,
+		IdleConnTimeout:       90 * time.Second,
+	},
+}
 
 // PullOptions configures which manifest assets to download and cache.
 type PullOptions struct {
@@ -283,42 +290,91 @@ func downloadFileCached(url, destPath string) (int64, error) {
 	if url == "" {
 		return 0, fmt.Errorf("empty url")
 	}
-	req, err := http.NewRequest(http.MethodGet, url, nil)
-	if err != nil {
-		return 0, err
-	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; kintax/0.0.2; +https://github.com/Nirikshak01/kintax)")
-	resp, err := pullHTTPClient.Do(req)
-	if err != nil {
-		return 0, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode >= 300 {
-		return 0, fmt.Errorf("HTTP %d", resp.StatusCode)
-	}
 	if err := os.MkdirAll(filepath.Dir(destPath), 0755); err != nil {
 		return 0, err
 	}
-	tmp := destPath + ".tmp"
-	f, err := os.Create(tmp)
-	if err != nil {
-		return 0, err
+	partPath := destPath + ".part"
+	var lastErr error
+	backoffs := []time.Duration{time.Second, 2 * time.Second, 4 * time.Second}
+
+	for attempt := 0; attempt < 3; attempt++ {
+		if attempt > 0 {
+			time.Sleep(backoffs[attempt-1])
+		}
+		var offset int64
+		if st, err := os.Stat(partPath); err == nil && st.Size() > 0 {
+			offset = st.Size()
+		}
+		req, err := http.NewRequest(http.MethodGet, url, nil)
+		if err != nil {
+			return 0, err
+		}
+		req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; kintax/0.2.0; +https://github.com/Nirikshak01/kintax)")
+		if offset > 0 {
+			req.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))
+		}
+		resp, err := pullHTTPClient.Do(req)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+
+		if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable && offset > 0 {
+			resp.Body.Close()
+			if err := os.Rename(partPath, destPath); err == nil {
+				return offset, nil
+			}
+			_ = os.Remove(partPath)
+			continue
+		}
+		if resp.StatusCode >= 300 {
+			lastErr = fmt.Errorf("HTTP %d", resp.StatusCode)
+			resp.Body.Close()
+			if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone {
+				break
+			}
+			continue
+		}
+
+		var f *os.File
+		var openErr error
+		var startBytes int64
+		if resp.StatusCode == http.StatusPartialContent && offset > 0 {
+			f, openErr = os.OpenFile(partPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+			startBytes = offset
+		} else {
+			f, openErr = os.Create(partPath)
+		}
+		if openErr != nil {
+			resp.Body.Close()
+			return 0, openErr
+		}
+
+		n, copyErr := io.Copy(f, io.LimitReader(resp.Body, 128*1024*1024))
+		closeErr := f.Close()
+		resp.Body.Close()
+		if copyErr != nil {
+			// Keep .part file so next retry resumes cleanly via Range
+			lastErr = copyErr
+			continue
+		}
+		if closeErr != nil {
+			lastErr = closeErr
+			continue
+		}
+		total := startBytes + n
+		if total <= 0 {
+			_ = os.Remove(partPath)
+			lastErr = fmt.Errorf("empty response body")
+			continue
+		}
+		if err := os.Rename(partPath, destPath); err != nil {
+			_ = os.Remove(partPath)
+			return 0, err
+		}
+		return total, nil
 	}
-	n, copyErr := io.Copy(f, io.LimitReader(resp.Body, 128*1024*1024))
-	closeErr := f.Close()
-	if copyErr != nil {
-		_ = os.Remove(tmp)
-		return 0, copyErr
-	}
-	if closeErr != nil {
-		_ = os.Remove(tmp)
-		return 0, closeErr
-	}
-	if err := os.Rename(tmp, destPath); err != nil {
-		_ = os.Remove(tmp)
-		return 0, err
-	}
-	return n, nil
+	return 0, lastErr
 }
 
 func pullAndExtractZip(url, destDir string) (int64, error) {
