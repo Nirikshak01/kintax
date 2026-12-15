@@ -20,6 +20,7 @@ type PlanOptions struct {
 	Aspect  string
 	Theme   string
 	Offline bool
+	Source  string
 }
 
 // VideoPlan is the resolved deterministic timeline ready to render.
@@ -37,6 +38,9 @@ type VideoPlan struct {
 	ProgramHash   string
 	Music         *BgmPlan
 	Scenes        []ScenePlan
+	MuteSFX       bool
+	BaseState     map[string]any
+	ParsedStmts   []*openui.Statement
 }
 
 // CameraFocusPlan zooms the camera toward TargetID during [StartSec, EndSec].
@@ -100,6 +104,8 @@ type ScenePlan struct {
 	Voices        []VoicePlan
 	Sfx           []SfxPlan
 	CaptionCues   []CaptionWord
+	MuteSFX       bool
+	IsReactive    bool
 }
 
 // ResolveDimensions returns pixel width and height for an aspect ratio and resolution tier.
@@ -167,6 +173,7 @@ func BuildPlan(res *openui.EvalResult, opts PlanOptions) (*VideoPlan, error) {
 		ThemeName: palette.Name,
 		Grain:     grain,
 		Offline:   opts.Offline,
+		MuteSFX:   boolProp(props, "muteSfx", false),
 		Palette:   palette,
 	}
 
@@ -205,6 +212,10 @@ func BuildPlan(res *openui.EvalResult, opts PlanOptions) (*VideoPlan, error) {
 	hSum := sha256.Sum256(append(hashInput, []byte(fmt.Sprintf("|%dx%d@%d", w, h, fps))...))
 	plan.ProgramHash = hex.EncodeToString(hSum[:12])
 
+	if opts.Source != "" {
+		AttachSource(plan, opts.Source, res)
+	}
+
 	return plan, nil
 }
 
@@ -228,6 +239,7 @@ func buildScenePlan(idx int, sc *openui.ComponentValue, startSec float64, vp *Vi
 		DesignW:       numProp(props, "designW", 0),
 		DesignH:       numProp(props, "designH", 0),
 		DesignFit:     strProp(props, "designFit", "fit"),
+		MuteSFX:       boolProp(props, "muteSfx", false),
 	}
 
 	children, _ := props["children"].([]any)

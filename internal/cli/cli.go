@@ -586,6 +586,9 @@ func loadAndPlan(inPath string, opts render.PlanOptions, jsonMode bool, stdout, 
 		}
 		return nil, res, 1
 	}
+	if opts.Source == "" {
+		opts.Source = string(data)
+	}
 	plan, err := render.BuildPlan(res, opts)
 	if err != nil {
 		return nil, res, emitErr(jsonMode, stdout, stderr, cmdName, err, 1)

@@ -70,7 +70,17 @@ func RenderSceneFrame(plan *VideoPlan, sc *ScenePlan, localT float64, fonts *ass
 
 	lc := NewLayoutContext(plan.Width, plan.Height, fonts)
 	lc.Fonts.SetOffline(plan.Offline, DefaultCacheDir())
-	placed := lc.LayoutSceneVisuals(sc.Visuals, sc.Layout)
+	visuals := sc.Visuals
+	if sc.IsReactive && len(plan.ParsedStmts) > 0 {
+		visuals, _ = evalSceneVisualsAt(plan, *sc, localT)
+	}
+	placed := lc.LayoutSceneVisuals(visuals, sc.Layout)
+	boxes := make(map[string]Rect, len(placed))
+	for _, item := range placed {
+		if item.Comp != nil && item.Comp.ID != "" {
+			boxes[item.Comp.ID] = item.Box
+		}
+	}
 	dt := resolveDesignTransform(plan, sc, lc)
 
 	// Apply scene-level camera transform + CameraFocus targets around placed boxes.
@@ -87,7 +97,7 @@ func RenderSceneFrame(plan *VideoPlan, sc *ScenePlan, localT float64, fonts *ass
 			if isGraphicPrimitiveType(item.Comp.Type) {
 				drawGraphicPrimitive(dc, lc, plan, sc, dt, item.Comp, localT, 0)
 			} else {
-				drawComponent(dc, lc, plan, sc, item, localT)
+				drawComponentWithBoxes(dc, lc, plan, sc, item, localT, boxes)
 			}
 		}
 	}
@@ -97,13 +107,13 @@ func RenderSceneFrame(plan *VideoPlan, sc *ScenePlan, localT float64, fonts *ass
 			if isGraphicPrimitiveType(t) {
 				drawGraphicPrimitive(dc, lc, plan, sc, dt, item.Comp, localT, 0)
 			} else {
-				drawComponent(dc, lc, plan, sc, item, localT)
+				drawComponentWithBoxes(dc, lc, plan, sc, item, localT, boxes)
 			}
 		}
 	}
 	for _, item := range placed {
 		if isOverlayLayerType(item.Comp.Type) {
-			drawComponent(dc, lc, plan, sc, item, localT)
+			drawComponentWithBoxes(dc, lc, plan, sc, item, localT, boxes)
 		}
 	}
 	if dt.Clip {
@@ -118,7 +128,7 @@ func RenderSceneFrame(plan *VideoPlan, sc *ScenePlan, localT float64, fonts *ass
 
 func isOverlayLayerType(t string) bool {
 	switch t {
-	case "LowerThird", "Captions", "Cursor", "Annotate", "ZoomLens":
+	case "LowerThird", "Captions", "Cursor", "Annotate", "ZoomLens", "Popover", "Connector":
 		return true
 	}
 	return false
@@ -322,17 +332,29 @@ func blendImages(dst, a, b *image.RGBA, alpha float64) {
 }
 
 func drawComponent(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePlan, item PlacedComponent, localT float64) {
+	drawComponentWithBoxes(dc, lc, plan, sc, item, localT, nil)
+}
+
+func drawComponentWithBoxes(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePlan, item PlacedComponent, localT float64, boxes map[string]Rect) {
 	c := item.Comp
 	delay := numProp(c.Props, "delay", item.DefaultDelay)
-	if localT < delay {
-		return
+	switch c.Type {
+	case "WorldCamera", "Marquee", "TextAnimator", "Connector", "Popover", "CardStack", "Slider", "Toggle", "Checkbox", "ChipGroup":
+		// Handle internal delay/stagger per component without dropping frame.
+	default:
+		if localT < delay {
+			return
+		}
 	}
 	anim := strProp(c.Props, "animation", "snappy")
 	animT := motion.Progress(localT, delay, 0.52)
 	eased := motion.Ease(anim, animT)
 
 	// Subtle continuous idle float/breathe on foreground elements so frames never freeze statically
-	isStaticOverlay := item.Anchor == "bg" || isOverlayLayerType(c.Type) || c.Type == "GridPulse" || c.Type == "VideoClip" || c.Type == "Image"
+	isStaticOverlay := item.Anchor == "bg" || isOverlayLayerType(c.Type) ||
+		c.Type == "GridPulse" || c.Type == "VideoClip" || c.Type == "Image" ||
+		c.Type == "WorldCamera" || c.Type == "Marquee" || c.Type == "TextAnimator" ||
+		c.Type == "Slider" || c.Type == "Toggle" || c.Type == "Checkbox" || c.Type == "ChipGroup" || c.Type == "CardStack"
 	idlePush := false
 	if !isStaticOverlay && animT > 0.75 && strProp(c.Props, "idle", "auto") != "none" {
 		dc.Push()
@@ -477,6 +499,26 @@ func drawComponent(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *SceneP
 		drawDeviceFrame(dc, lc, plan, sc, item, localT, anim, animT, eased)
 	case "MotionCard":
 		drawMotionCard(dc, lc, plan, item, localT, anim, animT, eased)
+	case "TextAnimator":
+		drawTextAnimator(dc, lc, plan, sc, item, localT)
+	case "Marquee":
+		drawMarquee(dc, lc, plan, sc, item, localT)
+	case "Slider":
+		drawSlider(dc, lc, plan, sc, item, localT, boxes)
+	case "Toggle":
+		drawToggle(dc, lc, plan, sc, item, localT, boxes)
+	case "Checkbox":
+		drawCheckbox(dc, lc, plan, sc, item, localT, boxes)
+	case "ChipGroup":
+		drawChipGroup(dc, lc, plan, sc, item, localT, boxes)
+	case "Popover":
+		drawPopover(dc, lc, plan, sc, item, localT, boxes)
+	case "CardStack":
+		drawCardStack(dc, lc, plan, sc, item, localT, boxes)
+	case "Connector":
+		drawConnector(dc, lc, plan, sc, item, localT, boxes)
+	case "WorldCamera":
+		drawWorldCamera(dc, lc, plan, sc, item, localT)
 	default:
 		drawFallbackBox(dc, lc, plan, item, eased)
 	}

@@ -597,14 +597,31 @@ func (lc LayoutContext) estimateComponentHeight(c *openui.ComponentValue, maxW, 
 		return math.Min(maxH, sz+16*lc.Scale)
 	case "BigStat", "Counter", "Odometer", "WordMorph":
 		return math.Min(maxH, 185*lc.Scale)
-	case "KineticText", "TypewriterText", "WordHighlight", "MaskText", "CipherText", "MarkerHighlight":
+	case "KineticText", "TypewriterText", "WordHighlight", "MaskText", "CipherText", "MarkerHighlight", "TextAnimator":
 		text := strProp(c.Props, "text", "")
 		tier := strProp(c.Props, "size", "xl")
+		if tier == "auto" {
+			tier = "2xl"
+		}
 		if c.Type == "TypewriterText" && strProp(c.Props, "size", "") == "" {
 			tier = "lg"
 		}
 		ft := lc.FitText(text, assets.FontInterBold, lc.FontSizePixels(tier), 18*lc.Scale, maxW*0.92, maxH*0.85)
 		return math.Min(maxH, ft.TotalH+28*lc.Scale)
+	case "Slider":
+		return math.Min(maxH, 102*lc.Scale)
+	case "Toggle":
+		return math.Min(maxH, 82*lc.Scale)
+	case "Checkbox":
+		return math.Min(maxH, 74*lc.Scale)
+	case "ChipGroup":
+		return math.Min(maxH, 68*lc.Scale)
+	case "Marquee":
+		return math.Min(maxH, 56*lc.Scale)
+	case "CardStack":
+		return math.Min(maxH, 240*lc.Scale)
+	case "WorldCamera":
+		return lc.H
 	case "BulletList":
 		items, _ := c.Props["items"].([]any)
 		return math.Min(maxH, float64(len(items)*48+64)*lc.Scale)

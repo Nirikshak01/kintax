@@ -173,8 +173,8 @@ func PrepareAudioAndCredits(plan *VideoPlan, cfg *config.Config, cacheDir string
 			credits = append(credits, cr)
 		}
 
-		// Automatic matching SFX for non-cut scene transitions
-		if sIdx > 0 && !hasIntroSFX && sc.Transition != "" && sc.Transition != "cut" {
+		// Automatic matching SFX for non-cut scene transitions (mutable via muteSfx)
+		if !plan.MuteSFX && !sc.MuteSFX && sIdx > 0 && !hasIntroSFX && sc.Transition != "" && sc.Transition != "cut" {
 			transSound := transitionSFXName(sc.Transition)
 			if transSound != "" {
 				ev, cr := resolveSFXEvent(transSound, sc.StartSec, 0.48, cacheDir, plan.Offline, true)
@@ -183,12 +183,14 @@ func PrepareAudioAndCredits(plan *VideoPlan, cfg *config.Config, cacheDir string
 			}
 		}
 
-		// Auto-triggered SFX from Cursor clicks & typing components
-		autoSFX := collectAutoComponentSFX(sc)
-		for _, rawEv := range autoSFX {
-			ev, cr := resolveSFXEvent(rawEv.Sound, rawEv.StartSec, rawEv.Volume, cacheDir, plan.Offline, true)
-			sfxEvents = append(sfxEvents, ev)
-			credits = append(credits, cr)
+		// Auto-triggered SFX from Cursor clicks & typing components (mutable via muteSfx)
+		if !plan.MuteSFX && !sc.MuteSFX {
+			autoSFX := collectAutoComponentSFX(sc)
+			for _, rawEv := range autoSFX {
+				ev, cr := resolveSFXEvent(rawEv.Sound, rawEv.StartSec, rawEv.Volume, cacheDir, plan.Offline, true)
+				sfxEvents = append(sfxEvents, ev)
+				credits = append(credits, cr)
+			}
 		}
 
 		// Collect visual asset credits (Icon, Emoji, Image, VideoClip) + VideoClip audio streams
@@ -512,16 +514,20 @@ func transitionSFXName(transition string) string {
 	switch strings.ToLower(strings.TrimSpace(transition)) {
 	case "whip-pan":
 		return "whoosh_fast_air"
-	case "zoom-through", "zoom-in", "zoom-out":
-		return "dsp_sub_boom"
-	case "mask-wipe", "wipe-left", "wipe-right", "wipe-diagonal":
-		return "dsp_air_whoosh"
+	case "zoom-through":
+		return "impact_sub_boom"
+	case "mask-wipe":
+		return "transition_soft_slide"
 	case "match-cut":
-		return "dsp_bubble_pop"
+		return "ui_pop_button"
+	case "zoom-in", "zoom-out":
+		return "impact_sub_boom"
+	case "wipe-left", "wipe-right", "wipe-diagonal":
+		return "whoosh_fast_air"
 	case "blur-cut", "rack-focus":
 		return "whoosh_deep_warm"
 	case "fade", "slide-up", "slide-left":
-		return "dsp_air_whoosh"
+		return "transition_soft_slide"
 	default:
 		return ""
 	}

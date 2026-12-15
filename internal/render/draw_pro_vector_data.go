@@ -554,6 +554,9 @@ func drawOdometer(dc *gg.Context, lc LayoutContext, plan *VideoPlan, item Placed
 	delay := numProp(c.Props, "delay", 0.0)
 
 	p := motion.Ease("ease-out-expo", motion.Progress(localT, delay, 1.25))
+	if strings.EqualFold(anim, "none") {
+		p = 1.0
+	}
 	val := target * p
 	var formatted string
 	if decimals > 0 {

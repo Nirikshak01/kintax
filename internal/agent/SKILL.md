@@ -1,9 +1,9 @@
 ---
 name: kintax
-description: Director-grade skill to plan, discover assets, validate, inspect contact sheets, edit user video/images, and render OpenUI Lang 1.0 motion graphics & hybrid videos with kintax v0.1.0.
+description: Director-grade skill to plan, discover assets, validate, inspect contact sheets, edit user video/images, and render reactive OpenUI Lang 1.0 motion graphics & hybrid videos with kintax v0.2.0.
 ---
 
-# KINTAX (`kintax` v0.1.0) AI Director Playbook
+# KINTAX (`kintax` v0.2.0) AI Director Playbook
 
 Use `kintax` to generate, edit, and render deterministic OpenUI Lang 1.0 `.oui` motion-graphics and hybrid video projects into broadcast-grade MP4 (`-14 LUFS`, 48kHz stereo audio, `CREDITS.txt`) — pure Go, zero Chromium/Node.
 
@@ -75,9 +75,23 @@ When the user supplies `.mp4/.mov/.webm` screen recordings, `.png/.jpg` photos/s
 - **8 Fillable Scene Templates** (`kintax new <file.oui> --template <name>`, each tested in `16:9` & `9:16`):
   `hook`, `video-title`, `photo-story`, `stat-reveal`, `comparison`, `quote`, `code-demo`, `outro`
 - **Text Presets** (`KineticText` / `MaskText` / `TypewriterText` / `MarkerHighlight` / `Odometer`): `word-rise`, `masked-reveal`, `type`, `highlight-sweep`, `kinetic-stack`, `number-roll`.
-- **Transitions (auto-paired with SFX)**: `whip-pan`, `zoom-through`, `mask-wipe`, `match-cut`, `blur-cut`, `rack-focus`, `wipe-diagonal`, `fade`, `slide-up`, `slide-left`.
+- **Transitions (auto-paired with CC0 SFX, mute via `muteSfx=true`)**: `whip-pan` (`whoosh_fast_air`), `zoom-through` (`impact_sub_boom`), `mask-wipe` (`transition_soft_slide`), `match-cut` (`ui_pop_button`), `blur-cut`, `rack-focus`, `wipe-diagonal`, `fade`, `slide-up`, `slide-left`.
 - **MotionCard Archetypes**: `MotionCard("title"|"quote"|"stat"|"profile"|"product"|"social", title*, subtitle?, body?, meta?, avatar?, media?, anchor?, animation?, delay?, accent?)`
-- **Timeline/Audio**: `Video(scenes*, music?, aspect?, fps?, accent?, bg?, theme?, grain?)`, `Scene(children*, duration?, transition?, camera?, bg?, layout?, designW?, designH?, designFit?)`, `Bgm(track*, volume?, fadeIn?, fadeOut?)`, `Voice(text*, voice?, speed?, volume?, pause?)`, `Sfx(sound*, at?, volume?)`
+- **Reactive State & `@` Timeline Functions**:
+  - Use OpenUI 1.0 `$var = defaultVal` declarations + `bind="varName"` on `Slider`, `Toggle`, and `Checkbox`.
+  - Use `@t()`, `@dur()`, `@progress(t, delay?, dur?)`, `@lerp(a, b, p)`, `@ease(preset, p)`, `@spring(p, stiffness?, damping?)`, `@clamp(v, lo?, hi?)`, `@fmt(pattern, val)` to animate control values and drive live downstream `Odometer`, `BigStat`, `BarChart`, `LineChart`, and `Text` on every frame.
+- **10 Reactive UI, Kinetic Type & Camera Components**:
+  - `TextAnimator(text*, mode?, stagger?, anchor?, size?, anim?, color?, ...)` (`mode="glyph|word|line"`, `stagger=0.04..0.10`, `size="auto"` edge-to-edge display fit, constant line-count lock)
+  - `Marquee(items*, speed?, direction?, anchor?, color?, bg?, size?, gap?, separator?, rot?, font?)`
+  - `Slider(label*, value*, min?, max?, unit?, bind?, anchor?, accent?, x?, y?, w?, delay?)`
+  - `Toggle(label*, checked*, bind?, anchor?, accent?, subtitle?, x?, y?, w?, delay?)`
+  - `Checkbox(label*, checked*, bind?, anchor?, accent?, subtitle?, x?, y?, w?, delay?)`
+  - `ChipGroup(chips*, active?, anchor?, accent?, x?, y?, w?, delay?, anim?)`
+  - `Popover(title*, body*, target?, placement?, badge?, anchor?, accent?, x?, y?, w?, delay?, anim?)`
+  - `CardStack(cards*, activeIndex?, anchor?, x?, y?, w?, h?, delay?)`
+  - `Connector(from*, to*, label?, color?, curve?, dashed?, arrow?, delay?, dur?, strokeW?)`
+  - `WorldCamera(children*, keyframes*, worldW?, worldH?, bg?, grid?, gridColor?, gridSpacing?)`
+- **Timeline/Audio**: `Video(scenes*, music?, aspect?, fps?, accent?, bg?, theme?, grain?, muteSfx?)`, `Scene(children*, duration?, transition?, camera?, bg?, layout?, designW?, designH?, designFit?, muteSfx?)`, `Bgm(track*, volume?, fadeIn?, fadeOut?)`, `Voice(text*, voice?, speed?, volume?, pause?)`, `Sfx(sound*, at?, volume?)`
 - **17 Graphic Primitives & Compositor**: `DefGrad`, `MeshBg`, `PatternRect`, `GlassRect`, `Frame`, `Pill`, `Divider`, `Barcode`, `Group`, `Rect`, `Circle`, `Ellipse`, `Star`, `Polygon`, `Line`, `Path`, `Text`
 - **24 Core Visuals**: `KineticText`, `TypewriterText`, `WordHighlight`, `Captions`, `LowerThird`, `BulletList`, `BigStat`, `Counter`, `Badge`, `CodeBlock`, `TerminalWindow`, `BrowserFrame`, `PhoneMockup`, `Card`, `ChatBubble`, `Keycap`, `Cursor`, `BarChart`, `LineChart`, `Icon`, `Emoji`, `Image`, `UnderlineDraw`, `GridPulse`
 - **19 Studio Pro & Media**: `VideoClip`, `MotionCard`, `CameraFocus`, `MaskText`, `CipherText`, `MarkerHighlight`, `WordMorph`, `PathDraw`, `Annotate`, `NodeGraph`, `Odometer`, `AreaChart`, `DonutChart`, `SplitBar`, `BentoGrid`, `CodeDiff`, `CompareSlider`, `ZoomLens`, `DeviceFrame`

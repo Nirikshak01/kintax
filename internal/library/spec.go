@@ -1,6 +1,8 @@
 package library
 
 import (
+	"sync"
+
 	"github.com/Nirikshak01/kintax/internal/openui"
 )
 
@@ -158,9 +160,16 @@ func BuildSpec() *openui.LibrarySpec {
 			{"bg", str()},
 			{"theme", enumStr("linear-dark", "nothing-light", "anthropic-editorial", "swiss-bold", "terminal-mono", "dark", "light")},
 			{"grain", boolN()},
+			{"muteSfx", boolN()},
 		},
 		[]string{"scenes"},
 	)
+
+	for _, name := range Phase2ComponentNames {
+		ref := &openui.SchemaNode{Ref: "#/$defs/" + name}
+		visualRefs = append(visualRefs, ref)
+		sceneChildRefs = append(sceneChildRefs, ref)
+	}
 
 	addComp("Scene", "A timed scene containing visual elements, optional voiceover, and sound effects.",
 		[][2]any{
@@ -173,6 +182,7 @@ func BuildSpec() *openui.LibrarySpec {
 			{"designW", num()},
 			{"designH", num()},
 			{"designFit", enumStr("fit", "cover", "letterbox")},
+			{"muteSfx", boolN()},
 		},
 		[]string{"children"},
 	)
@@ -1052,15 +1062,246 @@ func BuildSpec() *openui.LibrarySpec {
 		[]string{"text", "x", "y"},
 	)
 
+	// Phase 2: Kinetic Typography, Light+Dark UI Controls & WorldCamera
+	addComp("TextAnimator", "Staggered kinetic text animator (glyph|word|line, 40-100ms stagger, auto edge-to-edge display fit, constant line-count wrap).",
+		[][2]any{
+			{"text", str()},
+			{"mode", enumStr("glyph", "word", "line")},
+			{"stagger", num()},
+			{"anchor", anchorSchema()},
+			{"size", anyOf(sizeSchema(), num(), enumStr("auto"))},
+			{"anim", enumStr("rise", "pop", "slide-left", "slide-right", "mask-up", "fade", "drop", "flip")},
+			{"color", str()},
+			{"x", num()},
+			{"y", num()},
+			{"rot", num()},
+			{"scale", num()},
+			{"op", num()},
+			{"delay", num()},
+			{"dur", num()},
+			{"maxW", num()},
+			{"tracking", num()},
+			{"font", enumStr("sans", "condensed", "mono", "serif", "doto")},
+			{"weight", enumStr("400", "600", "700")},
+			{"align", enumStr("left", "center", "right")},
+		},
+		[]string{"text"},
+	)
+
+	addComp("Marquee", "Seamless infinite horizontal ticker ribbon for slogans, stats, and logos.",
+		[][2]any{
+			{"items", anyOf(arrOf(str()), str())},
+			{"speed", num()},
+			{"direction", enumStr("left", "right")},
+			{"anchor", anchorSchema()},
+			{"color", str()},
+			{"bg", str()},
+			{"size", num()},
+			{"gap", num()},
+			{"separator", str()},
+			{"rot", num()},
+			{"font", enumStr("sans", "condensed", "mono", "serif", "doto")},
+			{"y", num()},
+			{"op", num()},
+		},
+		[]string{"items"},
+	)
+
+	addComp("Slider", "Interactive/animated UI slider that can bind its live value to a $variable.",
+		[][2]any{
+			{"label", str()},
+			{"value", num()},
+			{"min", num()},
+			{"max", num()},
+			{"unit", str()},
+			{"bind", str()},
+			{"anchor", anchorSchema()},
+			{"accent", str()},
+			{"x", num()},
+			{"y", num()},
+			{"w", num()},
+			{"delay", num()},
+		},
+		[]string{"label", "value"},
+	)
+
+	addComp("Toggle", "Crisp Light/Dark switch toggle that can bind its boolean state to a $variable.",
+		[][2]any{
+			{"label", str()},
+			{"checked", boolN()},
+			{"bind", str()},
+			{"anchor", anchorSchema()},
+			{"accent", str()},
+			{"subtitle", str()},
+			{"x", num()},
+			{"y", num()},
+			{"w", num()},
+			{"delay", num()},
+		},
+		[]string{"label", "checked"},
+	)
+
+	addComp("Checkbox", "Crisp Light/Dark checkbox row that can bind its boolean state to a $variable.",
+		[][2]any{
+			{"label", str()},
+			{"checked", boolN()},
+			{"bind", str()},
+			{"anchor", anchorSchema()},
+			{"accent", str()},
+			{"subtitle", str()},
+			{"x", num()},
+			{"y", num()},
+			{"w", num()},
+			{"delay", num()},
+		},
+		[]string{"label", "checked"},
+	)
+
+	addComp("ChipGroup", "Selectable pill filter group for tags, modes, and controls.",
+		[][2]any{
+			{"chips", arrOf(str())},
+			{"active", anyOf(str(), num(), arrOf(str()))},
+			{"anchor", anchorSchema()},
+			{"accent", str()},
+			{"x", num()},
+			{"y", num()},
+			{"w", num()},
+			{"delay", num()},
+			{"anim", animSchema()},
+		},
+		[]string{"chips"},
+	)
+
+	addComp("Popover", "Floating callout card with directional arrow pointing toward a target component or anchor.",
+		[][2]any{
+			{"title", str()},
+			{"body", str()},
+			{"target", str()},
+			{"placement", enumStr("top", "bottom", "left", "right", "auto")},
+			{"badge", str()},
+			{"anchor", anchorSchema()},
+			{"accent", str()},
+			{"x", num()},
+			{"y", num()},
+			{"w", num()},
+			{"delay", num()},
+			{"anim", animSchema()},
+		},
+		[]string{"title", "body"},
+	)
+
+	stackCardItem := &openui.SchemaNode{
+		AnyOf: []*openui.SchemaNode{
+			str(),
+			{
+				Type: "object",
+				Properties: openui.NewOrderedMap[*openui.SchemaNode](),
+			},
+		},
+	}
+	stackCardItem.AnyOf[1].Properties.Set("title", str())
+	stackCardItem.AnyOf[1].Properties.Set("subtitle", str())
+	stackCardItem.AnyOf[1].Properties.Set("tag", str())
+	stackCardItem.AnyOf[1].Properties.Set("value", str())
+	stackCardItem.AnyOf[1].Properties.Set("accent", str())
+
+	addComp("CardStack", "Layered 3-card fan/deck highlighting activeIndex smoothly across time.",
+		[][2]any{
+			{"cards", arrOf(stackCardItem)},
+			{"activeIndex", num()},
+			{"anchor", anchorSchema()},
+			{"x", num()},
+			{"y", num()},
+			{"w", num()},
+			{"h", num()},
+			{"delay", num()},
+		},
+		[]string{"cards"},
+	)
+
+	addComp("Connector", "Curved animated cubic-bezier connector arrow linking two component IDs.",
+		[][2]any{
+			{"from", str()},
+			{"to", str()},
+			{"label", str()},
+			{"color", str()},
+			{"curve", num()},
+			{"dashed", boolN()},
+			{"arrow", boolN()},
+			{"delay", num()},
+			{"dur", num()},
+			{"strokeW", num()},
+		},
+		[]string{"from", "to"},
+	)
+
+	camKFProps := openui.NewOrderedMap[*openui.SchemaNode]()
+	camKFProps.Set("at", num())
+	camKFProps.Set("x", num())
+	camKFProps.Set("y", num())
+	camKFProps.Set("zoom", num())
+	camKFProps.Set("ease", enumStr("linear", "snappy", "smooth", "cinematic", "easeOutExpo", "easeInOutQuart"))
+	addComp("WorldCamera", "Continuous virtual canvas camera panning/zooming smoothly across beats without cuts.",
+		[][2]any{
+			{"children", arrOf(&openui.SchemaNode{AnyOf: sceneChildRefs})},
+			{"keyframes", arrOf(&openui.SchemaNode{Type: "object", Properties: camKFProps})},
+			{"worldW", num()},
+			{"worldH", num()},
+			{"bg", str()},
+			{"grid", boolN()},
+			{"gridColor", str()},
+			{"gridSpacing", num()},
+		},
+		[]string{"children", "keyframes"},
+	)
+
+	funcSchemas := openui.NewOrderedMap[*openui.FunctionSchema]()
+	funcEntries := openui.NewOrderedMap[openui.FunctionEntry]()
+	addFunc := func(name, sig, desc string, params [][2]any, required []string, ret *openui.SchemaNode) {
+		pMap := openui.NewOrderedMap[*openui.SchemaNode]()
+		for _, p := range params {
+			pMap.Set(p[0].(string), p[1].(*openui.SchemaNode))
+		}
+		funcSchemas.Set(name, &openui.FunctionSchema{
+			Description: desc,
+			Params: &openui.SchemaNode{
+				Type:       "object",
+				Properties: pMap,
+				Required:   required,
+			},
+			Returns: ret,
+		})
+		funcEntries.Set(name, openui.FunctionEntry{
+			Signature:   sig,
+			Description: desc,
+		})
+	}
+	addFunc("t", "@t()", "Current scene-local playback time in seconds.", nil, nil, num())
+	addFunc("dur", "@dur()", "Current scene duration in seconds.", nil, nil, num())
+	addFunc("progress", "@progress(t, delay?, dur?)", "Normalized 0..1 progress between delay and delay+dur.",
+		[][2]any{{"t", num()}, {"delay", num()}, {"dur", num()}}, []string{"t"}, num())
+	addFunc("lerp", "@lerp(a, b, p)", "Linearly interpolate from a to b using p in [0,1].",
+		[][2]any{{"a", num()}, {"b", num()}, {"p", num()}}, []string{"a", "b", "p"}, num())
+	addFunc("ease", "@ease(preset, p)", "Apply easing preset (snappy|smooth|cinematic|easeOutExpo|bouncy|overshoot) to p.",
+		[][2]any{{"preset", str()}, {"p", num()}}, []string{"preset", "p"}, num())
+	addFunc("spring", "@spring(p, stiffness?, damping?)", "Critically/under-damped spring curve at progress p.",
+		[][2]any{{"p", num()}, {"stiffness", num()}, {"damping", num()}}, []string{"p"}, num())
+	addFunc("clamp", "@clamp(v, lo?, hi?)", "Clamp number v into [lo, hi] (default [0,1]).",
+		[][2]any{{"v", num()}, {"lo", num()}, {"hi", num()}}, []string{"v"}, num())
+	addFunc("fmt", "@fmt(pattern, val)", "Format val using printf verb pattern (e.g. \"%.0f\", \"%d%%\").",
+		[][2]any{{"pattern", str()}, {"val", anyOf(num(), str(), boolN())}}, []string{"pattern", "val"}, str())
+
 	spec := &openui.LibrarySpec{
 		ID:      "kintax",
-		Version: "0.0.3",
+		Version: "0.2.0",
 		Root:    "Video",
 		Schema: &openui.RootSchema{
 			Properties: propsMap,
 			Defs:       defsMap,
+			Functions:  funcSchemas,
 		},
 		Components: compsMap,
+		Functions:  funcEntries,
 		ComponentGroups: []openui.ComponentGroup{
 			{
 				Name:       "Timeline & Audio",
@@ -1087,6 +1328,10 @@ func BuildSpec() *openui.LibrarySpec {
 				Components: []string{"CameraFocus", "MaskText", "CipherText", "MarkerHighlight", "WordMorph", "NodeGraph", "Odometer", "AreaChart", "DonutChart", "SplitBar", "BentoGrid", "CodeDiff", "CompareSlider", "ZoomLens", "DeviceFrame", "MotionCard"},
 			},
 			{
+				Name:       "Reactive UI & Kinetic Motion",
+				Components: Phase2ComponentNames,
+			},
+			{
 				Name:       "Graphic Primitives & Compositor",
 				Components: GraphicPrimitiveNames,
 			},
@@ -1104,9 +1349,51 @@ func BuildSpec() *openui.LibrarySpec {
 	return spec
 }
 
+// Phase2ComponentNames lists Phase 2 kinetic typography, light+dark UI controls, and WorldCamera components.
+var Phase2ComponentNames = []string{
+	"TextAnimator",
+	"Marquee",
+	"Slider",
+	"Toggle",
+	"Checkbox",
+	"ChipGroup",
+	"Popover",
+	"CardStack",
+	"Connector",
+	"WorldCamera",
+}
+
+var (
+	baseCompileOnce sync.Once
+	baseCompiledLib *openui.CompiledLibrary
+)
+
+func getBaseCompiledLibrary() *openui.CompiledLibrary {
+	baseCompileOnce.Do(func() {
+		baseCompiledLib = BuildSpec().Compile()
+	})
+	return baseCompiledLib
+}
+
+func cloneCompiledWithTime(tSec, durSec float64) *openui.CompiledLibrary {
+	base := getBaseCompiledLibrary()
+	clone := *base
+	clone.CustomImpls = make(map[string]openui.CustomFuncImpl, len(base.CustomImpls)+8)
+	for k, v := range base.CustomImpls {
+		clone.CustomImpls[k] = v
+	}
+	RegisterTimelineFunctions(&clone, tSec, durSec)
+	return &clone
+}
+
 // Compile returns the compiled KINTAX library ready for parsing/validation.
 func Compile() *openui.CompiledLibrary {
-	return BuildSpec().Compile()
+	return cloneCompiledWithTime(0, 4.0)
+}
+
+// CompileWithTime compiles the KINTAX library with @t/@dur/@lerp/@ease/@spring bound to tSec/durSec.
+func CompileWithTime(tSec, durSec float64) *openui.CompiledLibrary {
+	return cloneCompiledWithTime(tSec, durSec)
 }
 
 // DefaultPromptOptions returns the standard prompt options for kintax prompt / LLM generation.
@@ -1114,34 +1401,32 @@ func DefaultPromptOptions() openui.PromptOptions {
 	return openui.PromptOptions{
 		BuiltinFunctions: true,
 		InlineMode:       false,
-		Preamble:         "You are writing KINTAX v0.0.3 OpenUI Lang 1.0 programs to generate deterministic Jitter/Swiss/Bauhaus motion-graphics and hybrid videos.",
+		Preamble:         "You are writing KINTAX v0.2.0 OpenUI Lang 1.0 programs to generate deterministic reactive UI, Jitter/Swiss/Bauhaus motion-graphics, and hybrid videos.",
 		Examples: []string{
 			`root = Video([intro, proof], music, "16:9", 30)
 music = Bgm("tech-pulse", 0.2)
-intro = Scene([bg, title, voice, hit], "auto", "fade")
+intro = Scene([bg, title, voice, hit], "auto", "whip-pan")
 bg = GridPulse("#ffffff", 0.08)
-title = KineticText("Ship videos in 10 lines.", "center", "xl", "spring-pop")
+title = TextAnimator("Ship videos in 10 lines.", "word", 0.07, "center", "auto", "rise")
 voice = Voice("Ship videos in ten lines.")
 hit = Sfx("whoosh-fast", 0.0)
-proof = Scene([stat], 4, "slide-up")
+proof = Scene([stat], 4, "zoom-through")
 stat = BigStat("60s", "from one file", "center")`,
-			`root = Video([s1, s2], music, "16:9", 30, "#ff2d6e", "#070912", "linear-dark", true)
-music = Bgm("tech-pulse", 0.22, 0.3, 0.8)
-s1 = Scene([mesh, grid, glass, tag, slam, boom], 3.0, "cut", "static", null, "overlay", 1280, 720, "fit")
-mesh = MeshBg(["#ff2d6e", "#6366f1", "#06b6d4"], 1.2, "#070912")
-grid = PatternRect("hairline_grid", 0, 0, 1280, 720, "#ffffff", 0.07, 48, 1)
-glass = GlassRect(180, 150, 920, 420, 24, 18, "#0b0f1c", 0.38, 0.30, "snappy")
-tag = Pill("MOTION ENGINE", 640, 225, "#ff2d6e", "#ffffff", "mono", 14)
-slam = Text("SHIBUYA PULSE", 640, 355, "condensed", 96, "700", "#ffffff", 0.08, 1.05, "center", 0, 860, 1.0, {prop: "dy", from: 40, to: 0, dur: 0.45, ease: "easeOutExpo"})
-boom = Sfx("dsp_sub_boom", 0.0, 0.85)
-s2 = Scene([mesh, star, endTxt], 2.8, "zoom-through", "static", null, "overlay", 1280, 720, "fit")
-star = Star(640, 220, 40, 16, 8, "#22d3ee", null, 0, 0, 72)
-endTxt = Text("PURE GO", 640, 380, "condensed", 88, "700", "#ffffff", 0.08, 1.05, "center", 0, 800, 1.0, "snappy")`,
+			`root = Video([s1], null, "16:9", 30, "#D9532F", "#FAFAFA", "nothing-light")
+$scaleVal = 24
+s1 = Scene([cam], 4.5, "cut")
+cam = WorldCamera([g1, g2, conn], [{at: 0, x: 420, y: 360, zoom: 1.05}, {at: 2.2, x: 980, y: 360, zoom: 1.12, ease: "cinematic"}], 1600, 900, "#FAFAFA", true)
+g1 = Group([sld], 180, 200)
+sld = Slider("Scale", @lerp(24, 96, @ease("snappy", @progress(@t(), 0.3, 2.5))), 10, 100, "x", "scaleVal", null, "#D9532F", 0, 0, 380)
+g2 = Group([odo], 820, 200)
+odo = Odometer(@fmt("%.0fx", $scaleVal), "Throughput", "center", "#D9532F")
+conn = Connector("g1", "g2", "live $scaleVal", "#D9532F", 0.2, false, true, 0.4, 0.8)`,
 		},
 		AdditionalRules: []string{
-			"For Anchor-based scenes (KineticText, BigStat, BentoGrid, DeviceFrame), use anchors (center, top, bottom, left, right) instead of raw pixels.",
-			"For EGAKU graphic-primitive scenes (MeshBg, PatternRect, GlassRect, Rect, Circle, Star, Polygon, Path, Text, Group), set designW=1280, designH=720, designFit=\"fit\" on Scene so coordinates auto-scale across 16:9, 9:16, and 1:1.",
-			"Keep each scene concise (< 50 lines) with layered MeshBg/PatternRect/GlassRect, condensed/serif/mono typography with tracking, and velocity-matched transitions (zoom-through, rack-focus, wipe-diagonal).",
+			"Use OpenUI 1.0 $variables with bind=\"varName\" on Slider/Toggle/Checkbox and @t()/@dur()/@progress()/@lerp()/@ease()/@spring()/@clamp()/@fmt() to drive live reactive Odometer, BigStat, BarChart, LineChart, and Text values across frames.",
+			"Use WorldCamera([children], keyframes, worldW, worldH) with Group(children, x, y) + Connector(from, to) to pan/zoom across beats on one virtual canvas without slide cuts.",
+			"Use TextAnimator(text, mode, stagger, anchor, size, anim) with mode=\"word\"|\"glyph\"|\"line\" and stagger=0.04..0.10; keep size=\"auto\" for edge-to-edge display typography.",
+			"Transitions whip-pan, zoom-through, mask-wipe, and match-cut trigger cached CC0 SFX automatically unless muteSfx=true is set on Video or Scene.",
 		},
 	}
 }

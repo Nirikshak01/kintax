@@ -349,7 +349,7 @@ func dispatchTool(name string, args map[string]any) (string, bool) {
 			return err.Error(), true
 		}
 		res := openui.ParseAndEvaluate(string(b), library.Compile(), openui.EvalOptions{})
-		plan, err := render.BuildPlan(res, render.PlanOptions{Aspect: strArg(args, "aspect")})
+		plan, err := render.BuildPlan(res, render.PlanOptions{Aspect: strArg(args, "aspect"), Source: string(b)})
 		if err != nil {
 			return err.Error(), true
 		}
@@ -378,6 +378,7 @@ func dispatchTool(name string, args map[string]any) (string, bool) {
 			Aspect:  aspect,
 			Theme:   strArg(args, "theme"),
 			Offline: boolArg(args, "offline", false),
+			Source:  string(b),
 		})
 		if err != nil {
 			return err.Error(), true

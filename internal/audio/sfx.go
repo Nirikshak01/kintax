@@ -40,8 +40,16 @@ func ResolveSFXName(name string) string {
 	switch n {
 	case "keys", "key", "type":
 		return "key-tap"
-	case "whoosh":
+	case "whoosh", "whoosh_fast_air", "whoosh-fast-air":
 		return "whoosh-fast"
+	case "transition_soft_slide", "transition-soft-slide":
+		return "whoosh-soft"
+	case "impact_sub_boom", "impact-sub-boom":
+		return "dsp_sub_boom"
+	case "ui_pop_button", "ui-pop-button":
+		return "dsp_bubble_pop"
+	case "whoosh_deep_warm", "whoosh-deep-warm":
+		return "whoosh-soft"
 	case "bell", "chime":
 		return "ding"
 	case "impact", "boom":
