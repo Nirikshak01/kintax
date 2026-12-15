@@ -21,7 +21,7 @@ import (
 
 // Version is overridden at release build time via:
 // -ldflags "-X github.com/Nirikshak01/kintax/internal/cli.Version=<tag>"
-var Version = "0.2.0-dev"
+var Version = "0.2.0"
 
 const Logo = `
  _  _____ _   _ _____  _    __  __
@@ -47,7 +47,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 				"version": Version,
 				"commands": []string{
 					"init", "doctor", "new", "gen", "edit", "patch", "cut", "hook",
-					"validate", "render", "frame", "preview-sheet", "assets", "config", "prompt", "agent", "version",
+					"setup", "validate", "render", "frame", "preview-sheet", "assets", "config", "prompt", "agent", "version",
 				},
 			})
 			return 0
@@ -76,6 +76,9 @@ func Run(args []string, stdout, stderr io.Writer) int {
 
 	case "doctor":
 		return cmdDoctor(rest, jsonMode, stdout, stderr)
+
+	case "setup":
+		return cmdSetup(rest, jsonMode, stdout, stderr)
 
 	case "new":
 		return cmdNew(rest, jsonMode, stdout, stderr)
@@ -462,15 +465,15 @@ func cmdAssets(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 			"sfx":      audio.SFXNames,
 			"bgm":      audio.BGMTracks,
 			"manifest": map[string]any{
-				"sfxPacks":    len(m.SFX.Packs),
-				"directSFX":   len(m.SFX.DirectFiles),
-				"dspRecipes":  len(m.SFX.DSPRecipes),
-				"bgmTracks":   len(m.BGM),
-				"fonts":       len(m.Fonts),
-				"iconSets":    len(m.Icons.Sets),
-				"emojiSets":   len(m.Emojis),
-				"textures":    len(m.Textures),
-				"themes":      len(m.Themes),
+				"sfxPacks":   len(m.SFX.Packs),
+				"directSFX":  len(m.SFX.DirectFiles),
+				"dspRecipes": len(m.SFX.DSPRecipes),
+				"bgmTracks":  len(m.BGM),
+				"fonts":      len(m.Fonts),
+				"iconSets":   len(m.Icons.Sets),
+				"emojiSets":  len(m.Emojis),
+				"textures":   len(m.Textures),
+				"themes":     len(m.Themes),
 			},
 			"packs": audio.OptionalPacks,
 		})
@@ -740,6 +743,7 @@ func printHelp(w io.Writer) {
 	fmt.Fprintln(w, "Commands:")
 	fmt.Fprintln(w, "  init                      Initialize starter video.oui and config")
 	fmt.Fprintln(w, "  doctor                    Check ffmpeg, fonts, cache, config, and keys")
+	fmt.Fprintln(w, "  setup                     Interactive onboarding: agents, TTS, Whisper, starter pack, doctor")
 	fmt.Fprintln(w, "  new [file.oui]            Create a new .oui file from a template")
 	fmt.Fprintln(w, "  gen \"<prompt>\"            Generate an .oui program with an LLM")
 	fmt.Fprintln(w, "  edit -f <file> -e <text>  Edit an .oui program with an LLM patch")

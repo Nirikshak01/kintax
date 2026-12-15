@@ -3,12 +3,14 @@ package assets
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"time"
 )
@@ -69,7 +71,7 @@ func PullAssets(opts PullOptions, onProgress func(step, total int, msg string)) 
 		label   string
 		kind    string
 		license string
-		fn      func() (int64, error)
+		fn      func(context.Context) (int64, error)
 	}
 	var jobs []job
 
@@ -84,8 +86,8 @@ func PullAssets(opts PullOptions, onProgress func(step, total int, msg string)) 
 			label:   fmt.Sprintf("SFX Pack: %s", pk.Name),
 			kind:    "sfx-pack",
 			license: pk.License,
-			fn: func() (int64, error) {
-				return pullAndExtractZip(pk.URL, filepath.Join(cacheDir, "sfx", "packs", pk.ID))
+			fn: func(ctx context.Context) (int64, error) {
+				return pullAndExtractZipCtx(ctx, pk.URL, filepath.Join(cacheDir, "sfx", "packs", pk.ID))
 			},
 		})
 	}
@@ -102,9 +104,9 @@ func PullAssets(opts PullOptions, onProgress func(step, total int, msg string)) 
 			label:   fmt.Sprintf("BGM: %s (%s)", bgm.Name, bgm.Mood),
 			kind:    "bgm",
 			license: bgm.License,
-			fn: func() (int64, error) {
+			fn: func(ctx context.Context) (int64, error) {
 				dest := filepath.Join(cacheDir, "bgm", bgm.ID+".mp3")
-				return downloadFileCached(bgm.URL, dest)
+				return downloadFileCachedCtx(ctx, bgm.URL, dest)
 			},
 		})
 	}
@@ -120,13 +122,13 @@ func PullAssets(opts PullOptions, onProgress func(step, total int, msg string)) 
 			label:   fmt.Sprintf("Font: %s", f.Name),
 			kind:    "font",
 			license: f.License,
-			fn: func() (int64, error) {
+			fn: func(ctx context.Context) (int64, error) {
 				var total int64
 				for w, u := range f.Files {
 					if w == "variable" {
 						continue
 					}
-					n, err := downloadFileCached(u, filepath.Join(cacheDir, "fonts", f.ID, w+".ttf"))
+					n, err := downloadFileCachedCtx(ctx, u, filepath.Join(cacheDir, "fonts", f.ID, w+".ttf"))
 					if err == nil {
 						total += n
 					}
@@ -144,8 +146,8 @@ func PullAssets(opts PullOptions, onProgress func(step, total int, msg string)) 
 				label:   fmt.Sprintf("Mockup: %s", v.Name),
 				kind:    "vector",
 				license: v.License,
-				fn: func() (int64, error) {
-					return downloadFileCached(v.URL, filepath.Join(cacheDir, "vectors", v.ID+".svg"))
+				fn: func(ctx context.Context) (int64, error) {
+					return downloadFileCachedCtx(ctx, v.URL, filepath.Join(cacheDir, "vectors", v.ID+".svg"))
 				},
 			})
 		}
@@ -158,8 +160,8 @@ func PullAssets(opts PullOptions, onProgress func(step, total int, msg string)) 
 				label:   fmt.Sprintf("Vector: %s", v.Name),
 				kind:    "vector",
 				license: v.License,
-				fn: func() (int64, error) {
-					return downloadFileCached(v.URL, filepath.Join(cacheDir, "vectors", v.ID+".svg"))
+				fn: func(ctx context.Context) (int64, error) {
+					return downloadFileCachedCtx(ctx, v.URL, filepath.Join(cacheDir, "vectors", v.ID+".svg"))
 				},
 			})
 		}
@@ -172,8 +174,8 @@ func PullAssets(opts PullOptions, onProgress func(step, total int, msg string)) 
 				label:   fmt.Sprintf("Shape: %s", v.Name),
 				kind:    "vector",
 				license: v.License,
-				fn: func() (int64, error) {
-					return downloadFileCached(v.URL, filepath.Join(cacheDir, "vectors", v.ID+".svg"))
+				fn: func(ctx context.Context) (int64, error) {
+					return downloadFileCachedCtx(ctx, v.URL, filepath.Join(cacheDir, "vectors", v.ID+".svg"))
 				},
 			})
 		}
@@ -186,8 +188,8 @@ func PullAssets(opts PullOptions, onProgress func(step, total int, msg string)) 
 				label:   fmt.Sprintf("Texture: %s", tx.Name),
 				kind:    "texture",
 				license: tx.License,
-				fn: func() (int64, error) {
-					return downloadFileCached(tx.URL, filepath.Join(cacheDir, "textures", tx.ID+"."+tx.Format))
+				fn: func(ctx context.Context) (int64, error) {
+					return downloadFileCachedCtx(ctx, tx.URL, filepath.Join(cacheDir, "textures", tx.ID+"."+tx.Format))
 				},
 			})
 		}
@@ -200,8 +202,8 @@ func PullAssets(opts PullOptions, onProgress func(step, total int, msg string)) 
 				label:   "Local AI: Piper TTS binary",
 				kind:    "local-ai",
 				license: "MIT",
-				fn: func() (int64, error) {
-					return downloadFileCached(binURL, filepath.Join(cacheDir, "ai", "piper.tar.gz"))
+				fn: func(ctx context.Context) (int64, error) {
+					return downloadFileCachedCtx(ctx, binURL, filepath.Join(cacheDir, "ai", "piper.tar.gz"))
 				},
 			})
 		}
@@ -211,12 +213,12 @@ func PullAssets(opts PullOptions, onProgress func(step, total int, msg string)) 
 				label:   "Local AI Voice: " + pv.ID,
 				kind:    "local-ai",
 				license: pv.License,
-				fn: func() (int64, error) {
-					n1, err := downloadFileCached(pv.ONNXURL, filepath.Join(cacheDir, "ai", "piper", pv.ID+".onnx"))
+				fn: func(ctx context.Context) (int64, error) {
+					n1, err := downloadFileCachedCtx(ctx, pv.ONNXURL, filepath.Join(cacheDir, "ai", "piper", pv.ID+".onnx"))
 					if err != nil {
 						return 0, err
 					}
-					n2, err := downloadFileCached(pv.ConfigURL, filepath.Join(cacheDir, "ai", "piper", pv.ID+".onnx.json"))
+					n2, err := downloadFileCachedCtx(ctx, pv.ConfigURL, filepath.Join(cacheDir, "ai", "piper", pv.ID+".onnx.json"))
 					return n1 + n2, err
 				},
 			})
@@ -227,45 +229,82 @@ func PullAssets(opts PullOptions, onProgress func(step, total int, msg string)) 
 				label:   "Local AI Whisper: " + wm.ID,
 				kind:    "local-ai",
 				license: wm.License,
-				fn: func() (int64, error) {
-					return downloadFileCached(wm.URL, filepath.Join(cacheDir, "ai", "whisper", wm.ID+".bin"))
+				fn: func(ctx context.Context) (int64, error) {
+					return downloadFileCachedCtx(ctx, wm.URL, filepath.Join(cacheDir, "ai", "whisper", wm.ID+".bin"))
 				},
 			})
 		}
 	}
 
-	summary := &PullSummary{CacheDir: cacheDir}
+	summary := &PullSummary{CacheDir: cacheDir, Items: make([]PullItem, len(jobs))}
 	licSet := make(map[string]bool)
 	total := len(jobs)
+
+	type jobResult struct {
+		idx   int
+		item  PullItem
+		n     int64
+		label string
+		err   error
+	}
+	results := make(chan jobResult, total)
+	workers := 8
+	if workers > total {
+		workers = total
+	}
+	sem := make(chan struct{}, workers)
 	for i, j := range jobs {
-		n, jErr := j.fn()
-		item := PullItem{
-			Label:   j.label,
-			Kind:    j.kind,
-			License: j.license,
-			Bytes:   n,
-			Cached:  jErr == nil,
-		}
-		if jErr != nil {
-			item.Error = jErr.Error()
-		}
-		summary.Items = append(summary.Items, item)
-		summary.TotalBytes += n
-		if j.license != "" {
-			licSet[j.license] = true
+		i, j := i, j
+		go func() {
+			sem <- struct{}{}
+			defer func() { <-sem }()
+
+			// Bound each item: huge optional packs get 180s total, while BGM
+			// streaming from rate-limited mirrors falls back to built-in loops
+			// after 20s instead of stalling onboarding for minutes.
+			timeout := 180 * time.Second
+			if j.kind == "bgm" {
+				timeout = 20 * time.Second
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), timeout)
+			defer cancel()
+
+			n, jErr := j.fn(ctx)
+			item := PullItem{
+				Label:   j.label,
+				Kind:    j.kind,
+				License: j.license,
+				Bytes:   n,
+				Cached:  jErr == nil,
+			}
+			if jErr != nil {
+				item.Error = jErr.Error()
+			}
+			results <- jobResult{idx: i, item: item, n: n, label: j.label, err: jErr}
+		}()
+	}
+
+	done := 0
+	for ; done < total; done++ {
+		r := <-results
+		summary.Items[r.idx] = r.item
+		summary.TotalBytes += r.n
+		if r.item.License != "" {
+			licSet[r.item.License] = true
 		}
 		if onProgress != nil {
-			pct := int(float64(i+1) / float64(total) * 100)
-			if jErr != nil {
-				onProgress(i+1, total, fmt.Sprintf("[%d/%d %3d%%] %s -> fallback (%v)", i+1, total, pct, j.label, jErr))
+			pct := int(float64(done+1) / float64(total) * 100)
+			if r.err != nil {
+				onProgress(done+1, total, fmt.Sprintf("[%d/%d %3d%%] %s -> fallback (%v)", done+1, total, pct, r.label, r.err))
 			} else {
-				onProgress(i+1, total, fmt.Sprintf("[%d/%d %3d%%] %s -> cached (%s)", i+1, total, pct, j.label, formatBytes(n)))
+				onProgress(done+1, total, fmt.Sprintf("[%d/%d %3d%%] %s -> cached (%s)", done+1, total, pct, r.label, formatBytes(r.n)))
 			}
 		}
 	}
 	for l := range licSet {
 		summary.Licenses = append(summary.Licenses, l)
 	}
+	sort.Strings(summary.Licenses)
 	return summary, nil
 }
 
@@ -284,6 +323,10 @@ func piperBinaryURL(m *Manifest) string {
 }
 
 func downloadFileCached(url, destPath string) (int64, error) {
+	return downloadFileCachedCtx(context.Background(), url, destPath)
+}
+
+func downloadFileCachedCtx(ctx context.Context, url, destPath string) (int64, error) {
 	if st, err := os.Stat(destPath); err == nil && st.Size() > 0 {
 		return st.Size(), nil
 	}
@@ -299,13 +342,20 @@ func downloadFileCached(url, destPath string) (int64, error) {
 
 	for attempt := 0; attempt < 3; attempt++ {
 		if attempt > 0 {
-			time.Sleep(backoffs[attempt-1])
+			select {
+			case <-ctx.Done():
+				return 0, ctx.Err()
+			case <-time.After(backoffs[attempt-1]):
+			}
+		}
+		if err := ctx.Err(); err != nil {
+			return 0, err
 		}
 		var offset int64
 		if st, err := os.Stat(partPath); err == nil && st.Size() > 0 {
 			offset = st.Size()
 		}
-		req, err := http.NewRequest(http.MethodGet, url, nil)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 		if err != nil {
 			return 0, err
 		}
@@ -316,6 +366,9 @@ func downloadFileCached(url, destPath string) (int64, error) {
 		resp, err := pullHTTPClient.Do(req)
 		if err != nil {
 			lastErr = err
+			if ctx.Err() != nil {
+				return 0, ctx.Err()
+			}
 			continue
 		}
 
@@ -378,6 +431,10 @@ func downloadFileCached(url, destPath string) (int64, error) {
 }
 
 func pullAndExtractZip(url, destDir string) (int64, error) {
+	return pullAndExtractZipCtx(context.Background(), url, destDir)
+}
+
+func pullAndExtractZipCtx(ctx context.Context, url, destDir string) (int64, error) {
 	if dirNonEmpty(destDir) {
 		return dirDiskSize(destDir), nil
 	}
@@ -385,7 +442,7 @@ func pullAndExtractZip(url, destDir string) (int64, error) {
 	if err := os.MkdirAll(filepath.Dir(tmpZip), 0755); err != nil {
 		return 0, err
 	}
-	if _, err := downloadFileCached(url, tmpZip); err != nil {
+	if _, err := downloadFileCachedCtx(ctx, url, tmpZip); err != nil {
 		return 0, err
 	}
 	defer os.Remove(tmpZip)

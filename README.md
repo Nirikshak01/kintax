@@ -14,13 +14,27 @@ An `.oui` program (plus optional screenshots or screen recordings) goes in; a br
 curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh | sh
 ```
 
+The installer detects OS/arch (`linux`/`darwin`, `amd64`/`arm64`), checks `ffmpeg`, downloads the release tarball, verifies `sha256` against `checksums.txt`, installs to `~/.local/bin/kintax`, adds that directory to `PATH` idempotently for **bash**, **zsh**, and **fish** (`fish_add_path -U`), and then launches `kintax setup` through `/dev/tty` (skips cleanly on `--no-setup` or non-TTY sessions).
+
 Requires `ffmpeg` (and `ffprobe`) on `PATH` for final H.264/AAC encoding and streaming media clips. Builds and runs as a single static binary (`CGO_ENABLED=0`) on Linux and macOS (`amd64` / `arm64`).
 
 Or build from source:
 
 ```sh
-CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ~/.local/bin/kintax ./cmd/kintax
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/Nirikshak01/kintax/internal/cli.Version=0.2.0" -o ~/.local/bin/kintax ./cmd/kintax
 ```
+
+### `kintax setup`
+
+`kintax setup` is a minimal onboarding wizard:
+
+1. Detects coding agents (`claude`, `opencode`, `codex`, `antigravity`, `cursor`, `hermes`) and installs `SKILL.md` + registers the `kintax mcp` server, creating timestamped backups before modifying existing files.
+2. Chooses narration TTS: **edge-tts** (tested live with a real synthesis probe), **OpenAI-compatible** endpoint, **ElevenLabs**, or **none**.
+3. Chooses Whisper captions: **groq**, **openai**, or **skip** (SRT import still works).
+4. Pulls the manifest-verified starter asset pack (CC0 SFX packs, mockups, vectors, textures, plus CC-BY BGM tracks with automatic built-in BGM fallback when a mirror is offline or rate-limited) using concurrent retry/resume-safe downloads.
+5. Runs `kintax doctor`.
+
+Use `kintax setup --yes --tts edge-tts --whisper skip` for non-interactive setups; keys are stored in `~/.kintax/config.json` with mode `0600`.
 
 ---
 
@@ -98,6 +112,8 @@ kintax prompt
 kintax mcp
 ```
 
+`kintax setup` auto-wires `SKILL.md` and the `kintax mcp` server into detected **Claude Code**, **OpenCode**, **Codex**, **Antigravity**, **Cursor**, and **Hermes** configs (with backups and JSON/TOML merging). `kintax doctor` lists all 6 embedded offline font families/weights and every supported TTS, Whisper transcription, and LLM provider.
+
 ---
 
 ## CLI Reference
@@ -105,7 +121,8 @@ kintax mcp
 | Command | Description |
 | --- | --- |
 | `kintax init [file.oui]` | Initialize starter `.oui`, `~/.kintax/config.json` (`0600`), optional `--pull-starter` |
-| `kintax doctor` | Check `ffmpeg`, `ffprobe`, `espeak-ng`, embedded fonts, cache, config, keys |
+| `kintax doctor` | Check `ffmpeg`, `ffprobe`, `espeak-ng`, embedded fonts, cache, config, keys, and all supported providers |
+| `kintax setup` | Minimal onboarding: agents + SKILL/MCP (backups), TTS live test, Whisper, starter pack, doctor |
 | `kintax new [file.oui]` | Create from template (`--template launch\|explainer\|social\|minimal`) |
 | `kintax gen "<prompt>"` | Generate `.oui` via configured LLM provider (`-o out.oui`) |
 | `kintax -e "<prompt>" -f file.oui` | Edit `.oui` via LLM OpenUI edit-mode patch |
@@ -137,9 +154,28 @@ kintax mcp
   - `examples/how-llms-work-v2.oui` (32.24s with live `edge-tts`, 967 frames, `bt709`, `--preset youtube --srt`, cold cache): **98.16s** render time (`136.14s` total incl. live neural TTS & `-14 LUFS` pass; **-15.3 LUFS** measured via `ebur128`; **760.0 MB** combined child+x264 lookahead RSS).
   - `examples/product-clip-edit.oui` (11.34s hybrid clip+DevFrame+ZoomLens+KenBurns, 340 frames, `bt709`): **76.81s** render time (**799.3 MB** combined child+ffmpeg RSS).
   - `kintax assets pull --starter`: **21.2 MB** (`23 MB` on disk) across 19 cached starter assets (`barty-motion-sfx`, `brag-kenney-sfx`, device mockups, vectors, textures; external `incompetech.com`/`freepd.com` URLs fall back cleanly to built-in BGM when offline or rate-limited).
+- **v0.2.0 Proof Renders (Linux amd64, `GOMAXPROCS=1`, CPU renderer, 1 worker):**
+  - `examples/slab-proof.oui` (15s plan; 18.60s actual with 5/5 live `edge-tts` neural narration, 558 frames, 1280x720 @ 30fps): **36.87s** render time, **111.0 MB** peak RSS, **-14.20 LUFS**, reactive slider drag `$focusHrs 5.0 → 8.0` driving live `Odometer` + `BarChart`.
+  - `examples/kinetic-photo-proof.oui` 16:9 (10.00s, 300 frames, 1280x720 @ 30fps, full-bleed portrait + focal-point crop + blur-fill + whip-pan/zoom-through): **17m 43s** single-core CPU render, **-14.43 LUFS**.
+  - `examples/kinetic-photo-proof.oui` 9:16 (10.00s, 300 frames, 720x1280 @ 30fps, vertical reflow): **12m 14s** single-core CPU render, **-14.43 LUFS**.
+  - `GOMAXPROCS=1 go test ./...` full suite: **PASS** (`CGO_ENABLED=0 GOMAXPROCS=1 go test ./... -count=1`; `internal/render` 448.9s; heavy proof render test is env-gated via `KINTAX_PHASE3_DIR`/`KINTAX_PHASE3_ONLINE=1`).
+- **`kintax stats` Token Savings vs Remotion/TSX (measured on shipped examples):**
+
+| Example | Lines | `.oui` tokens (est.) | Equivalent Remotion JSX tokens (est.) | Savings |
+| --- | ---: | ---: | ---: | ---: |
+| `examples/launch-15s.oui` | 26 | 378 | 2,125 | **82%** |
+| `examples/explainer-60s.oui` | 65 | 1,098 | 5,260 | **79%** |
+| `examples/product-clip-edit.oui` | 28 | 380 | 1,975 | **81%** |
+| `examples/how-llms-work-v2.oui` | 42 | 674 | 2,610 | **74%** |
+| `examples/social-10s.oui` | 17 | 174 | 1,415 | **88%** |
+| `examples/slab-proof.oui` | 69 | 1,600 | 2,685 | **40%** |
+
+  Reproduce any row with `kintax stats examples/<file>.oui --json`.
+- **Streaming renderer demo notes:** `examples/product-clip-edit.oui` streams user `.mp4` footage directly from scoped `ffmpeg` RGBA/PCM pipes through an 8-slot worker ring buffer into the Go compositor with **zero PNG sequence extraction on disk**; the same pipeline handles focal-point crops, `fit: cover|contain|blur-fill`, 16:9→9:16 vertical reflow, SRT/Whisper captions, and `VideoClip` audio mixing. `examples/kinetic-photo-proof.oui` demonstrates the still-image full-bleed path with portrait focal-point saliency (`0.62, 0.24` manual override) rendered identically in 16:9 and 9:16.
 - **OpenUI 1.0 Conformance (`testdata/openui-1.0`):**
-  - **Level-1 program & validation suite:** **59 / 59 passing**.
+  - **Level-1 program & validation suite:** **59 / 59 passing** (`GOMAXPROCS=1 go test ./internal/openui -run TestConformanceFixtures10 -v` — 59 fixture subtests across `grammar`, `entry`, `evaluation`, `errors`, `streaming`, `editing`, `state`, `actions`).
   - **Level-2 `interactions.json` (DOM click/input replay):** Not applicable (`0` run) — renders deterministic video timelines.
+  - Reactive timeline values use OpenUI 1.0 `$variables`, expressions, and `@` built-ins (`@t`, `@dur`, `@lerp`, `@ease`, `@spring`) without parser extensions.
   - Queries/Mutations/Actions parse cleanly without crashing and perform no network side effects during render.
 
 ---

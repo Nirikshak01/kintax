@@ -3,11 +3,13 @@ package assets
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestManifestLoadAndEmbeddedFonts(t *testing.T) {
@@ -145,5 +147,31 @@ func TestDownloadFileResumeAndRetry(t *testing.T) {
 	got, err := os.ReadFile(dest)
 	if err != nil || !bytes.Equal(got, payload) {
 		t.Fatalf("resumed content mismatch: got=%q err=%v", string(got), err)
+	}
+}
+
+func TestDownloadFileCachedContextTimeout(t *testing.T) {
+	blocked := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		rw.WriteHeader(http.StatusOK)
+		if f, ok := rw.(http.Flusher); ok {
+			f.Flush()
+		}
+		<-blocked
+	}))
+	defer func() {
+		close(blocked)
+		srv.Close()
+	}()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, err := downloadFileCachedCtx(ctx, srv.URL+"/slow.mp3", filepath.Join(t.TempDir(), "slow.mp3"))
+	if err == nil {
+		t.Fatal("expected timeout error from slow server")
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("timeout took too long: %v", elapsed)
 	}
 }

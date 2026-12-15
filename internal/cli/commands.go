@@ -136,37 +136,43 @@ func cmdDoctor(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 			llmProv = cfg.LLMProvider
 		}
 	}
-	embeddedFonts := []string{"Inter (400/600/700)", "Geist (400/700)", "JetBrains Mono (400/700)", "Instrument Serif (400)", "Doto (400/700)", "Oswald (400/700)"}
+	embeddedFonts := assets.EmbeddedFontSummary()
+	ttsProviders := []string{"edge-tts", "openai", "openai-compat", "elevenlabs", "espeak-ng", "none"}
+	transcribeProviders := []string{"groq", "openai", "openai-compat", "whisper.cpp", "estimated"}
+	llmProviders := []string{"openai", "openrouter", "nvidia", "deepseek", "ollama", "anthropic", "gemini", "openui", "custom"}
 
 	healthy := ffErr == nil && cacheErr == nil && fontErr == nil
 
 	if jsonMode {
 		writeJSON(stdout, map[string]any{
-			"ok":            healthy,
-			"version":       Version,
-			"ffmpeg":        ffmpegPath,
-			"ffprobe":       ffprobePath,
-			"espeak_ng":     espeakPath,
-			"cacheDir":      cacheDir,
-			"cacheOk":       cacheErr == nil,
-			"fontsOk":       fontErr == nil,
-			"embeddedFonts": embeddedFonts,
-			"ttsProvider":   ttsProv,
-			"transcribe":    transcribeProv,
-			"llmProvider":   llmProv,
-			"configPath":    cfgPath,
-			"configMode":    cfgPerms,
-			"envKeysSet":    envSet,
+			"ok":                  healthy,
+			"version":             Version,
+			"ffmpeg":              ffmpegPath,
+			"ffprobe":             ffprobePath,
+			"espeak_ng":           espeakPath,
+			"cacheDir":            cacheDir,
+			"cacheOk":             cacheErr == nil,
+			"fontsOk":             fontErr == nil,
+			"embeddedFonts":       embeddedFonts,
+			"ttsProvider":         ttsProv,
+			"ttsProviders":        ttsProviders,
+			"transcribe":          transcribeProv,
+			"transcribeProviders": transcribeProviders,
+			"llmProvider":         llmProv,
+			"llmProviders":        llmProviders,
+			"configPath":          cfgPath,
+			"configMode":          cfgPerms,
+			"envKeysSet":          envSet,
 		})
 	} else {
 		fmt.Fprintf(stdout, "kintax v%s diagnostics:\n", Version)
 		fmt.Fprintf(stdout, "  ffmpeg:     %s\n", statusPath(ffmpegPath, ffErr, true))
 		fmt.Fprintf(stdout, "  ffprobe:    %s\n", statusPath(ffprobePath, fpErr, false))
 		fmt.Fprintf(stdout, "  espeak-ng:  %s\n", statusPath(espeakPath, esErr, false))
-		fmt.Fprintf(stdout, "  fonts:      %s\n", okErr(fontErr, "embedded SIL OFL: "+strings.Join(embeddedFonts, ", ")))
-		fmt.Fprintf(stdout, "  tts:        %s (supported: edge-tts, openai, openai-compat, elevenlabs, espeak-ng, none)\n", ttsProv)
-		fmt.Fprintf(stdout, "  transcribe: %s (supported: groq, openai, openai-compat, whisper.cpp, estimated)\n", transcribeProv)
-		fmt.Fprintf(stdout, "  llm:        %s\n", llmProv)
+		fmt.Fprintf(stdout, "  fonts:      %s\n", okErr(fontErr, "embedded offline: "+strings.Join(embeddedFonts, ", ")))
+		fmt.Fprintf(stdout, "  tts:        %s (supported: %s)\n", ttsProv, strings.Join(ttsProviders, ", "))
+		fmt.Fprintf(stdout, "  transcribe: %s (supported: %s)\n", transcribeProv, strings.Join(transcribeProviders, ", "))
+		fmt.Fprintf(stdout, "  llm:        %s (supported: %s)\n", llmProv, strings.Join(llmProviders, ", "))
 		fmt.Fprintf(stdout, "  cache:      %s (%s)\n", cacheDir, okErr(cacheErr, "writable"))
 		fmt.Fprintf(stdout, "  config:     %s (mode %s)\n", cfgPath, cfgPerms)
 	}
@@ -676,6 +682,8 @@ func cmdConfig(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 			cfg.WhisperBin = val
 		case "whisper_model":
 			cfg.WhisperModel = val
+		case "whisper_url":
+			cfg.WhisperURL = val
 		default:
 			return emitErr(jsonMode, stdout, stderr, "kintax config set", fmt.Errorf("unknown config key %q", key), 2)
 		}
@@ -748,7 +756,7 @@ func cmdAgent(args []string, jsonMode bool, stdout, stderr io.Writer) int {
 	}
 
 	if len(chosen) == 0 {
-		return emitErr(jsonMode, stdout, stderr, "kintax agent", fmt.Errorf("no coding agents detected; pass --target claude|antigravity|codex|opencode|cursor"), 1)
+		return emitErr(jsonMode, stdout, stderr, "kintax agent", fmt.Errorf("no coding agents detected; pass --target claude|antigravity|codex|opencode|cursor|hermes"), 1)
 	}
 
 	if !yes {

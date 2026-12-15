@@ -350,3 +350,16 @@ func (fc *FontCache) Close() {
 
 // ensure unused http import isn't flagged when net/http is used above.
 var _ = http.MethodGet
+
+// EmbeddedFontSummary lists every embedded offline font family and the weights
+// shipped inside the binary. Used by `kintax doctor` and tests to stay in sync.
+func EmbeddedFontSummary() []string {
+	return []string{
+		"Inter (400/600/700)",
+		"Geist (400/700)",
+		"JetBrains Mono (400/700)",
+		"Instrument Serif (400)",
+		"Doto (400/700)",
+		"Oswald (400/700)",
+	}
+}
