@@ -1,6 +1,7 @@
 package render
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"math"
@@ -11,6 +12,7 @@ import (
 	"github.com/Nirikshak01/kintax/internal/motion"
 	"github.com/Nirikshak01/kintax/internal/openui"
 	"github.com/fogleman/gg"
+	"golang.org/x/image/draw"
 )
 
 var focalPointCache sync.Map // key: string -> [2]float64
@@ -316,7 +318,18 @@ func DrawContrastScrim(dc *gg.Context, x, y, w, h float64, mode string, hasTop, 
 }
 
 // DrawBlurFillBackdrop renders a smart-cover blurred backdrop inside (x, y, w, h) for mismatched aspect ratios.
+// This variant does not cache the blurred bitmap (used for per-frame video clips).
 func DrawBlurFillBackdrop(dc *gg.Context, srcImg image.Image, x, y, w, h, fx, fy, alpha float64) {
+	drawBlurFillBackdrop(dc, srcImg, x, y, w, h, fx, fy, alpha, false)
+}
+
+// DrawBlurFillBackdropCached is DrawBlurFillBackdrop with a cache keyed by the
+// source image pointer so static photos do not re-blur every frame.
+func DrawBlurFillBackdropCached(dc *gg.Context, srcImg image.Image, x, y, w, h, fx, fy, alpha float64) {
+	drawBlurFillBackdrop(dc, srcImg, x, y, w, h, fx, fy, alpha, true)
+}
+
+func drawBlurFillBackdrop(dc *gg.Context, srcImg image.Image, x, y, w, h, fx, fy, alpha float64, useCache bool) {
 	if srcImg == nil || w <= 2 || h <= 2 {
 		return
 	}
@@ -326,29 +339,46 @@ func DrawBlurFillBackdrop(dc *gg.Context, srcImg image.Image, x, y, w, h, fx, fy
 		return
 	}
 
-	// Render into a compact 1/4-res buffer, StackBlur, then draw scaled up into (x,y,w,h).
 	bw := maxInt(64, int(math.Round(w*0.25)))
 	bh := maxInt(64, int(math.Round(h*0.25)))
-	tmp := gg.NewContext(bw, bh)
-	scale := math.Max(float64(bw)/sw, float64(bh)/sh)
-	dw, dh := sw*scale, sh*scale
-	ox, oy := ComputeSmartCoverOffset(dw, dh, float64(bw), float64(bh), fx, fy)
-	tmp.Push()
-	tmp.Translate(ox, oy)
-	tmp.Scale(scale, scale)
-	tmp.DrawImage(srcImg, 0, 0)
-	tmp.Pop()
-
-	blurred := BlurImage(tmp.Image().(*image.RGBA), maxInt(8, bw/14))
+	cacheKey := ""
+	if useCache {
+		cacheKey = fmt.Sprintf("blurfill:%p:%dx%d:%.3f:%.3f", srcImg, bw, bh, fx, fy)
+	}
+	var blurred *image.RGBA
+	if useCache {
+		if cVal, ok := rasterAssetCache.Load(cacheKey); ok {
+			blurred = cVal.(*image.RGBA)
+		}
+	}
+	if blurred == nil {
+		rgbaSrc := toRGBAImage(srcImg)
+		scale := math.Max(float64(bw)/sw, float64(bh)/sh)
+		dw, dh := sw*scale, sh*scale
+		ox, oy := ComputeSmartCoverOffset(dw, dh, float64(bw), float64(bh), fx, fy)
+		tmpRGBA := image.NewRGBA(image.Rect(0, 0, bw, bh))
+		dstR := image.Rect(int(math.Round(ox)), int(math.Round(oy)), int(math.Round(ox+dw)), int(math.Round(oy+dh)))
+		draw.ApproxBiLinear.Scale(tmpRGBA, dstR, rgbaSrc, rgbaSrc.Bounds(), draw.Src, nil)
+		blurred = BlurImage(tmpRGBA, maxInt(8, bw/14))
+		if useCache {
+			rasterAssetCache.Store(cacheKey, blurred)
+		}
+	}
 
 	dc.Push()
 	dc.DrawRectangle(x, y, w, h)
 	dc.Clip()
-	dc.Push()
-	dc.Translate(x, y)
-	dc.Scale(w/float64(bw), h/float64(bh))
-	dc.DrawImage(blurred, 0, 0)
-	dc.Pop()
+	fullCanvas := x <= 0.5 && y <= 0.5 && w >= float64(dc.Width())-0.5 && h >= float64(dc.Height())-0.5
+	if fullCanvas && isIdentityTransform(dc) && alpha >= 0.99 {
+		if dstRGBA, ok := dc.Image().(*image.RGBA); ok {
+			dstR := image.Rect(int(math.Round(x)), int(math.Round(y)), int(math.Round(x+w)), int(math.Round(y+h))).Intersect(dstRGBA.Bounds())
+			if !dstR.Empty() {
+				draw.ApproxBiLinear.Scale(dstRGBA, dstR, blurred, blurred.Bounds(), draw.Over, nil)
+			}
+		}
+	} else {
+		drawFastScaledImage(dc, blurred, x, y, w, h, alpha)
+	}
 	// Dim slightly so sharp foreground content pops cleanly
 	dc.SetColor(color.NRGBA{6, 8, 14, uint8(82 * motion.Clamp01(alpha))})
 	dc.DrawRectangle(x, y, w, h)

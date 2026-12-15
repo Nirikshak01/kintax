@@ -1,0 +1,68 @@
+root = Video([s1, s2, s3, s4, s5], music, "16:9", 30, "#D9532F", "#FAFAFA", "nothing-light", false)
+music = Bgm("focus-beat", 0.14, 0.3, 0.7)
+
+$focusHrs = 5
+
+// Beat 1 (0.0s - 2.5s): Typing hook + hand-drawn terracotta circle over "dead."
+s1 = Scene([grid1, hookType, deadCircle, v1, sfx1], 2.5, "cut", "static", "#FAFAFA", "overlay", 1280, 720, "fit")
+grid1 = PatternRect("hairline_grid", 0, 0, 1280, 720, "#E0E0DA", 0.9, 48, 1)
+hookType = TypewriterText("Your notes are dead.", "center", "xl", 22, true, "#111111", 0.05)
+deadCircle = Path("M 784 356 C 784 318, 956 314, 960 356 C 962 398, 786 402, 782 360 C 780 332, 840 318, 912 322", 0, 0, 1.0, null, "#D9532F", 4.0, @ease("easeOutExpo", @progress(@t(), 1.10, 0.55)))
+v1 = Voice("Your notes are dead.", "en-US-AndrewNeural", 1.10, 1.0, 0.1)
+sfx1 = Sfx("ui_pop_button", 1.12, 0.45)
+
+// Beat 2 (2.5s - 5.0s): Pain stack
+s2 = Scene([grid2, kicker2, painLines, painBot, v2], 2.5, "slide-up", "static", "#FAFAFA", "overlay", 1280, 720, "fit")
+grid2 = PatternRect("hairline_grid", 0, 0, 1280, 720, "#E0E0DA", 0.9, 48, 1)
+kicker2 = Text("WHY NOTES ROT", 640, 150, "mono", 14, "700", "#8A8A84", 0.14, 1.1, "center")
+painLines = TextAnimator("Static checklists\nBroken formulas\nClunky AI chat sidebars", "line", 0.18, "center", 38, "rise", "#7A7A74", 640, 325, 0, 1.0, 1.0, 0.05, 0.35, 860, 0.0, "sans", "600", "center")
+painBot = TextAnimator("Copy-pasting from chat to doc.", "word", 0.06, "center", 44, "rise", "#111111", 640, 480, 0, 1.0, 1.0, 0.85, 0.35, 920, 0.0, "sans", "700", "center")
+v2 = Voice("Static checklists and broken formulas belong in the past.", "en-US-AndrewNeural", 1.15, 1.0, 0.1)
+
+// Beat 3 (5.0s - 8.0s): Welcome to Slab crisp bordered hero card
+s3 = Scene([grid3, cShadow3, cCard3, cardNum3, noChatPill, welcomeTit, welcomeSub, v3], 3.0, "mask-wipe", "static", "#FAFAFA", "overlay", 1280, 720, "fit")
+grid3 = PatternRect("hairline_grid", 0, 0, 1280, 720, "#E0E0DA", 0.9, 48, 1)
+cShadow3 = Rect(248, 168, 800, 384, "#111111", null, 0, 14)
+cCard3 = Rect(240, 160, 800, 384, "#FFFFFF", "#111111", 3.0, 14)
+cardNum3 = Text("01 / 04", 1005, 198, "mono", 13, "700", "#8C8C86", 0.08, 1.0, "right")
+noChatPill = Pill("NO CHAT BOX", 640, 250, "#D9532F", "#FFFFFF", "mono", 13, 18, 6)
+welcomeTit = TextAnimator("Welcome to Slab", "word", 0.08, "center", 68, "rise", "#111111", 640, 345, 0, 1.0, 1.0, 0.15, 0.38, 760, 0.0, "sans", "700", "center")
+welcomeSub = Text("Living documents powered by OpenUI Lang", 640, 430, "sans", 22, "400", "#71716D", 0.0, 1.2, "center", 0, 700, 1.0, {prop: "op", from: 0, to: 1, delay: 0.35, dur: 0.4})
+v3 = Voice("Welcome to Slab. Living documents powered by OpenUI Lang.", "en-US-AndrewNeural", 1.12, 1.0, 0.1)
+
+// Beat 4 (8.0s - 10.8s): Tap-to-live block + OpenUI Code Panel + Cursor click
+s4 = Scene([cam4, clickCur4, cap4, v4], 2.8, "whip-pan", "static", "#FAFAFA")
+cam4 = WorldCamera([lShadow4, lCard4, blkHdr4, dashBox4, dashTxt4, actionPill4, gCode4], [{at: 0.0, x: 640, y: 360, zoom: 1.0}], 1280, 720, "#FAFAFA", true, "#E0E0DA", 48)
+lShadow4 = Rect(88, 138, 540, 420, "#111111", null, 0, 14)
+lCard4 = Rect(80, 130, 540, 420, "#FFFFFF", "#111111", 3.0, 14)
+blkHdr4 = Text("NOTES.MD  //  INTERACTIVE BLOCK", 114, 174, "mono", 13, "700", "#8C8C86", 0.08, 1.0, "left")
+dashBox4 = Rect(114, 210, 472, 150, "#F6F6F3", "#C8C8C0", 2.0, 10)
+dashTxt4 = Text("OS Deadlocks, DBMS, Networks, DP", 350, 285, "sans", 20, "600", "#4A4A46", 0.0, 1.2, "center")
+actionPill4 = Pill(@t() >= 1.1 ? "LIVE -> BOARD ACTIVE" : "Make it live -> Board", 350, 430, @t() >= 1.1 ? "#D9532F" : "#111111", "#FFFFFF", "mono", 15, 22, 10)
+gCode4 = Group([codePanel4], 660, 130)
+codePanel4 = CodeBlock("$focusHrs = 5\nsld = Slider(\"Focus\", $focusHrs, \"focusHrs\")\nodo = Odometer($focusHrs * 7, \" hrs\")\nbars = BarChart([\"M\"..\"S\"], [$focusHrs*7])", "openui", "slab-doc.oui", [2, 3], "center", "snappy", 0.0)
+clickCur4 = Cursor([[780, 590], [350, 430]], [1.10], "arrow", null, 0.1)
+cap4 = Text("1. Tap any block. OpenUI compiles live UI.", 640, 650, "sans", 18, "600", "#52524E", 0.0, 1.1, "center")
+v4 = Voice("Tap any note block to compile live reactive controls.", "en-US-AndrewNeural", 1.12, 1.0, 0.1)
+
+// Beat 5 (10.8s - 15.0s): Reactive Slider dragged by Cursor + hand-drawn circle + Odometer + BarChart
+s5 = Scene([cam5, dragCur5, cap5, v5, sfx5], 4.2, "zoom-through", "static", "#FAFAFA")
+cam5 = WorldCamera([lShad5, lCard5, rShad5, rCard5, wkHdr5, eqMain5, eqSub5, eqCircle5, gSld5, gOdo5, gBar5], [{at: 0.0, x: 640, y: 360, zoom: 1.0}, {at: 4.0, x: 646, y: 356, zoom: 1.02, ease: "cinematic"}], 1280, 720, "#FAFAFA", true, "#E0E0DA", 48)
+lShad5 = Rect(78, 108, 610, 492, "#111111", null, 0, 14)
+lCard5 = Rect(70, 100, 610, 492, "#FFFFFF", "#111111", 3.0, 14)
+rShad5 = Rect(716, 108, 494, 492, "#111111", null, 0, 14)
+rCard5 = Rect(708, 100, 494, 492, "#FFFFFF", "#111111", 3.0, 14)
+wkHdr5 = Text("SLAB // WEEK PLANNER", 110, 148, "mono", 13, "700", "#8C8C86", 0.10, 1.0, "left")
+eqMain5 = Text(@fmt("7 days  x  %.0f hours", $focusHrs), 110, 225, "sans", 40, "700", "#111111", 0.0, 1.1, "left")
+eqSub5 = Text(@fmt("= %.0f focus hrs / wk", $focusHrs * 7), 110, 295, "sans", 32, "700", "#D9532F", 0.0, 1.1, "left")
+eqCircle5 = Path("M 286 214 C 286 184, 344 184, 346 216 C 348 248, 288 248, 284 218", 0, 0, 1.0, null, "#D9532F", 3.5, @ease("easeOutExpo", @progress(@t(), 0.25, 0.55)))
+gSld5 = Group([sld5], 105, 388)
+sld5 = Slider("Daily Focus Target", @lerp(5, 8, @ease("snappy", @progress(@t(), 0.70, 2.50))), 1, 10, " hrs", "focusHrs", null, "#D9532F", 0, 0, 540, 0.0)
+gOdo5 = Group([odo5], 775, 122)
+odo5 = Odometer($focusHrs * 7, "", " hrs", "WEEKLY FOCUS", "center", 0, 0.0)
+gBar5 = Group([bars5], 728, 305)
+bars5 = BarChart(["M", "T", "W", "T", "F", "S", "S"], [$focusHrs * 1.4, $focusHrs * 1.8, $focusHrs * 2.2, $focusHrs * 2.9, $focusHrs * 3.8, $focusHrs * 5.2, $focusHrs * 7], "Weekly Compounding", "center", "none", "#D9532F", 0.0)
+dragCur5 = Cursor([[@lerp(720, 123 + 504 * ($focusHrs - 1) / 9, @ease("snappy", @progress(@t(), 0.10, 0.55))), @lerp(560, 454, @ease("snappy", @progress(@t(), 0.10, 0.55)))]], [0.68], "arrow", null, 0.05)
+cap5 = Text("2. Drag numbers in prose. Instant what-if.", 640, 650, "sans", 18, "600", "#52524E", 0.0, 1.1, "center")
+v5 = Voice("Drag any number in your notes to compute live scenarios.", "en-US-AndrewNeural", 1.12, 1.0, 0.1)
+sfx5 = Sfx("ui_pop_button", 0.68, 0.55)

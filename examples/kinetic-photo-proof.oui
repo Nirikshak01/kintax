@@ -1,0 +1,25 @@
+root = Video([s1, s2, s3], music, "16:9", 30, "#F59E0B", "#090B10", "linear-dark", true)
+music = Bgm("tech-pulse", 0.22, 0.3, 0.7)
+
+// Beat 1 (0.0s - 3.5s): Full-bleed portrait photo with focal-point crop (0.62, 0.24) + word-rise TextAnimator + Marquee
+s1 = Scene([bgPhoto1, kicker1, heroWord, botStrip1, sfx1], 3.5, "cut", "static", "#090B10")
+bgPhoto1 = Image("/home/jasmin/kintax-proofs/phase3/user_photo.jpg", "cover", null, "center", "none", 0.0, 1.0, 1.12, 0, -6, 0, 0.62, 0.24, "bg", "dark")
+kicker1 = Badge("ARCHIVAL PORTRAIT  //  1984", "accent", "top-left")
+heroWord = TextAnimator("FOUNDATIONS OF MODERN COMPILERS", "word", 0.075, "center", "auto", "rise", "#FFFFFF", null, null, 0, 1.0, 1.0, 0.12, 0.40, null, 0.03, "condensed", "700", "center")
+botStrip1 = Marquee(["COBOL TO COMPILERS", "PURE GO ENGINE", "FOCAL CROP 0.62 x 0.24", "ZERO CHROME"], 115, "left", "bottom", "#FDE68A", "#0B0F19", 24, 34, "  //  ", 0, "mono")
+sfx1 = Sfx("impact_sub_boom", 0.05, 0.75)
+
+// Beat 2 (3.5s - 6.8s): Whip-pan + blur-fill focal crop + glyph mask reveal + LowerThird
+s2 = Scene([bgPhoto2, glyphPop, lt2, sfx2], 3.3, "whip-pan", "static", "#090B10")
+bgPhoto2 = Image("/home/jasmin/kintax-proofs/phase3/user_photo.jpg", "blur-fill", null, "center", "none", 0.0, 1.04, 1.15, 10, 0, 0, 0.62, 0.26, "bg", "dark")
+glyphPop = TextAnimator("SHIP DETERMINISTIC VIDEO", "glyph", 0.04, "top", "auto", "mask-up", "#F8FAFC", null, null, 0, 1.0, 1.0, 0.10, 0.36, null, 0.03, "condensed", "700", "center")
+lt2 = LowerThird("REAR ADM. GRACE HOPPER", "Focal Point Crop + Scrim Overlay", "bottom-left")
+sfx2 = Sfx("ui_pop_button", 0.12, 0.60)
+
+// Beat 3 (6.8s - 10.0s): Zoom-through + stacked lines + counter-scrolling top Marquee
+s3 = Scene([bgPhoto3, topStrip3, lineOutro, sfx3, sfxHit], 3.2, "zoom-through", "static", "#090B10")
+bgPhoto3 = Image("/home/jasmin/kintax-proofs/phase3/user_photo.jpg", "cover", null, "center", "none", 0.0, 1.10, 1.0, 0, 0, 0, 0.62, 0.24, "bg", "dark")
+topStrip3 = Marquee(["16:9 LANDSCAPE", "9:16 VERTICAL", "SMART SALIENCY", "KINTAX v0.2.0"], 120, "right", "top", "#FFFFFF", "#B45309", 22, 30, "  •  ", 0, "condensed")
+lineOutro = TextAnimator("ONE FILE.\nTWO ASPECTS.\nZERO BROWSER.", "line", 0.14, "bottom", "auto", "pop", "#FFFFFF", null, null, 0, 1.0, 1.0, 0.10, 0.42, null, 0.04, "condensed", "700", "center")
+sfx3 = Sfx("whoosh_fast_air", 0.02, 0.70)
+sfxHit = Sfx("dsp_success_chord", 0.45, 0.65)

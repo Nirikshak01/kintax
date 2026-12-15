@@ -470,8 +470,9 @@ func drawImage(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePlan,
 		img = cached.(image.Image)
 	} else if src != "" {
 		if loaded, _, err := assets.LoadImage(src, DefaultCacheDir()); err == nil {
-			rasterAssetCache.Store("img:"+src, loaded)
-			img = loaded
+			rgba := toRGBAImage(loaded)
+			rasterAssetCache.Store("img:"+src, rgba)
+			img = rgba
 		}
 	}
 
@@ -500,7 +501,7 @@ func drawImage(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePlan,
 				dc.Clip()
 
 				// 1. Blurred smart-cover backdrop filling full box
-				DrawBlurFillBackdrop(dc, img, clipX, clipY, boxW, boxH, fx, fy, alpha)
+				DrawBlurFillBackdropCached(dc, img, clipX, clipY, boxW, boxH, fx, fy, alpha)
 
 				// 2. Crisp contain foreground centered inside box
 				containScale := math.Min(sx, sy) * kbZoom
@@ -509,11 +510,7 @@ func drawImage(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePlan,
 				fgX := cx - fgW/2 + panX*kbP*lc.Scale
 				fgY := cy - fgH/2 + panY*kbP*lc.Scale
 				DrawCardShadow(dc, fgX, fgY, fgW, fgH, 8*lc.Scale, alpha*0.8, lc.Scale, true)
-				dc.Push()
-				dc.Translate(fgX, fgY)
-				dc.Scale(containScale, containScale)
-				dc.DrawImage(img, 0, 0)
-				dc.Pop()
+				drawFastScaledImage(dc, img, fgX, fgY, fgW, fgH, alpha)
 				dc.ResetClip()
 
 				if !isBg && radius > 0 {
@@ -567,11 +564,11 @@ func drawImage(dc *gg.Context, lc LayoutContext, plan *VideoPlan, sc *ScenePlan,
 				}
 				dc.DrawRoundedRectangle(clipX, clipY, clipW, clipH, radius)
 				dc.Clip()
-				dc.Push()
-				dc.Translate(x0, y0)
-				dc.Scale(scale, scale)
-				dc.DrawImage(img, 0, 0)
-				dc.Pop()
+				if isIdentityTransform(dc) && alpha >= 0.99 && radius <= 0.1 {
+					drawFastCoverDirect(dc, img, x0, y0, dw, dh, clipX, clipY, clipW, clipH)
+				} else {
+					drawFastScaledImage(dc, img, x0, y0, dw, dh, alpha)
+				}
 				dc.ResetClip()
 
 				if !isBg && radius > 0 {
