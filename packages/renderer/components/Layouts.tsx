@@ -1,0 +1,325 @@
+import React from "react";
+import type { CSSProperties } from "react";
+import type {
+  BentoGridNode,
+  CenterStackNode,
+  PosterGridNode,
+  SplitNode,
+} from "../../lang/types";
+import { enterStyleToCss, getEnterStyle } from "../core/physics";
+import { ComponentListRenderer, ComponentNodeRenderer } from "./ComponentRenderer";
+import { SceneContext, useSceneTime } from "./context";
+
+function getSplitColumns(ratio: SplitNode["ratio"]): string {
+  switch (ratio) {
+    case "60-40":
+      return "1.5fr 1fr";
+    case "40-60":
+      return "1fr 1.5fr";
+    case "70-30":
+      return "2.33fr 1fr";
+    case "30-70":
+      return "1fr 2.33fr";
+    case "50-50":
+    default:
+      return "1fr 1fr";
+  }
+}
+
+export const CenterStackView: React.FC<{ node: CenterStackNode }> = ({
+  node,
+}) => {
+  const sceneCtx = useSceneTime();
+  const effectiveDelay = sceneCtx.parentDelay + node.delay;
+  const enterCss = enterStyleToCss(
+    getEnterStyle(node.enter, sceneCtx.localT, effectiveDelay, node.duration)
+  );
+
+  const maxWidthMap: Record<CenterStackNode["maxWidth"], string> = {
+    sm: "min(56cqw, 92cqw)",
+    md: "min(74cqw, 92cqw)",
+    lg: "min(90cqw, 94cqw)",
+    full: "100%",
+  };
+
+  const alignItemsMap: Record<CenterStackNode["align"], string> = {
+    start: "flex-start",
+    center: "center",
+    end: "flex-end",
+  };
+
+  const style: CSSProperties = {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: alignItemsMap[node.align],
+    justifyContent: "center",
+    gap: `var(--kx-gap-${node.gap})`,
+    width: "100%",
+    maxWidth: maxWidthMap[node.maxWidth],
+    minWidth: 0,
+    minHeight: 0,
+    textAlign:
+      node.align === "start" ? "left" : node.align === "end" ? "right" : "center",
+    ...enterCss,
+  };
+
+  return (
+    <SceneContext.Provider
+      value={{
+        sceneId: sceneCtx.sceneId,
+        sceneStartTime: sceneCtx.sceneStartTime,
+        sceneDuration: sceneCtx.sceneDuration,
+        hasSubtitles: sceneCtx.hasSubtitles,
+        parentDelay: effectiveDelay,
+      }}
+    >
+      <div data-component="CenterStack" style={style}>
+        <ComponentListRenderer nodes={node.children} />
+      </div>
+    </SceneContext.Provider>
+  );
+};
+
+export const SplitView: React.FC<{ node: SplitNode }> = ({ node }) => {
+  const sceneCtx = useSceneTime();
+  const effectiveDelay = sceneCtx.parentDelay + node.delay;
+  const enterCss = enterStyleToCss(
+    getEnterStyle(node.enter, sceneCtx.localT, effectiveDelay, node.duration)
+  );
+
+  const isPortraitAspect = sceneCtx.aspect === "9:16";
+  const isVertical =
+    node.direction === "vertical" ||
+    (node.direction === "auto" && isPortraitAspect);
+
+  const alignMap: Record<SplitNode["align"], string> = {
+    start: "start",
+    center: "center",
+    end: "end",
+    stretch: "stretch",
+  };
+
+  const gapVar = `var(--kx-gap-${node.gap})`;
+
+  const gridStyle: CSSProperties = isVertical
+    ? {
+        display: "grid",
+        width: "100%",
+        maxWidth: "92cqw",
+        gridTemplateColumns: "1fr",
+        gridTemplateRows: "auto auto",
+        alignContent: "center",
+        alignItems: alignMap[node.align],
+        gap: gapVar,
+        minWidth: 0,
+        minHeight: 0,
+        ...enterCss,
+      }
+    : ({
+        "--kx-split-cols": getSplitColumns(node.ratio),
+        "--kx-split-align": alignMap[node.align],
+        "--kx-split-gap": gapVar,
+        width: "100%",
+        maxWidth: "92cqw",
+        minWidth: 0,
+        minHeight: 0,
+        ...enterCss,
+      } as CSSProperties);
+
+  const slotStyle: CSSProperties = {
+    display: "flex",
+    flexDirection: "column",
+    gap: `var(--kx-gap-${node.gap})`,
+    minWidth: 0,
+    minHeight: 0,
+    justifyContent: "center",
+  };
+
+  const leftItems =
+    isVertical && node.reverseOnPortrait ? node.right : node.left;
+  const rightItems =
+    isVertical && node.reverseOnPortrait ? node.left : node.right;
+
+  return (
+    <SceneContext.Provider
+      value={{
+        sceneId: sceneCtx.sceneId,
+        sceneStartTime: sceneCtx.sceneStartTime,
+        sceneDuration: sceneCtx.sceneDuration,
+        hasSubtitles: sceneCtx.hasSubtitles,
+        parentDelay: effectiveDelay,
+      }}
+    >
+      <div
+        data-component="Split"
+        className={node.direction === "auto" ? "kx-split-auto" : undefined}
+        data-reverse-portrait={node.reverseOnPortrait ? "true" : "false"}
+        style={gridStyle}
+      >
+        <div style={slotStyle}>
+          <ComponentListRenderer nodes={leftItems} />
+        </div>
+        <div style={slotStyle}>
+          <ComponentListRenderer nodes={rightItems} />
+        </div>
+      </div>
+    </SceneContext.Provider>
+  );
+};
+
+export const BentoGridView: React.FC<{ node: BentoGridNode }> = ({ node }) => {
+  const sceneCtx = useSceneTime();
+  const effectiveDelay = sceneCtx.parentDelay + node.delay;
+  const enterCss = enterStyleToCss(
+    getEnterStyle(node.enter, sceneCtx.localT, effectiveDelay, node.duration)
+  );
+
+  const isPortrait = sceneCtx.aspect === "9:16";
+  const effectiveCols = isPortrait ? Math.min(node.columns, 2) : node.columns;
+
+  const gridStyle: CSSProperties = {
+    "--kx-cols": String(node.columns),
+    display: "grid",
+    width: "100%",
+    maxWidth: "92cqw",
+    gridTemplateColumns: `repeat(${effectiveCols}, minmax(0, 1fr))`,
+    gap: `var(--kx-gap-${node.gap})`,
+    minHeight: 0,
+    minWidth: 0,
+    ...enterCss,
+  } as CSSProperties;
+
+  return (
+    <div
+      data-component="BentoGrid"
+      className="kx-grid-auto"
+      style={gridStyle}
+    >
+      {node.children.map((child, idx) => {
+        const cardDelay = effectiveDelay + idx * node.stagger;
+        const cardEnter = enterStyleToCss(
+          getEnterStyle("spring-up", sceneCtx.localT, cardDelay, 0.5)
+        );
+        const selfFramed =
+          child.kind === "MediaCutout" ||
+          child.kind === "DeviceFrame" ||
+          child.kind === "CodeBlock" ||
+          child.kind === "Chart";
+
+        return (
+          <SceneContext.Provider
+            key={child.id}
+            value={{
+              sceneId: sceneCtx.sceneId,
+              sceneStartTime: sceneCtx.sceneStartTime,
+              sceneDuration: sceneCtx.sceneDuration,
+              hasSubtitles: sceneCtx.hasSubtitles,
+              parentDelay: cardDelay,
+            }}
+          >
+            <div
+              style={{
+                minHeight: 0,
+                minWidth: 0,
+                overflow: "hidden",
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "center",
+                background: selfFramed ? "transparent" : "var(--kx-surface)",
+                border: selfFramed
+                  ? "none"
+                  : "1px solid var(--kx-surface-border)",
+                borderRadius: "var(--kx-radius-card)",
+                padding: selfFramed ? 0 : "var(--kx-pad-sm)",
+                boxShadow: selfFramed ? "none" : "var(--kx-shadow-card)",
+                ...cardEnter,
+              }}
+            >
+              <ComponentNodeRenderer node={child} />
+            </div>
+          </SceneContext.Provider>
+        );
+      })}
+    </div>
+  );
+};
+
+export const PosterGridView: React.FC<{ node: PosterGridNode }> = ({
+  node,
+}) => {
+  const sceneCtx = useSceneTime();
+  const effectiveDelay = sceneCtx.parentDelay + node.delay;
+  const enterCss = enterStyleToCss(
+    getEnterStyle(node.enter, sceneCtx.localT, effectiveDelay, node.duration)
+  );
+
+  const isPortrait = sceneCtx.aspect === "9:16";
+  const effectiveCols = isPortrait ? Math.min(node.columns, 2) : node.columns;
+
+  const gridStyle: CSSProperties = {
+    "--kx-cols": String(node.columns),
+    display: "grid",
+    width: "100%",
+    maxWidth: "92cqw",
+    gridTemplateColumns: `repeat(${effectiveCols}, minmax(0, 1fr))`,
+    gap: `var(--kx-gap-${node.gap})`,
+    minHeight: 0,
+    minWidth: 0,
+    ...enterCss,
+  } as CSSProperties;
+
+  return (
+    <div
+      data-component="PosterGrid"
+      className="kx-grid-auto"
+      style={gridStyle}
+    >
+      {node.children.map((child, idx) => {
+        const panelDelay = effectiveDelay + idx * node.stagger;
+        const panelEnter = enterStyleToCss(
+          getEnterStyle("spring-scale", sceneCtx.localT, panelDelay, 0.55)
+        );
+        const tiltDeg =
+          node.tilt !== 0 ? (idx % 2 === 0 ? -node.tilt : node.tilt) : 0;
+
+        return (
+          <SceneContext.Provider
+            key={child.id}
+            value={{
+              sceneId: sceneCtx.sceneId,
+              sceneStartTime: sceneCtx.sceneStartTime,
+              sceneDuration: sceneCtx.sceneDuration,
+              hasSubtitles: sceneCtx.hasSubtitles,
+              parentDelay: panelDelay,
+            }}
+          >
+            <div
+              style={{
+                minHeight: 0,
+                minWidth: 0,
+                overflow: "hidden",
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "center",
+                background: "var(--kx-bg-elevated)",
+                border: "max(1.5px, 0.18cqmin) solid var(--kx-surface-border)",
+                borderRadius: "var(--kx-radius-card)",
+                padding: "var(--kx-gap-sm)",
+                boxShadow: "var(--kx-shadow-elevated)",
+                transform:
+                  tiltDeg !== 0
+                    ? `${panelEnter.transform === "none" ? "" : panelEnter.transform} rotate(${tiltDeg}deg)`.trim()
+                    : panelEnter.transform,
+                opacity: panelEnter.opacity,
+                filter: panelEnter.filter,
+                clipPath: panelEnter.clipPath,
+              }}
+            >
+              <ComponentNodeRenderer node={child} />
+            </div>
+          </SceneContext.Provider>
+        );
+      })}
+    </div>
+  );
+};

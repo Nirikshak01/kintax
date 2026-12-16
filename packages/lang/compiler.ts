@@ -1,0 +1,1942 @@
+import { parseOpenUI } from "./parser";
+import {
+  AspectRatio,
+  AstCallExpr,
+  AstValue,
+  AudioCue,
+  BackdropNode,
+  BadgeNode,
+  BentoGridNode,
+  CameraNode,
+  CenterStackNode,
+  ChartDatum,
+  ChartNode,
+  CodeBlockNode,
+  CompiledScene,
+  CompiledTimeline,
+  CompilerDiagnostic,
+  ComponentNode,
+  DeviceFrameNode,
+  EnterAnim,
+  FORBIDDEN_COORDINATE_PROPS,
+  GlowOrbNode,
+  ImageAssetRef,
+  KineticTextNode,
+  MediaCutoutNode,
+  MetricCounterNode,
+  ParsedProgram,
+  PosterGridNode,
+  SketchAnnotateNode,
+  SpacingToken,
+  SplitNode,
+  SubtitleCue,
+  SubtitleTrackNode,
+  ThemeName,
+  TickerNode,
+  TransitionType,
+  VALID_ASPECT_RATIOS,
+  VALID_ENTER_ANIMS,
+  VALID_THEMES,
+  VALID_TRANSITIONS,
+  VideoClipNode,
+} from "./types";
+
+interface CompilerContext {
+  env: Map<string, AstValue>;
+  warnings: CompilerDiagnostic[];
+  errors: CompilerDiagnostic[];
+  isStreamingPartial: boolean;
+  audioCues: AudioCue[];
+  imageAssets: ImageAssetRef[];
+  nodeCounter: number;
+  assetCounter: number;
+}
+
+function nextId(ctx: CompilerContext, prefix: string): string {
+  ctx.nodeCounter += 1;
+  return `${prefix}_${ctx.nodeCounter}`;
+}
+
+function nextAssetId(ctx: CompilerContext, sceneId: string): string {
+  ctx.assetCounter += 1;
+  return `asset_${sceneId}_${ctx.assetCounter}`;
+}
+
+function addWarning(
+  ctx: CompilerContext,
+  code: string,
+  message: string,
+  val?: AstValue,
+  nodeId?: string
+): void {
+  ctx.warnings.push({
+    severity: "warning",
+    code,
+    message,
+    line: val?.span.startLine,
+    column: val?.span.startCol,
+    nodeId,
+  });
+}
+
+function addError(
+  ctx: CompilerContext,
+  code: string,
+  message: string,
+  val?: AstValue,
+  nodeId?: string
+): void {
+  ctx.errors.push({
+    severity: "error",
+    code,
+    message,
+    line: val?.span.startLine,
+    column: val?.span.startCol,
+    nodeId,
+  });
+}
+
+function resolveRefPath(
+  ctx: CompilerContext,
+  val: AstValue | undefined,
+  visited: Set<string>
+): { value: AstValue | undefined; visited: Set<string> } {
+  if (!val) return { value: undefined, visited };
+  if (val.kind !== "ref") return { value: val, visited };
+
+  if (visited.has(val.name)) {
+    addError(
+      ctx,
+      "CIRCULAR_REFERENCE",
+      `Circular reference detected for identifier '${val.name}'`,
+      val
+    );
+    return { value: undefined, visited };
+  }
+
+  const target = ctx.env.get(val.name);
+  if (!target) {
+    if (ctx.isStreamingPartial) {
+      addWarning(
+        ctx,
+        "UNRESOLVED_REF_STREAMING",
+        `Identifier '${val.name}' is referenced before its definition finished streaming`,
+        val
+      );
+    } else {
+      addError(
+        ctx,
+        "UNRESOLVED_REFERENCE",
+        `Undefined identifier '${val.name}'`,
+        val
+      );
+    }
+    return { value: undefined, visited };
+  }
+
+  const nextVisited = new Set(visited);
+  nextVisited.add(val.name);
+  return resolveRefPath(ctx, target, nextVisited);
+}
+
+function resolveRef(
+  ctx: CompilerContext,
+  val: AstValue | undefined,
+  visited: Set<string>
+): AstValue | undefined {
+  return resolveRefPath(ctx, val, visited).value;
+}
+
+function getPositionalArgs(call: AstCallExpr): AstValue[] {
+  return call.args.filter((a) => a.name === undefined).map((a) => a.value);
+}
+
+function getNamedArg(call: AstCallExpr, name: string): AstValue | undefined {
+  for (let i = call.args.length - 1; i >= 0; i--) {
+    if (call.args[i].name === name) {
+      return call.args[i].value;
+    }
+  }
+  return undefined;
+}
+
+function getArg(
+  ctx: CompilerContext,
+  call: AstCallExpr,
+  name: string,
+  positionalIndex?: number,
+  visited: Set<string> = new Set()
+): AstValue | undefined {
+  const named = getNamedArg(call, name);
+  if (named !== undefined) {
+    return resolveRef(ctx, named, visited);
+  }
+  if (positionalIndex !== undefined) {
+    const pos = getPositionalArgs(call);
+    if (positionalIndex < pos.length) {
+      return resolveRef(ctx, pos[positionalIndex], visited);
+    }
+  }
+  return undefined;
+}
+
+function checkForbiddenProps(ctx: CompilerContext, call: AstCallExpr): void {
+  for (const arg of call.args) {
+    if (!arg.name) continue;
+    // `left` and `right` are valid semantic slot props on Split(...)
+    if (
+      call.callee === "Split" &&
+      (arg.name === "left" || arg.name === "right")
+    ) {
+      continue;
+    }
+    if (FORBIDDEN_COORDINATE_PROPS.has(arg.name)) {
+      addError(
+        ctx,
+        "FORBIDDEN_COORDINATE_PROP",
+        `Coordinate prop '${arg.name}' on '${call.callee}' is forbidden in OpenUI Lang v2. Use semantic layout slots instead of pixel coordinates.`,
+        arg.value
+      );
+    }
+  }
+}
+
+function asString(val: AstValue | undefined): string | undefined {
+  if (!val) return undefined;
+  if (val.kind === "string") return val.value;
+  if (val.kind === "number") return String(val.value);
+  if (val.kind === "boolean") return String(val.value);
+  return undefined;
+}
+
+function asNumber(val: AstValue | undefined): number | undefined {
+  if (!val) return undefined;
+  if (val.kind === "number") return val.value;
+  if (val.kind === "duration") return val.seconds;
+  if (val.kind === "string") {
+    const parsed = Number(val.value);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  return undefined;
+}
+
+function asDuration(val: AstValue | undefined): number | undefined {
+  if (!val) return undefined;
+  if (val.kind === "duration") return val.seconds;
+  if (val.kind === "number") return val.value;
+  if (val.kind === "string") {
+    const trimmed = val.value.trim();
+    if (trimmed.endsWith("ms")) {
+      const n = Number(trimmed.slice(0, -2));
+      return Number.isFinite(n) ? n / 1000 : undefined;
+    }
+    if (trimmed.endsWith("s")) {
+      const n = Number(trimmed.slice(0, -1));
+      return Number.isFinite(n) ? n : undefined;
+    }
+    const n = Number(trimmed);
+    return Number.isFinite(n) ? n : undefined;
+  }
+  return undefined;
+}
+
+function asBoolean(val: AstValue | undefined): boolean | undefined {
+  if (!val) return undefined;
+  if (val.kind === "boolean") return val.value;
+  if (val.kind === "string") {
+    if (val.value === "true") return true;
+    if (val.value === "false") return false;
+  }
+  return undefined;
+}
+
+function asEnum<T extends string>(
+  ctx: CompilerContext,
+  val: AstValue | undefined,
+  allowed: readonly T[],
+  fallback: T,
+  propName: string
+): T {
+  if (!val) return fallback;
+  const str = asString(val);
+  if (str && (allowed as readonly string[]).includes(str)) {
+    return str as T;
+  }
+  addWarning(
+    ctx,
+    "INVALID_ENUM_VALUE",
+    `Invalid value '${str ?? val.kind}' for '${propName}'. Expected one of [${allowed.join(", ")}]; falling back to '${fallback}'.`,
+    val
+  );
+  return fallback;
+}
+
+function asSpacing(
+  ctx: CompilerContext,
+  val: AstValue | undefined,
+  fallback: SpacingToken
+): SpacingToken {
+  return asEnum(
+    ctx,
+    val,
+    ["none", "xs", "sm", "md", "lg", "xl"] as const,
+    fallback,
+    "gap"
+  );
+}
+
+function asEnterAnim(
+  ctx: CompilerContext,
+  val: AstValue | undefined,
+  fallback: EnterAnim
+): EnterAnim {
+  return asEnum(ctx, val, VALID_ENTER_ANIMS, fallback, "enter");
+}
+
+function collectChildAstList(
+  ctx: CompilerContext,
+  call: AstCallExpr,
+  visited: Set<string>,
+  startPositionalIndex = 0
+): AstValue[] {
+  const namedChildren = getNamedArg(call, "children");
+  if (namedChildren) {
+    const resolved = resolveRef(ctx, namedChildren, visited);
+    if (resolved?.kind === "array") {
+      return resolved.elements;
+    }
+    if (resolved) {
+      return [resolved];
+    }
+    return [];
+  }
+
+  const pos = getPositionalArgs(call);
+  const collected: AstValue[] = [];
+
+  for (let i = startPositionalIndex; i < pos.length; i++) {
+    const resolved = resolveRef(ctx, pos[i], visited);
+    if (!resolved) continue;
+    if (resolved.kind === "array") {
+      collected.push(...resolved.elements);
+    } else if (resolved.kind === "call") {
+      collected.push(resolved);
+    }
+  }
+
+  return collected;
+}
+
+function compileChildComponents(
+  ctx: CompilerContext,
+  astList: AstValue[],
+  sceneId: string,
+  visited: Set<string>
+): ComponentNode[] {
+  const result: ComponentNode[] = [];
+  for (const item of astList) {
+    const { value: resolved, visited: nextVisited } = resolveRefPath(
+      ctx,
+      item,
+      visited
+    );
+    if (!resolved) continue;
+    if (resolved.kind !== "call") {
+      addWarning(
+        ctx,
+        "EXPECTED_COMPONENT_CALL",
+        `Expected component call in children list, found '${resolved.kind}'`,
+        resolved
+      );
+      continue;
+    }
+    const comp = compileComponent(ctx, resolved, sceneId, nextVisited);
+    if (comp) {
+      result.push(comp);
+    }
+  }
+  return result;
+}
+
+function compileBaseProps(
+  ctx: CompilerContext,
+  call: AstCallExpr,
+  prefix: string,
+  visited: Set<string>,
+  defaultEnter: EnterAnim = "spring-up",
+  defaultDuration = 0.6
+) {
+  const explicitId = asString(getArg(ctx, call, "id", undefined, visited));
+  const id = explicitId ?? nextId(ctx, prefix);
+  const delayRaw = asDuration(getArg(ctx, call, "delay", undefined, visited));
+  const delay = delayRaw !== undefined ? Math.max(0, delayRaw) : 0;
+  if (delayRaw !== undefined && delayRaw < 0) {
+    addWarning(
+      ctx,
+      "NEGATIVE_DELAY",
+      `Negative delay (${delayRaw}s) clamped to 0s on '${call.callee}'`,
+      call,
+      id
+    );
+  }
+  const durationRaw = asDuration(getArg(ctx, call, "duration", undefined, visited));
+  const duration =
+    durationRaw !== undefined && durationRaw > 0 ? durationRaw : defaultDuration;
+  const enter = asEnterAnim(
+    ctx,
+    getArg(ctx, call, "enter", undefined, visited),
+    defaultEnter
+  );
+  const sfx = asString(getArg(ctx, call, "sfx", undefined, visited));
+  const sfxVolume = asNumber(getArg(ctx, call, "sfxVolume", undefined, visited));
+  const sfxAt = asDuration(getArg(ctx, call, "sfxAt", undefined, visited));
+
+  return {
+    id,
+    delay,
+    duration,
+    enter,
+    sfx,
+    sfxVolume:
+      sfxVolume !== undefined ? Math.max(0, Math.min(1, sfxVolume)) : undefined,
+    sfxAt,
+  };
+}
+
+function compileComponent(
+  ctx: CompilerContext,
+  call: AstCallExpr,
+  sceneId: string,
+  visited: Set<string>
+): ComponentNode | null {
+  checkForbiddenProps(ctx, call);
+
+  switch (call.callee) {
+    case "Video":
+    case "Scene": {
+      addError(
+        ctx,
+        "INVALID_NESTING",
+        `'${call.callee}' cannot be nested inside another component or scene`,
+        call
+      );
+      return null;
+    }
+
+    case "Camera": {
+      const id =
+        asString(getArg(ctx, call, "id", undefined, visited)) ??
+        nextId(ctx, "cam");
+      const motion = asEnum(
+        ctx,
+        getArg(ctx, call, "motion", 0, visited),
+        [
+          "static",
+          "push-in",
+          "pull-out",
+          "pan-left",
+          "pan-right",
+          "handheld",
+          "ken-burns",
+          "tilt-drift",
+        ] as const,
+        "push-in",
+        "motion"
+      );
+      const intensityRaw =
+        asNumber(getArg(ctx, call, "intensity", 1, visited)) ?? 0.5;
+      const intensity = Math.max(0, Math.min(1, intensityRaw));
+      const zoomFrom = asNumber(getArg(ctx, call, "zoomFrom", undefined, visited));
+      const zoomTo = asNumber(getArg(ctx, call, "zoomTo", undefined, visited));
+      const panX = asNumber(getArg(ctx, call, "panX", undefined, visited));
+      const panY = asNumber(getArg(ctx, call, "panY", undefined, visited));
+      const tiltDeg = asNumber(getArg(ctx, call, "tiltDeg", undefined, visited));
+      const rackBlurFrom = asNumber(
+        getArg(ctx, call, "rackBlurFrom", undefined, visited)
+      );
+      const rackBlurTo = asNumber(
+        getArg(ctx, call, "rackBlurTo", undefined, visited)
+      );
+      const ease = asEnum(
+        ctx,
+        getArg(ctx, call, "ease", undefined, visited),
+        ["linear", "ease-in-out", "spring", "cubic"] as const,
+        "ease-in-out",
+        "ease"
+      );
+      const node: CameraNode = {
+        kind: "Camera",
+        id,
+        motion,
+        intensity,
+        zoomFrom,
+        zoomTo,
+        panX,
+        panY,
+        tiltDeg,
+        rackBlurFrom,
+        rackBlurTo,
+        ease,
+      };
+      return node;
+    }
+
+    case "Backdrop": {
+      const id =
+        asString(getArg(ctx, call, "id", undefined, visited)) ??
+        nextId(ctx, "bg");
+      const variant = asEnum(
+        ctx,
+        getArg(ctx, call, "variant", 0, visited),
+        [
+          "solid",
+          "grid",
+          "swiss-grid",
+          "dots",
+          "dot-grid",
+          "gradient",
+          "halftone",
+          "noise",
+          "paper-grain",
+          "aurora",
+          "mesh-glow",
+          "radial-spot",
+          "scanlines",
+          "paper",
+          "image",
+        ] as const,
+        "solid",
+        "variant"
+      );
+      const color = asString(getArg(ctx, call, "color", undefined, visited));
+      const accent = asString(getArg(ctx, call, "accent", undefined, visited));
+      const patternOpacityRaw =
+        asNumber(getArg(ctx, call, "patternOpacity", undefined, visited)) ?? 0.25;
+      const query = asString(getArg(ctx, call, "query", undefined, visited));
+      const src = asString(getArg(ctx, call, "src", undefined, visited));
+      const blur = Math.max(
+        0,
+        asNumber(getArg(ctx, call, "blur", undefined, visited)) ?? 0
+      );
+      const vignette =
+        asBoolean(getArg(ctx, call, "vignette", undefined, visited)) ?? false;
+
+      let assetId: string | undefined;
+      if (query || src) {
+        assetId = nextAssetId(ctx, sceneId);
+        ctx.imageAssets.push({ id: assetId, query, src, sceneId });
+      }
+
+      const node: BackdropNode = {
+        kind: "Backdrop",
+        id,
+        variant,
+        color,
+        accent,
+        patternOpacity: Math.max(0, Math.min(1, patternOpacityRaw)),
+        query,
+        src,
+        assetId,
+        blur,
+        vignette,
+      };
+      return node;
+    }
+
+    case "CenterStack": {
+      const base = compileBaseProps(ctx, call, "stack", visited, "none", 0.5);
+      const gap = asSpacing(
+        ctx,
+        getArg(ctx, call, "gap", undefined, visited),
+        "md"
+      );
+      const align = asEnum(
+        ctx,
+        getArg(ctx, call, "align", undefined, visited),
+        ["start", "center", "end"] as const,
+        "center",
+        "align"
+      );
+      const maxWidth = asEnum(
+        ctx,
+        getArg(ctx, call, "maxWidth", undefined, visited),
+        ["sm", "md", "lg", "full"] as const,
+        "lg",
+        "maxWidth"
+      );
+      const childrenAst = collectChildAstList(ctx, call, visited, 0);
+      const children = compileChildComponents(ctx, childrenAst, sceneId, visited);
+      const node: CenterStackNode = {
+        kind: "CenterStack",
+        ...base,
+        gap,
+        align,
+        maxWidth,
+        children,
+      };
+      return node;
+    }
+
+    case "Split": {
+      const base = compileBaseProps(ctx, call, "split", visited, "none", 0.5);
+      const ratio = asEnum(
+        ctx,
+        getArg(ctx, call, "ratio", undefined, visited),
+        ["50-50", "60-40", "40-60", "70-30", "30-70"] as const,
+        "50-50",
+        "ratio"
+      );
+      const direction = asEnum(
+        ctx,
+        getArg(ctx, call, "direction", undefined, visited),
+        ["auto", "horizontal", "vertical"] as const,
+        "auto",
+        "direction"
+      );
+      const gap = asSpacing(
+        ctx,
+        getArg(ctx, call, "gap", undefined, visited),
+        "md"
+      );
+      const align = asEnum(
+        ctx,
+        getArg(ctx, call, "align", undefined, visited),
+        ["start", "center", "end", "stretch"] as const,
+        "center",
+        "align"
+      );
+      const reverseOnPortrait =
+        asBoolean(getArg(ctx, call, "reverseOnPortrait", undefined, visited)) ??
+        false;
+
+      const leftArg = getArg(ctx, call, "left", undefined, visited);
+      const rightArg = getArg(ctx, call, "right", undefined, visited);
+
+      let left: ComponentNode[] = [];
+      let right: ComponentNode[] = [];
+      let children: ComponentNode[] = [];
+
+      if (leftArg || rightArg) {
+        const leftList =
+          leftArg?.kind === "array"
+            ? leftArg.elements
+            : leftArg
+              ? [leftArg]
+              : [];
+        const rightList =
+          rightArg?.kind === "array"
+            ? rightArg.elements
+            : rightArg
+              ? [rightArg]
+              : [];
+        left = compileChildComponents(ctx, leftList, sceneId, visited);
+        right = compileChildComponents(ctx, rightList, sceneId, visited);
+        children = [...left, ...right];
+      } else {
+        const childrenAst = collectChildAstList(ctx, call, visited, 0);
+        children = compileChildComponents(ctx, childrenAst, sceneId, visited);
+        if (children.length >= 2) {
+          left = [children[0]];
+          right = children.slice(1);
+        } else {
+          left = children;
+        }
+      }
+
+      const node: SplitNode = {
+        kind: "Split",
+        ...base,
+        ratio,
+        direction,
+        gap,
+        align,
+        reverseOnPortrait,
+        left,
+        right,
+        children,
+      };
+      return node;
+    }
+
+    case "BentoGrid": {
+      const base = compileBaseProps(ctx, call, "bento", visited, "none", 0.5);
+      const colsRaw =
+        asNumber(getArg(ctx, call, "columns", undefined, visited)) ?? 2;
+      const columns = Math.max(1, Math.min(4, Math.round(colsRaw)));
+      const gap = asSpacing(
+        ctx,
+        getArg(ctx, call, "gap", undefined, visited),
+        "md"
+      );
+      const stagger = Math.max(
+        0,
+        asDuration(getArg(ctx, call, "stagger", undefined, visited)) ?? 0.12
+      );
+      const childrenAst = collectChildAstList(ctx, call, visited, 0);
+      const children = compileChildComponents(ctx, childrenAst, sceneId, visited);
+      const node: BentoGridNode = {
+        kind: "BentoGrid",
+        ...base,
+        columns,
+        gap,
+        stagger,
+        children,
+      };
+      return node;
+    }
+
+    case "PosterGrid": {
+      const base = compileBaseProps(ctx, call, "poster", visited, "none", 0.5);
+      const colsRaw =
+        asNumber(getArg(ctx, call, "columns", undefined, visited)) ?? 3;
+      const columns = Math.max(1, Math.min(4, Math.round(colsRaw)));
+      const gap = asSpacing(
+        ctx,
+        getArg(ctx, call, "gap", undefined, visited),
+        "sm"
+      );
+      const tilt = asNumber(getArg(ctx, call, "tilt", undefined, visited)) ?? 0;
+      const stagger = Math.max(
+        0,
+        asDuration(getArg(ctx, call, "stagger", undefined, visited)) ?? 0.1
+      );
+      const childrenAst = collectChildAstList(ctx, call, visited, 0);
+      const children = compileChildComponents(ctx, childrenAst, sceneId, visited);
+      const node: PosterGridNode = {
+        kind: "PosterGrid",
+        ...base,
+        columns,
+        gap,
+        tilt,
+        stagger,
+        children,
+      };
+      return node;
+    }
+
+    case "KineticText": {
+      const base = compileBaseProps(
+        ctx,
+        call,
+        "text",
+        visited,
+        "spring-up",
+        0.6
+      );
+      const text =
+        asString(getArg(ctx, call, "text", 0, visited)) ?? "";
+      if (!text) {
+        addWarning(
+          ctx,
+          "EMPTY_KINETIC_TEXT",
+          "KineticText has empty text",
+          call,
+          base.id
+        );
+      }
+      const variant = asEnum(
+        ctx,
+        getArg(ctx, call, "variant", 1, visited),
+        [
+          "hero",
+          "title",
+          "headline",
+          "subtitle",
+          "subhead",
+          "body",
+          "caption",
+          "eyebrow",
+          "quote",
+          "mono",
+        ] as const,
+        "headline",
+        "variant"
+      );
+      const align = asEnum(
+        ctx,
+        getArg(ctx, call, "align", undefined, visited),
+        ["left", "center", "right"] as const,
+        "center",
+        "align"
+      );
+      const highlight = asString(getArg(ctx, call, "highlight", undefined, visited));
+      const highlightStyle = asEnum(
+        ctx,
+        getArg(ctx, call, "highlightStyle", undefined, visited),
+        ["marker", "underline", "pill", "accent", "glow"] as const,
+        "marker",
+        "highlightStyle"
+      );
+      const stagger = asEnum(
+        ctx,
+        getArg(ctx, call, "stagger", undefined, visited),
+        ["word", "char", "line", "none"] as const,
+        "word",
+        "stagger"
+      );
+      const emphasis = asEnum(
+        ctx,
+        getArg(ctx, call, "emphasis", undefined, visited),
+        ["normal", "bold", "italic", "uppercase"] as const,
+        "normal",
+        "emphasis"
+      );
+      const color = asString(getArg(ctx, call, "color", undefined, visited));
+
+      const node: KineticTextNode = {
+        kind: "KineticText",
+        ...base,
+        text,
+        variant,
+        align,
+        highlight,
+        highlightStyle,
+        stagger,
+        emphasis,
+        color,
+      };
+      return node;
+    }
+
+    case "Badge": {
+      const base = compileBaseProps(
+        ctx,
+        call,
+        "badge",
+        visited,
+        "spring-scale",
+        0.45
+      );
+      const text = asString(getArg(ctx, call, "text", 0, visited)) ?? "NEW";
+      const tone = asEnum(
+        ctx,
+        getArg(ctx, call, "tone", 1, visited),
+        ["accent", "neutral", "success", "warning", "danger", "outline"] as const,
+        "accent",
+        "tone"
+      );
+      const icon = asString(getArg(ctx, call, "icon", undefined, visited));
+      const pulse =
+        asBoolean(getArg(ctx, call, "pulse", undefined, visited)) ?? false;
+      const node: BadgeNode = {
+        kind: "Badge",
+        ...base,
+        text,
+        tone,
+        icon,
+        pulse,
+      };
+      return node;
+    }
+
+    case "Ticker": {
+      const base = compileBaseProps(ctx, call, "ticker", visited, "fade-blur", 0.5);
+      const itemsArg = getArg(ctx, call, "items", 0, visited);
+      const items: string[] = [];
+      if (itemsArg?.kind === "array") {
+        for (const el of itemsArg.elements) {
+          const r = resolveRef(ctx, el, visited);
+          const s = asString(r);
+          if (s) items.push(s);
+        }
+      } else {
+        const single = asString(itemsArg);
+        if (single) items.push(single);
+      }
+      if (items.length === 0) {
+        items.push("KINTAX V2");
+      }
+      const speed = Math.max(
+        0.1,
+        asNumber(getArg(ctx, call, "speed", undefined, visited)) ?? 1
+      );
+      const direction = asEnum(
+        ctx,
+        getArg(ctx, call, "direction", undefined, visited),
+        ["left", "right"] as const,
+        "left",
+        "direction"
+      );
+      const separator =
+        asString(getArg(ctx, call, "separator", undefined, visited)) ?? "•";
+      const variant = asEnum(
+        ctx,
+        getArg(ctx, call, "variant", undefined, visited),
+        ["bar", "ribbon", "minimal"] as const,
+        "bar",
+        "variant"
+      );
+      const node: TickerNode = {
+        kind: "Ticker",
+        ...base,
+        items,
+        speed,
+        direction,
+        separator,
+        variant,
+      };
+      return node;
+    }
+
+    case "SubtitleTrack": {
+      const base = compileBaseProps(ctx, call, "subs", visited, "none", 0.3);
+      const cuesArg = getArg(ctx, call, "cues", 0, visited);
+      const cues: SubtitleCue[] = [];
+      if (cuesArg?.kind === "array") {
+        let autoCursor = 0;
+        for (const el of cuesArg.elements) {
+          const r = resolveRef(ctx, el, visited);
+          if (!r) continue;
+          if (r.kind === "string") {
+            cues.push({
+              text: r.value,
+              start: autoCursor,
+              end: autoCursor + 2,
+            });
+            autoCursor += 2;
+          } else if (r.kind === "object") {
+            const map = new Map<string, AstValue>();
+            for (const p of r.properties) map.set(p.key, p.value);
+            const text = asString(resolveRef(ctx, map.get("text"), visited)) ?? "";
+            const start =
+              asDuration(resolveRef(ctx, map.get("start"), visited)) ??
+              autoCursor;
+            const end =
+              asDuration(resolveRef(ctx, map.get("end"), visited)) ?? start + 2;
+            const highlight = asString(
+              resolveRef(ctx, map.get("highlight"), visited)
+            );
+            if (text) {
+              cues.push({ text, start, end, highlight });
+              autoCursor = Math.max(autoCursor, end);
+            }
+          }
+        }
+      }
+      const style = asEnum(
+        ctx,
+        getArg(ctx, call, "style", undefined, visited),
+        ["karaoke", "minimal", "pill", "editorial"] as const,
+        "karaoke",
+        "style"
+      );
+      const position = asEnum(
+        ctx,
+        getArg(ctx, call, "position", undefined, visited),
+        ["bottom", "top", "center"] as const,
+        "bottom",
+        "position"
+      );
+      const node: SubtitleTrackNode = {
+        kind: "SubtitleTrack",
+        ...base,
+        cues,
+        style,
+        position,
+      };
+      return node;
+    }
+
+    case "MediaCutout": {
+      const base = compileBaseProps(
+        ctx,
+        call,
+        "media",
+        visited,
+        "spring-scale",
+        0.65
+      );
+      const query = asString(getArg(ctx, call, "query", 0, visited));
+      const src = asString(getArg(ctx, call, "src", undefined, visited));
+      const alt =
+        asString(getArg(ctx, call, "alt", undefined, visited)) ??
+        query ??
+        "Visual asset";
+      const shapeArg =
+        getArg(ctx, call, "shape", undefined, visited) ??
+        getArg(ctx, call, "style", undefined, visited);
+      const shape = asEnum(
+        ctx,
+        shapeArg,
+        [
+          "rounded",
+          "circle",
+          "pill",
+          "cutout",
+          "polaroid",
+          "arch",
+          "card",
+          "full-bleed",
+          "none",
+        ] as const,
+        "rounded",
+        "shape"
+      );
+      const frame = asEnum(
+        ctx,
+        getArg(ctx, call, "frame", undefined, visited),
+        ["none", "shadow", "border", "glass", "sticker"] as const,
+        "shadow",
+        "frame"
+      );
+      const fit = asEnum(
+        ctx,
+        getArg(ctx, call, "fit", undefined, visited),
+        ["cover", "contain"] as const,
+        "cover",
+        "fit"
+      );
+      const float =
+        asBoolean(getArg(ctx, call, "float", undefined, visited)) ?? false;
+      const tilt = asNumber(getArg(ctx, call, "tilt", undefined, visited)) ?? 0;
+      const kenBurns =
+        asBoolean(getArg(ctx, call, "kenBurns", undefined, visited)) ?? false;
+      const blurFrom = asNumber(
+        getArg(ctx, call, "blurFrom", undefined, visited)
+      );
+      const blurTo = asNumber(getArg(ctx, call, "blurTo", undefined, visited));
+      const caption = asString(getArg(ctx, call, "caption", undefined, visited));
+
+      const assetId =
+        asString(getArg(ctx, call, "assetId", undefined, visited)) ??
+        nextAssetId(ctx, sceneId);
+
+      if (query || src) {
+        ctx.imageAssets.push({ id: assetId, query, src, sceneId });
+      } else {
+        addWarning(
+          ctx,
+          "MISSING_MEDIA_SOURCE",
+          "MediaCutout has neither 'query' nor 'src'",
+          call,
+          base.id
+        );
+      }
+
+      const node: MediaCutoutNode = {
+        kind: "MediaCutout",
+        ...base,
+        assetId,
+        query,
+        src,
+        alt,
+        shape,
+        frame,
+        fit,
+        float,
+        tilt,
+        kenBurns,
+        blurFrom,
+        blurTo,
+        caption,
+      };
+      return node;
+    }
+
+    case "MetricCounter": {
+      const base = compileBaseProps(
+        ctx,
+        call,
+        "metric",
+        visited,
+        "spring-up",
+        1.1
+      );
+      const value =
+        asNumber(
+          getArg(ctx, call, "value", undefined, visited) ??
+            getArg(ctx, call, "to", 0, visited)
+        ) ?? 0;
+      const from = asNumber(getArg(ctx, call, "from", undefined, visited)) ?? 0;
+      const label =
+        asString(getArg(ctx, call, "label", 1, visited)) ?? "Metric";
+      const prefix =
+        asString(getArg(ctx, call, "prefix", undefined, visited)) ?? "";
+      const suffix =
+        asString(getArg(ctx, call, "suffix", undefined, visited)) ?? "";
+      const decimals = Math.max(
+        0,
+        Math.min(
+          6,
+          Math.round(
+            asNumber(getArg(ctx, call, "decimals", undefined, visited)) ?? 0
+          )
+        )
+      );
+      const trend = asString(
+        getArg(ctx, call, "trend", undefined, visited) ??
+          getArg(ctx, call, "delta", undefined, visited)
+      );
+      const trendTone = asEnum(
+        ctx,
+        getArg(ctx, call, "trendTone", undefined, visited),
+        ["up", "down", "neutral"] as const,
+        "up",
+        "trendTone"
+      );
+
+      const node: MetricCounterNode = {
+        kind: "MetricCounter",
+        ...base,
+        value,
+        from,
+        label,
+        prefix,
+        suffix,
+        decimals,
+        trend,
+        trendTone,
+      };
+      return node;
+    }
+
+    case "Chart": {
+      const base = compileBaseProps(
+        ctx,
+        call,
+        "chart",
+        visited,
+        "spring-up",
+        0.9
+      );
+      const chartType = asEnum(
+        ctx,
+        getArg(ctx, call, "type", 0, visited),
+        ["bar", "line", "area", "donut", "ring", "spark"] as const,
+        "bar",
+        "type"
+      );
+      const title = asString(getArg(ctx, call, "title", undefined, visited));
+      const dataArg = getArg(ctx, call, "data", 1, visited);
+      const data: ChartDatum[] = [];
+
+      if (dataArg?.kind === "array") {
+        dataArg.elements.forEach((el, idx) => {
+          const r = resolveRef(ctx, el, visited);
+          if (!r) return;
+          if (r.kind === "number") {
+            data.push({ label: String(idx + 1), value: r.value });
+          } else if (r.kind === "array" && r.elements.length >= 2) {
+            const lbl =
+              asString(resolveRef(ctx, r.elements[0], visited)) ??
+              String(idx + 1);
+            const val = asNumber(resolveRef(ctx, r.elements[1], visited)) ?? 0;
+            data.push({ label: lbl, value: val });
+          } else if (r.kind === "object") {
+            const map = new Map<string, AstValue>();
+            for (const p of r.properties) map.set(p.key, p.value);
+            const label =
+              asString(resolveRef(ctx, map.get("label"), visited)) ??
+              String(idx + 1);
+            const value =
+              asNumber(resolveRef(ctx, map.get("value"), visited)) ?? 0;
+            const color = asString(resolveRef(ctx, map.get("color"), visited));
+            data.push({ label, value, color });
+          }
+        });
+      }
+
+      if (data.length === 0) {
+        data.push(
+          { label: "Q1", value: 24 },
+          { label: "Q2", value: 48 },
+          { label: "Q3", value: 76 },
+          { label: "Q4", value: 94 }
+        );
+      }
+
+      const showValues =
+        asBoolean(getArg(ctx, call, "showValues", undefined, visited)) ?? true;
+      const showGrid =
+        asBoolean(getArg(ctx, call, "showGrid", undefined, visited)) ?? true;
+
+      const node: ChartNode = {
+        kind: "Chart",
+        ...base,
+        chartType,
+        title,
+        data,
+        showValues,
+        showGrid,
+      };
+      return node;
+    }
+
+    case "DeviceFrame": {
+      const base = compileBaseProps(
+        ctx,
+        call,
+        "device",
+        visited,
+        "spring-up",
+        0.7
+      );
+      const device = asEnum(
+        ctx,
+        getArg(ctx, call, "device", 0, visited),
+        ["phone", "laptop", "browser", "terminal", "tablet", "watch"] as const,
+        "phone",
+        "device"
+      );
+      const title = asString(getArg(ctx, call, "title", undefined, visited));
+      const url = asString(getArg(ctx, call, "url", undefined, visited));
+      const query = asString(getArg(ctx, call, "query", undefined, visited));
+      const src = asString(getArg(ctx, call, "src", undefined, visited));
+      const deviceTheme = asEnum(
+        ctx,
+        getArg(ctx, call, "theme", undefined, visited),
+        ["dark", "light"] as const,
+        "dark",
+        "theme"
+      );
+      const scrollSpeed =
+        asNumber(getArg(ctx, call, "scrollSpeed", undefined, visited)) ?? 0;
+
+      let assetId: string | undefined;
+      if (query || src) {
+        assetId = nextAssetId(ctx, sceneId);
+        ctx.imageAssets.push({ id: assetId, query, src, sceneId });
+      }
+
+      const childrenAst = collectChildAstList(ctx, call, visited, 1);
+      const children = compileChildComponents(ctx, childrenAst, sceneId, visited);
+
+      const node: DeviceFrameNode = {
+        kind: "DeviceFrame",
+        ...base,
+        device,
+        title,
+        url,
+        query,
+        src,
+        assetId,
+        deviceTheme,
+        scrollSpeed,
+        children,
+      };
+      return node;
+    }
+
+    case "CodeBlock": {
+      const base = compileBaseProps(
+        ctx,
+        call,
+        "code",
+        visited,
+        "fade-blur",
+        0.8
+      );
+      const code = asString(getArg(ctx, call, "code", 0, visited)) ?? "";
+      const language =
+        asString(getArg(ctx, call, "language", 1, visited)) ?? "ts";
+      const filename = asString(getArg(ctx, call, "filename", undefined, visited));
+      const hlArg = getArg(ctx, call, "highlightLines", undefined, visited);
+      const highlightLines: number[] = [];
+      if (hlArg?.kind === "array") {
+        for (const el of hlArg.elements) {
+          const n = asNumber(resolveRef(ctx, el, visited));
+          if (n !== undefined) highlightLines.push(Math.round(n));
+        }
+      }
+      const typing =
+        asBoolean(getArg(ctx, call, "typing", undefined, visited)) ?? true;
+      const showLineNumbers =
+        asBoolean(getArg(ctx, call, "showLineNumbers", undefined, visited)) ??
+        true;
+
+      const node: CodeBlockNode = {
+        kind: "CodeBlock",
+        ...base,
+        code,
+        language,
+        filename,
+        highlightLines,
+        typing,
+        showLineNumbers,
+      };
+      return node;
+    }
+
+    case "SketchAnnotate": {
+      const base = compileBaseProps(
+        ctx,
+        call,
+        "sketch",
+        visited,
+        "none",
+        0.6
+      );
+      const shape = asEnum(
+        ctx,
+        getArg(ctx, call, "shape", 0, visited),
+        [
+          "underline",
+          "circle",
+          "box",
+          "arrow",
+          "squiggle",
+          "highlight",
+          "bracket",
+          "strike",
+        ] as const,
+        "underline",
+        "shape"
+      );
+      const label = asString(getArg(ctx, call, "label", undefined, visited));
+      const color = asString(getArg(ctx, call, "color", undefined, visited));
+      const strokeWidth = Math.max(
+        1,
+        asNumber(getArg(ctx, call, "strokeWidth", undefined, visited)) ?? 3
+      );
+      const roughness = Math.max(
+        0,
+        asNumber(getArg(ctx, call, "roughness", undefined, visited)) ?? 1.5
+      );
+      const childrenAst = collectChildAstList(ctx, call, visited, 1);
+      const children = compileChildComponents(ctx, childrenAst, sceneId, visited);
+
+      const node: SketchAnnotateNode = {
+        kind: "SketchAnnotate",
+        ...base,
+        shape,
+        label,
+        color,
+        strokeWidth,
+        roughness,
+        children,
+      };
+      return node;
+    }
+
+    case "GlowOrb": {
+      const base = compileBaseProps(ctx, call, "orb", visited, "fade-blur", 0.8);
+      const color = asString(getArg(ctx, call, "color", 0, visited));
+      const secondaryColor = asString(
+        getArg(ctx, call, "secondaryColor", undefined, visited)
+      );
+      const intensityRaw =
+        asNumber(getArg(ctx, call, "intensity", undefined, visited)) ?? 0.6;
+      const intensity = Math.max(0, Math.min(1, intensityRaw));
+      const size = asEnum(
+        ctx,
+        getArg(ctx, call, "size", undefined, visited),
+        ["sm", "md", "lg", "xl"] as const,
+        "lg",
+        "size"
+      );
+      const placement = asEnum(
+        ctx,
+        getArg(ctx, call, "placement", undefined, visited),
+        [
+          "center",
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right",
+        ] as const,
+        "center",
+        "placement"
+      );
+      const pulse =
+        asBoolean(getArg(ctx, call, "pulse", undefined, visited)) ?? true;
+
+      const node: GlowOrbNode = {
+        kind: "GlowOrb",
+        ...base,
+        color,
+        secondaryColor,
+        intensity,
+        size,
+        placement,
+        pulse,
+      };
+      return node;
+    }
+
+    case "VideoClip": {
+      const base = compileBaseProps(ctx, call, "clip", visited, "none", 0.4);
+      const src = asString(getArg(ctx, call, "src", 0, visited)) ?? "";
+      const trimStart = Math.max(
+        0,
+        asDuration(getArg(ctx, call, "trimStart", undefined, visited)) ?? 0
+      );
+      const fit = asEnum(
+        ctx,
+        getArg(ctx, call, "fit", undefined, visited),
+        ["cover", "contain"] as const,
+        "cover",
+        "fit"
+      );
+      const muted =
+        asBoolean(getArg(ctx, call, "muted", undefined, visited)) ?? true;
+      const blur = Math.max(
+        0,
+        asNumber(getArg(ctx, call, "blur", undefined, visited)) ?? 0
+      );
+      const dimRaw =
+        asNumber(getArg(ctx, call, "dim", undefined, visited)) ?? 0;
+      const dim = Math.max(0, Math.min(1, dimRaw));
+      const rounded =
+        asBoolean(getArg(ctx, call, "rounded", undefined, visited)) ?? true;
+
+      const node: VideoClipNode = {
+        kind: "VideoClip",
+        ...base,
+        src,
+        trimStart,
+        fit,
+        muted,
+        blur,
+        dim,
+        rounded,
+      };
+      return node;
+    }
+
+    default: {
+      addError(
+        ctx,
+        "UNKNOWN_COMPONENT",
+        `Unknown component '${call.callee}' in OpenUI Lang v2`,
+        call
+      );
+      return null;
+    }
+  }
+}
+
+function collectAudioCuesFromComponent(
+  ctx: CompilerContext,
+  node: ComponentNode,
+  sceneId: string,
+  sceneStartTime: number,
+  parentDelay: number
+): void {
+  if (node.kind === "Camera" || node.kind === "Backdrop") {
+    return;
+  }
+
+  const effectiveDelay = parentDelay + (node.delay ?? 0);
+  if (node.sfx) {
+    const cueTime = Math.max(
+      0,
+      Number((sceneStartTime + effectiveDelay + (node.sfxAt ?? 0)).toFixed(4))
+    );
+    ctx.audioCues.push({
+      time: cueTime,
+      sfx: node.sfx,
+      volume: node.sfxVolume,
+      sceneId,
+      source: node.id,
+    });
+  }
+
+  if (node.kind === "BentoGrid" || node.kind === "PosterGrid") {
+    node.children.forEach((child, idx) => {
+      collectAudioCuesFromComponent(
+        ctx,
+        child,
+        sceneId,
+        sceneStartTime,
+        effectiveDelay + idx * node.stagger
+      );
+    });
+    return;
+  }
+
+  if (node.kind === "Split") {
+    for (const child of node.children) {
+      collectAudioCuesFromComponent(
+        ctx,
+        child,
+        sceneId,
+        sceneStartTime,
+        effectiveDelay
+      );
+    }
+    return;
+  }
+
+  if (
+    node.kind === "CenterStack" ||
+    node.kind === "DeviceFrame" ||
+    node.kind === "SketchAnnotate"
+  ) {
+    for (const child of node.children) {
+      collectAudioCuesFromComponent(
+        ctx,
+        child,
+        sceneId,
+        sceneStartTime,
+        effectiveDelay
+      );
+    }
+  }
+}
+
+function compileSceneCall(
+  ctx: CompilerContext,
+  call: AstCallExpr,
+  index: number,
+  declaredId?: string,
+  visited: Set<string> = new Set()
+): Omit<CompiledScene, "startTime" | "endTime"> {
+  checkForbiddenProps(ctx, call);
+
+  const explicitId = asString(getArg(ctx, call, "id", undefined, visited));
+  const id = explicitId ?? declaredId ?? `scene_${index + 1}`;
+
+  const rawDuration = asDuration(getArg(ctx, call, "duration", 0, visited));
+  let duration = rawDuration ?? 4;
+  if (rawDuration !== undefined && rawDuration <= 0) {
+    addError(
+      ctx,
+      "INVALID_SCENE_DURATION",
+      `Scene '${id}' has non-positive duration (${rawDuration}s); clamped to 0.5s.`,
+      call,
+      id
+    );
+    duration = 0.5;
+  }
+
+  const transition = asEnum<TransitionType>(
+    ctx,
+    getArg(ctx, call, "transition", undefined, visited),
+    VALID_TRANSITIONS,
+    "cut",
+    "transition"
+  );
+
+  const rawTransDuration = asDuration(
+    getArg(ctx, call, "transitionDuration", undefined, visited)
+  );
+  let transitionDuration =
+    rawTransDuration !== undefined
+      ? Math.max(0, rawTransDuration)
+      : transition === "cut"
+        ? 0
+        : 0.5;
+  if (transition === "cut" && rawTransDuration === undefined) {
+    transitionDuration = 0;
+  }
+
+  const padding = asEnum(
+    ctx,
+    getArg(ctx, call, "padding", undefined, visited),
+    ["none", "sm", "md", "lg"] as const,
+    "md",
+    "padding"
+  );
+
+  const sfx = asString(getArg(ctx, call, "sfx", undefined, visited));
+  const sfxVolumeRaw = asNumber(getArg(ctx, call, "sfxVolume", undefined, visited));
+  const sfxVolume =
+    sfxVolumeRaw !== undefined
+      ? Math.max(0, Math.min(1, sfxVolumeRaw))
+      : undefined;
+  const sfxDelay = Math.max(
+    0,
+    asDuration(getArg(ctx, call, "sfxDelay", undefined, visited)) ?? 0
+  );
+
+  // Extract children from named `children`, positional array, or positional calls
+  // Note: positional index 0 on Scene might be duration (if number/duration) OR array/call
+  const pos = getPositionalArgs(call);
+  let childStartPos = 0;
+  if (
+    pos.length > 0 &&
+    (pos[0].kind === "duration" || pos[0].kind === "number") &&
+    !getNamedArg(call, "duration")
+  ) {
+    childStartPos = 1;
+  }
+
+  const childAsts = collectChildAstList(ctx, call, visited, childStartPos);
+  const compiledAll = compileChildComponents(ctx, childAsts, id, visited);
+
+  let camera: CameraNode | undefined;
+  let backdrop: BackdropNode | undefined;
+  let subtitles: SubtitleTrackNode | undefined;
+  const children: ComponentNode[] = [];
+
+  for (const node of compiledAll) {
+    if (node.kind === "Camera") {
+      camera = node;
+    } else if (node.kind === "Backdrop") {
+      backdrop = node;
+    } else if (node.kind === "SubtitleTrack") {
+      subtitles = node;
+    } else {
+      children.push(node);
+    }
+  }
+
+  // Also check explicit named `camera` / `backdrop` props on Scene
+  const namedCam = getArg(ctx, call, "camera", undefined, visited);
+  if (namedCam?.kind === "call" && namedCam.callee === "Camera") {
+    const camNode = compileComponent(ctx, namedCam, id, visited);
+    if (camNode?.kind === "Camera") camera = camNode;
+  }
+  const namedBg = getArg(ctx, call, "backdrop", undefined, visited);
+  if (namedBg?.kind === "call" && namedBg.callee === "Backdrop") {
+    const bgNode = compileComponent(ctx, namedBg, id, visited);
+    if (bgNode?.kind === "Backdrop") backdrop = bgNode;
+  }
+
+  // Stash sfxDelay temporarily if needed via closure/return; handled when computing scene startTime
+  const sceneBase = {
+    id,
+    index,
+    duration,
+    transition,
+    transitionDuration,
+    padding,
+    camera,
+    backdrop,
+    sfx,
+    sfxVolume,
+    subtitles,
+    children,
+    _sfxDelay: sfxDelay,
+  };
+
+  return sceneBase as Omit<CompiledScene, "startTime" | "endTime"> & {
+    _sfxDelay?: number;
+  };
+}
+
+/**
+ * Compiles a ParsedProgram AST into a deterministic CompiledTimeline.
+ */
+export function compileAst(program: ParsedProgram): CompiledTimeline {
+  const ctx: CompilerContext = {
+    env: new Map(),
+    warnings: [],
+    errors: [],
+    isStreamingPartial: program.isStreamingPartial,
+    audioCues: [],
+    imageAssets: [],
+    nodeCounter: 0,
+    assetCounter: 0,
+  };
+
+  // Surface parser diagnostics into compiler warnings/errors
+  for (const diag of program.diagnostics) {
+    if (diag.severity === "error") {
+      ctx.errors.push({
+        severity: "error",
+        code: diag.code,
+        message: diag.message,
+        line: diag.line,
+        column: diag.column,
+      });
+    } else {
+      ctx.warnings.push({
+        severity: "warning",
+        code: diag.code,
+        message: diag.message,
+        line: diag.line,
+        column: diag.column,
+      });
+    }
+  }
+
+  // Index declarations
+  const declNameByAst = new WeakMap<AstValue, string>();
+  for (const stmt of program.statements) {
+    if (stmt.kind === "declaration") {
+      if (ctx.env.has(stmt.id)) {
+        addWarning(
+          ctx,
+          "DUPLICATE_DECLARATION",
+          `Identifier '${stmt.id}' declared multiple times; latest definition takes precedence.`,
+          stmt.expr
+        );
+      }
+      ctx.env.set(stmt.id, stmt.expr);
+      declNameByAst.set(stmt.expr, stmt.id);
+    }
+  }
+
+  // Locate root Video call
+  let videoCall: AstCallExpr | undefined;
+  const rootVal = ctx.env.get("root");
+  if (rootVal) {
+    const resolvedRoot = resolveRef(ctx, rootVal, new Set(["root"]));
+    if (resolvedRoot?.kind === "call" && resolvedRoot.callee === "Video") {
+      videoCall = resolvedRoot;
+    }
+  }
+
+  if (!videoCall) {
+    for (const stmt of program.statements) {
+      const resolved = resolveRef(ctx, stmt.expr, new Set());
+      if (resolved?.kind === "call" && resolved.callee === "Video") {
+        videoCall = resolved;
+        break;
+      }
+    }
+  }
+
+  let aspect: AspectRatio = "16:9";
+  let theme: ThemeName = "editorial-light";
+  let fps = 30;
+  let title: string | undefined;
+  let bgm: string | undefined;
+  let bgmVolume = 0.35;
+  let subtitles: SubtitleTrackNode | undefined;
+
+  interface SceneEntry {
+    call: AstCallExpr;
+    declaredId?: string;
+    visited: Set<string>;
+  }
+  const sceneEntries: SceneEntry[] = [];
+
+  if (videoCall) {
+    checkForbiddenProps(ctx, videoCall);
+
+    // Inspect Video arguments
+    const pos = getPositionalArgs(videoCall);
+    const aspectArg = getArg(
+      ctx,
+      videoCall,
+      "aspect",
+      pos[0]?.kind === "string" ? 0 : undefined
+    );
+    aspect = asEnum(
+      ctx,
+      aspectArg,
+      VALID_ASPECT_RATIOS,
+      "16:9",
+      "aspect"
+    );
+
+    const themeArg = getArg(
+      ctx,
+      videoCall,
+      "theme",
+      pos[1]?.kind === "string" ? 1 : undefined
+    );
+    theme = asEnum(
+      ctx,
+      themeArg,
+      VALID_THEMES,
+      "editorial-light",
+      "theme"
+    );
+
+    const fpsRaw = asNumber(getArg(ctx, videoCall, "fps"));
+    if (fpsRaw !== undefined) {
+      if (fpsRaw < 1 || fpsRaw > 120) {
+        addWarning(
+          ctx,
+          "FPS_CLAMPED",
+          `fps (${fpsRaw}) clamped to valid range [1, 120]`,
+          videoCall
+        );
+      }
+      fps = Math.max(1, Math.min(120, Math.round(fpsRaw)));
+    }
+
+    title = asString(getArg(ctx, videoCall, "title"));
+    bgm = asString(getArg(ctx, videoCall, "bgm"));
+    const bgmVolRaw = asNumber(getArg(ctx, videoCall, "bgmVolume"));
+    if (bgmVolRaw !== undefined) {
+      bgmVolume = Math.max(0, Math.min(1, bgmVolRaw));
+    }
+
+    const subsArg = getArg(ctx, videoCall, "subtitles");
+    if (subsArg?.kind === "call" && subsArg.callee === "SubtitleTrack") {
+      const subNode = compileComponent(ctx, subsArg, "global", new Set());
+      if (subNode?.kind === "SubtitleTrack") {
+        subtitles = subNode;
+      }
+    }
+
+    // Collect scenes from named `scenes` or positional arrays / Scene refs
+    const namedScenes = getNamedArg(videoCall, "scenes");
+    const candidateValues: AstValue[] = [];
+    if (namedScenes) {
+      candidateValues.push(namedScenes);
+    } else {
+      for (const argVal of pos) {
+        if (argVal.kind === "string") continue;
+        candidateValues.push(argVal);
+      }
+    }
+
+    const pushSceneValue = (rawVal: AstValue, visited: Set<string>) => {
+      const refName = rawVal.kind === "ref" ? rawVal.name : undefined;
+      const nextVisited = new Set(visited);
+      const resolved = resolveRef(ctx, rawVal, nextVisited);
+      if (!resolved) return;
+
+      if (resolved.kind === "array") {
+        for (const el of resolved.elements) {
+          pushSceneValue(el, nextVisited);
+        }
+        return;
+      }
+
+      if (resolved.kind === "call" && resolved.callee === "Scene") {
+        sceneEntries.push({
+          call: resolved,
+          declaredId: refName ?? declNameByAst.get(resolved),
+          visited: nextVisited,
+        });
+      } else if (
+        resolved.kind === "call" &&
+        resolved.callee === "SubtitleTrack"
+      ) {
+        const subNode = compileComponent(ctx, resolved, "global", nextVisited);
+        if (subNode?.kind === "SubtitleTrack") {
+          subtitles = subNode;
+        }
+      } else {
+        addWarning(
+          ctx,
+          "NON_SCENE_IN_VIDEO",
+          `Expected Scene(...) in Video scenes list, found '${resolved.kind === "call" ? resolved.callee : resolved.kind}'`,
+          resolved
+        );
+      }
+    };
+
+    for (const cv of candidateValues) {
+      pushSceneValue(cv, new Set());
+    }
+  } else {
+    // Fallback: collect top-level Scene statements if Video(...) hasn't streamed yet
+    for (const stmt of program.statements) {
+      const resolved = resolveRef(ctx, stmt.expr, new Set());
+      if (resolved?.kind === "call" && resolved.callee === "Scene") {
+        sceneEntries.push({
+          call: resolved,
+          declaredId: stmt.kind === "declaration" ? stmt.id : undefined,
+          visited: new Set(),
+        });
+      }
+    }
+
+    if (program.statements.length > 0 || program.isStreamingPartial) {
+      if (sceneEntries.length > 0) {
+        addWarning(
+          ctx,
+          "MISSING_ROOT_VIDEO",
+          "No Video(...) root found; compiling top-level Scene declarations with default 16:9 settings.",
+          undefined
+        );
+      } else if (!program.isStreamingPartial) {
+        addError(
+          ctx,
+          "NO_VIDEO_FOUND",
+          "No root Video(...) or Scene(...) declaration found in script."
+        );
+      }
+    }
+  }
+
+  // Compile each scene and compute deterministic timeline start/end with transition overlaps
+  const rawScenes = sceneEntries.map((entry, index) =>
+    compileSceneCall(ctx, entry.call, index, entry.declaredId, entry.visited)
+  ) as Array<
+    Omit<CompiledScene, "startTime" | "endTime"> & { _sfxDelay?: number }
+  >;
+
+  const scenes: CompiledScene[] = [];
+  let prevEnd = 0;
+
+  for (let i = 0; i < rawScenes.length; i++) {
+    const raw = rawScenes[i];
+    const sfxDelay = raw._sfxDelay ?? 0;
+    const { _sfxDelay: _ignored, ...sceneWithoutInternal } = raw;
+
+    let overlap = 0;
+    if (i > 0) {
+      const prevScene = scenes[i - 1];
+      const maxAllowedOverlap = Math.min(
+        prevScene.duration * 0.5,
+        raw.duration * 0.5
+      );
+      if (raw.transitionDuration > maxAllowedOverlap) {
+        addWarning(
+          ctx,
+          "TRANSITION_DURATION_CLAMPED",
+          `Scene '${raw.id}' transitionDuration (${raw.transitionDuration}s) clamped to ${Number(maxAllowedOverlap.toFixed(3))}s to prevent scene inversion.`,
+          undefined,
+          raw.id
+        );
+      }
+      overlap = Math.max(0, Math.min(raw.transitionDuration, maxAllowedOverlap));
+    } else if (raw.transitionDuration > 0 && raw.transition === "cut") {
+      overlap = 0;
+    }
+
+    const startTime = Number(Math.max(0, prevEnd - overlap).toFixed(4));
+    const endTime = Number((startTime + raw.duration).toFixed(4));
+
+    const compiledScene: CompiledScene = {
+      ...sceneWithoutInternal,
+      transitionDuration: i === 0 && raw.transition === "cut" ? 0 : raw.transitionDuration,
+      startTime,
+      endTime,
+    };
+
+    scenes.push(compiledScene);
+    prevEnd = endTime;
+
+    // Collect Scene-level SFX
+    if (compiledScene.sfx) {
+      ctx.audioCues.push({
+        time: Number((startTime + sfxDelay).toFixed(4)),
+        sfx: compiledScene.sfx,
+        volume: compiledScene.sfxVolume,
+        sceneId: compiledScene.id,
+        source: compiledScene.id,
+      });
+    }
+
+    // Collect Child Component SFX recursively
+    for (const child of compiledScene.children) {
+      collectAudioCuesFromComponent(
+        ctx,
+        child,
+        compiledScene.id,
+        startTime,
+        0
+      );
+    }
+  }
+
+  // Sort audio cues deterministically by timestamp
+  ctx.audioCues.sort((a, b) => a.time - b.time);
+
+  const duration =
+    scenes.length > 0 ? scenes[scenes.length - 1].endTime : 0;
+
+  return {
+    duration,
+    fps,
+    aspect,
+    theme,
+    title,
+    bgm,
+    bgmVolume,
+    scenes,
+    subtitles,
+    audioCues: ctx.audioCues,
+    imageAssets: ctx.imageAssets,
+    warnings: ctx.warnings,
+    errors: ctx.errors,
+    isStreamingPartial: program.isStreamingPartial,
+  };
+}
+
+/**
+ * Convenience entry point: parses and compiles an OpenUI Lang v2 string into a CompiledTimeline.
+ */
+export function compileOpenUI(source: string): CompiledTimeline {
+  const parsed = parseOpenUI(source);
+  return compileAst(parsed);
+}

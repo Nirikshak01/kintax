@@ -1,0 +1,248 @@
+/* ============================================================================
+ * Kintax v2 — Container-Query Motion Stage Stylesheet
+ * Rules:
+ * - Zero @keyframes, zero CSS transitions (100% deterministic time f(t)).
+ * - Zero media-query hacks; pure container-type: size + cqw/cqh fluid tokens.
+ * ========================================================================== */
+
+.kintax-stage {
+  container-type: size;
+  container-name: kintax-stage;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+  background-color: var(--kx-bg, #F7F5F0);
+  color: var(--kx-ink, #141413);
+  font-family: var(--kx-font-body, sans-serif);
+  font-weight: var(--kx-body-weight, 500);
+  letter-spacing: var(--kx-body-tracking, 0em);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+
+  /* Fluid Container-Query Type Scale (auto-reflows across 16:9, 9:16, 1:1) */
+  --kx-text-hero: clamp(4px, min(8.2cqw, 9.2cqh), 160px);
+  --kx-text-headline: clamp(3.5px, min(5.6cqw, 6.4cqh), 108px);
+  --kx-text-subhead: clamp(3px, min(3.4cqw, 3.8cqh), 64px);
+  --kx-text-body: clamp(2.5px, min(2.3cqw, 2.6cqh), 42px);
+  --kx-text-caption: clamp(2px, min(1.65cqw, 1.9cqh), 28px);
+  --kx-text-mono: clamp(2px, min(1.75cqw, 2.0cqh), 30px);
+  --kx-text-metric: clamp(4px, min(9.2cqw, 10.5cqh), 180px);
+
+  /* Fluid Container-Query Spacing Tokens */
+  --kx-pad-none: 0px;
+  --kx-pad-sm: clamp(2px, min(2.8cqw, 2.8cqh), 44px);
+  --kx-pad-md: clamp(3px, min(5.0cqw, 5.0cqh), 78px);
+  --kx-pad-lg: clamp(4px, min(7.5cqw, 7.5cqh), 120px);
+
+  --kx-gap-none: 0px;
+  --kx-gap-xs: clamp(1px, min(1.0cqw, 1.0cqh), 18px);
+  --kx-gap-sm: clamp(1.5px, min(1.8cqw, 1.8cqh), 30px);
+  --kx-gap-md: clamp(2px, min(3.0cqw, 3.0cqh), 48px);
+  --kx-gap-lg: clamp(3px, min(4.6cqw, 4.6cqh), 74px);
+  --kx-gap-xl: clamp(4px, min(6.5cqw, 6.5cqh), 104px);
+}
+
+.kintax-stage *,
+.kintax-stage *::before,
+.kintax-stage *::after {
+  box-sizing: border-box;
+}
+
+/* Aspect Ratio Utility Classes */
+.aspect-16-9 {
+  aspect-ratio: 16 / 9;
+}
+
+.aspect-9-16 {
+  aspect-ratio: 9 / 16;
+}
+
+.aspect-1-1 {
+  aspect-ratio: 1 / 1;
+}
+
+/* Stage Layers */
+.kx-scene-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.kx-camera-rig {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.kx-scene-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+/* Auto-Reflow Container Queries for Vertical (9:16) & Square (1:1) */
+.kx-split-auto {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  grid-template-columns: var(--kx-split-cols, 1fr 1fr);
+  grid-template-rows: 1fr;
+  align-items: var(--kx-split-align, center);
+  gap: var(--kx-split-gap, var(--kx-gap-md));
+}
+
+@container kintax-stage (aspect-ratio < 1) {
+  .kintax-stage {
+    --kx-text-metric: clamp(4px, min(7.6cqw, 5.4cqh), 130px);
+    --kx-text-caption: clamp(2px, min(2.4cqw, 1.6cqh), 26px);
+    --kx-text-body: clamp(2.5px, min(3.0cqw, 2.1cqh), 36px);
+    --kx-pad-md: clamp(2.5px, min(4.5cqw, 3.4cqh), 64px);
+    --kx-gap-sm: clamp(1.5px, min(1.8cqw, 1.4cqh), 24px);
+    --kx-gap-md: clamp(2px, min(2.8cqw, 2.2cqh), 38px);
+  }
+
+  .kx-stage-portrait-stack,
+  .kx-split-auto {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto;
+    align-content: center;
+    height: auto;
+  }
+
+  .kx-split-auto[data-reverse-portrait="true"] > :first-child {
+    order: 2;
+  }
+
+  .kx-split-auto[data-reverse-portrait="true"] > :last-child {
+    order: 1;
+  }
+
+  .kx-grid-auto {
+    grid-template-columns: repeat(min(var(--kx-cols, 2), 2), minmax(0, 1fr)) !important;
+  }
+}
+
+@container kintax-stage (aspect-ratio = 1) {
+  .kx-grid-auto {
+    grid-template-columns: repeat(min(var(--kx-cols, 2), 2), minmax(0, 1fr)) !important;
+  }
+}
+
+/* Backdrop Pattern Overlays */
+.kx-backdrop-layer {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Swiss Hairline Grid */
+.kx-pattern-grid {
+  background-image:
+    linear-gradient(to right, var(--kx-pattern, rgba(0, 0, 0, 0.08)) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--kx-pattern, rgba(0, 0, 0, 0.08)) 1px, transparent 1px);
+  background-size: clamp(6px, 4.5cqw, 72px) clamp(6px, 4.5cqw, 72px);
+}
+
+/* Nothing Dot-Matrix Pattern */
+.kx-pattern-dots {
+  background-image: radial-gradient(
+    circle,
+    var(--kx-pattern, rgba(10, 10, 10, 0.18)) max(0.5px, 0.14cqmin),
+    transparent max(0.6px, 0.15cqmin)
+  );
+  background-size: clamp(4px, 2.2cqmin, 32px) clamp(4px, 2.2cqmin, 32px);
+}
+
+/* Halftone Screen Pattern */
+.kx-pattern-halftone {
+  background-image: radial-gradient(
+    circle,
+    var(--kx-pattern, rgba(10, 10, 10, 0.15)) 22%,
+    transparent 24%
+  );
+  background-size: clamp(3px, 1.8cqmin, 24px) clamp(3px, 1.8cqmin, 24px);
+}
+
+/* Technical Scanlines */
+.kx-pattern-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent clamp(1.5px, 0.5cqh, 6px),
+    var(--kx-pattern, rgba(0, 0, 0, 0.07)) clamp(1.5px, 0.5cqh, 6px),
+    var(--kx-pattern, rgba(0, 0, 0, 0.07)) clamp(2px, 0.65cqh, 8px)
+  );
+}
+
+/* Editorial Warm Paper Texture */
+.kx-pattern-paper {
+  background-image:
+    radial-gradient(at 20% 25%, rgba(255, 255, 255, 0.55) 0%, transparent 55%),
+    radial-gradient(at 80% 75%, rgba(217, 119, 87, 0.08) 0%, transparent 50%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(20, 20, 19, 0.015) 0px,
+      rgba(20, 20, 19, 0.015) 1px,
+      transparent 1px,
+      transparent 4px
+    );
+}
+
+/* Ambient Radial Mesh (Aurora) */
+.kx-pattern-aurora {
+  background-image:
+    radial-gradient(ellipse 68% 58% at 18% 22%, var(--kx-accent, #22D3EE) 0%, transparent 65%),
+    radial-gradient(ellipse 62% 54% at 84% 78%, var(--kx-secondary, #10B981) 0%, transparent 62%),
+    radial-gradient(ellipse 50% 45% at 50% 50%, var(--kx-highlight, rgba(34, 211, 238, 0.15)) 0%, transparent 70%);
+}
+
+/* Crisp Vignette */
+.kx-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  background: radial-gradient(
+    ellipse 85% 85% at 50% 50%,
+    transparent 58%,
+    rgba(0, 0, 0, 0.28) 100%
+  );
+}
+
+/* Crisp Inline SVG Film-Grain Overlay */
+.kx-grain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 40;
+  opacity: var(--kx-grain-opacity, 0.035);
+  mix-blend-mode: overlay;
+  background-repeat: repeat;
+  background-size: 180px 180px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+}

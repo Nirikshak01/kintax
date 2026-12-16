@@ -1,0 +1,236 @@
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
+import type { VideoClipNode } from "../../lang/types";
+import { enterStyleToCss, getEnterStyle } from "../core/physics";
+import { useSceneTime } from "./context";
+
+export interface VideoClipViewProps {
+  node: VideoClipNode;
+  fullBleed?: boolean;
+}
+
+const OfflineVideoPoster: React.FC<{
+  trimStart: number;
+  localT: number;
+  dim: number;
+}> = ({ trimStart, localT, dim }) => {
+  const playhead = Math.max(0, trimStart + localT);
+  const progressPhase = (playhead * 0.28) % 1;
+
+  return (
+    <div
+      style={{
+        position: "relative",
+        width: "100%",
+        height: "100%",
+        background:
+          "linear-gradient(145deg, #1E1D1B 0%, #141413 60%, #26211D 100%)",
+        color: "#F7F5F0",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        padding: "clamp(4px, 2.2cqmin, 28px)",
+        overflow: "hidden",
+      }}
+    >
+      {/* Subtle geometric aperture bars driven deterministically by t */}
+      <svg
+        viewBox="0 0 400 225"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          opacity: 0.35,
+          pointerEvents: "none",
+        }}
+      >
+        <circle
+          cx={120 + Math.sin(playhead * 0.9) * 35}
+          cy={90 + Math.cos(playhead * 0.7) * 20}
+          r="72"
+          fill="#D97757"
+          fillOpacity="0.24"
+        />
+        <line
+          x1="28"
+          y1="186"
+          x2="372"
+          y2="186"
+          stroke="#F7F5F0"
+          strokeOpacity="0.22"
+          strokeWidth="2"
+        />
+        <line
+          x1="28"
+          y1="186"
+          x2={28 + 344 * progressPhase}
+          y2="186"
+          stroke="#D97757"
+          strokeWidth="3"
+        />
+      </svg>
+
+      {dim > 0 && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            inset: 0,
+            backgroundColor: `rgba(0, 0, 0, ${dim})`,
+            pointerEvents: "none",
+          }}
+        />
+      )}
+
+      <div
+        style={{
+          position: "relative",
+          zIndex: 1,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          fontFamily: "var(--kx-font-mono)",
+          fontSize: "var(--kx-text-caption)",
+          opacity: 0.75,
+        }}
+      >
+        <span>VIDEO CLIP</span>
+        <span style={{ fontVariantNumeric: "tabular-nums" }}>
+          {playhead.toFixed(2)}s
+        </span>
+      </div>
+    </div>
+  );
+};
+
+export const VideoClipView: React.FC<VideoClipViewProps> = ({
+  node,
+  fullBleed = false,
+}) => {
+  const { localT, parentDelay, assets, aspect } = useSceneTime();
+  const effectiveDelay = parentDelay + node.delay;
+  const enterCss = enterStyleToCss(
+    getEnterStyle(node.enter, localT, effectiveDelay, node.duration)
+  );
+
+  const resolvedSrc =
+    (node.src ? assets[node.src] ?? node.src : "").trim();
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [videoFailed, setVideoFailed] = useState(false);
+
+  useEffect(() => {
+    setVideoFailed(false);
+  }, [resolvedSrc]);
+
+  const targetVideoTime = Math.max(0, node.trimStart + Math.max(0, localT));
+
+  // Synchronous layout seek so flushSync + waitForStageMediaReady awaits seeked
+  useLayoutEffect(() => {
+    const vid = videoRef.current;
+    if (!vid || !resolvedSrc || videoFailed) return;
+    const boundedTime =
+      Number.isFinite(vid.duration) && vid.duration > 0
+        ? Math.min(targetVideoTime, Math.max(0, vid.duration - 0.01))
+        : targetVideoTime;
+
+    if (Math.abs(vid.currentTime - boundedTime) > 0.008) {
+      try {
+        vid.currentTime = boundedTime;
+      } catch {
+        // Ignore seek errors prior to metadata availability
+      }
+    }
+  }, [targetVideoTime, resolvedSrc, videoFailed]);
+
+  const isPortrait = aspect === "9:16";
+  const showFallback = !resolvedSrc || videoFailed;
+
+  const containerStyle: CSSProperties = fullBleed
+    ? {
+        position: "absolute",
+        inset: 0,
+        width: "100%",
+        height: "100%",
+        overflow: "hidden",
+        borderRadius: node.rounded ? "var(--kx-radius-media)" : "0px",
+        ...enterCss,
+      }
+    : {
+        position: "relative",
+        width: isPortrait ? "min(88cqw, 100%)" : "min(64cqw, 100%)",
+        aspectRatio: "16 / 9",
+        maxHeight: isPortrait ? "38cqh" : "60cqh",
+        margin: "0 auto",
+        overflow: "hidden",
+        borderRadius: node.rounded ? "var(--kx-radius-media)" : "0px",
+        border: "1px solid var(--kx-surface-border)",
+        boxShadow: "var(--kx-shadow-card)",
+        ...enterCss,
+      };
+
+  const mediaFilter =
+    node.blur > 0
+      ? enterCss.filter && enterCss.filter !== "none"
+        ? `${enterCss.filter} blur(${node.blur}px)`
+        : `blur(${node.blur}px)`
+      : undefined;
+
+  return (
+    <div
+      data-component="VideoClip"
+      data-trim-start={node.trimStart}
+      style={containerStyle}
+    >
+      {showFallback ? (
+        <OfflineVideoPoster
+          trimStart={node.trimStart}
+          localT={Math.max(0, localT)}
+          dim={node.dim}
+        />
+      ) : (
+        <>
+          <video
+            ref={videoRef}
+            src={resolvedSrc}
+            muted={node.muted}
+            playsInline
+            preload="auto"
+            onError={() => setVideoFailed(true)}
+            onLoadedMetadata={() => {
+              const vid = videoRef.current;
+              if (vid && Math.abs(vid.currentTime - targetVideoTime) > 0.01) {
+                try {
+                  vid.currentTime = targetVideoTime;
+                } catch {
+                  // Ignore pre-seek guards
+                }
+              }
+            }}
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: node.fit,
+              display: "block",
+              filter: mediaFilter,
+            }}
+          />
+          {node.dim > 0 && (
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                inset: 0,
+                backgroundColor: `rgba(0, 0, 0, ${node.dim})`,
+                pointerEvents: "none",
+              }}
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+};

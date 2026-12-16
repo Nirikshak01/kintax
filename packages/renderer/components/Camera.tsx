@@ -1,0 +1,123 @@
+import React from "react";
+import type { CSSProperties } from "react";
+import type { CameraNode } from "../../lang/types";
+import {
+  clamp,
+  easeInOutQuint,
+  easeOutCubic,
+  easeOutExpo,
+  lerp,
+  linear,
+} from "../core/physics";
+import { useSceneTime } from "./context";
+
+export interface CameraRigProps {
+  node: CameraNode;
+  children: React.ReactNode;
+}
+
+export const CameraRig: React.FC<CameraRigProps> = ({ node, children }) => {
+  const { localT, sceneDuration } = useSceneTime();
+  const safeDur = Math.max(0.1, sceneDuration);
+  const rawU = clamp(localT / safeDur, 0, 1);
+
+  const easeFn =
+    node.ease === "linear"
+      ? linear
+      : node.ease === "cubic"
+        ? easeOutCubic
+        : node.ease === "spring"
+          ? easeOutExpo
+          : easeInOutQuint;
+
+  const u = easeFn(rawU);
+  const intensity = clamp(node.intensity ?? 0.5, 0, 1);
+
+  let scale = 1;
+  let tx = 0; // cqw
+  let ty = 0; // cqh
+  let rot = 0; // deg
+
+  switch (node.motion) {
+    case "push-in": {
+      const from = node.zoomFrom ?? 1;
+      const to = node.zoomTo ?? 1 + 0.12 * intensity;
+      scale = lerp(from, to, u);
+      break;
+    }
+    case "pull-out": {
+      const from = node.zoomFrom ?? 1 + 0.12 * intensity;
+      const to = node.zoomTo ?? 1;
+      scale = lerp(from, to, u);
+      break;
+    }
+    case "pan-left": {
+      scale = lerp(node.zoomFrom ?? 1.07, node.zoomTo ?? 1.07, u);
+      tx = lerp(2.5 * intensity, -2.5 * intensity, u);
+      break;
+    }
+    case "pan-right": {
+      scale = lerp(node.zoomFrom ?? 1.07, node.zoomTo ?? 1.07, u);
+      tx = lerp(-2.5 * intensity, 2.5 * intensity, u);
+      break;
+    }
+    case "ken-burns": {
+      const from = node.zoomFrom ?? 1.02;
+      const to = node.zoomTo ?? 1.12;
+      scale = lerp(from, to, u);
+      tx = lerp(-2 * intensity, 2 * intensity, u);
+      ty = lerp(1.5 * intensity, -1.5 * intensity, u);
+      rot = lerp(-0.8 * intensity, 0.8 * intensity, u);
+      break;
+    }
+    case "tilt-drift": {
+      scale = lerp(node.zoomFrom ?? 1.04, node.zoomTo ?? 1.06, u);
+      rot = lerp(-1.8 * intensity, 1.8 * intensity, u);
+      break;
+    }
+    case "handheld": {
+      scale = lerp(node.zoomFrom ?? 1.03, node.zoomTo ?? 1.05, u);
+      tx = Math.sin(localT * 1.65) * 0.75 * intensity;
+      ty = Math.cos(localT * 2.15) * 0.65 * intensity;
+      rot = Math.sin(localT * 1.1) * 0.5 * intensity;
+      break;
+    }
+    case "static":
+    default: {
+      scale = lerp(node.zoomFrom ?? 1, node.zoomTo ?? 1, u);
+      break;
+    }
+  }
+
+  // Explicit pan/tilt overrides compose cleanly on top of preset
+  if (node.panX !== undefined) {
+    tx += lerp(0, node.panX, u);
+  }
+  if (node.panY !== undefined) {
+    ty += lerp(0, node.panY, u);
+  }
+  if (node.tiltDeg !== undefined) {
+    rot += lerp(0, node.tiltDeg, u);
+  }
+
+  // Deterministic rack-focus blur effect over the opening 45% of scene
+  let filter = "none";
+  if (node.rackBlurFrom !== undefined || node.rackBlurTo !== undefined) {
+    const rackP = easeOutExpo(clamp(rawU / 0.45, 0, 1));
+    const blurPx = lerp(node.rackBlurFrom ?? 0, node.rackBlurTo ?? 0, rackP);
+    if (blurPx > 0.05) {
+      filter = `blur(${blurPx.toFixed(2)}px)`;
+    }
+  }
+
+  const rigStyle: CSSProperties = {
+    transform: `translate3d(${tx.toFixed(3)}cqw, ${ty.toFixed(3)}cqh, 0) scale(${scale.toFixed(4)}) rotate(${rot.toFixed(3)}deg)`,
+    filter,
+  };
+
+  return (
+    <div className="kx-camera-rig" data-camera-motion={node.motion} style={rigStyle}>
+      {children}
+    </div>
+  );
+};

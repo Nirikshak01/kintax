@@ -1,0 +1,1578 @@
+{
+  "schema_version": "1.0.0",
+  "engine": "ugoku",
+  "generated_at": "2026-12-14",
+  "cache_dir": "~/.ugoku/cache",
+  "credits_file": "CREDITS.txt",
+  "size_estimates_mb": {
+    "starter_pro_pack_compressed_mb": 34.8,
+    "starter_pro_pack_breakdown_mb": {
+      "sfx_packs_and_curated_ogg": 18.7,
+      "bgm_starter_4_tracks_mp3": 14.2,
+      "fonts_starter_embedded_static_ttf": 1.35,
+      "vectors_mockups_textures_svg_png": 0.55
+    },
+    "full_optional_catalog_mb": {
+      "all_20_bgm_tracks_mp3": 135.0,
+      "all_20_font_families_static_ttf": 8.5,
+      "optional_piper_tts_4_voices_and_binary": 278.0,
+      "optional_kokoro_82m_q8f16_onnx": 86.0,
+      "optional_whisper_cpp_tiny_and_base_q5_1": 91.9
+    }
+  },
+  "sfx": {
+    "packs": [
+      {
+        "id": "barty-motion-sfx",
+        "name": "Barty-Bart Motion Graphics SFX Kit (109 CC0 sounds)",
+        "categories": [
+          "transitions",
+          "ui_pops_clicks",
+          "impacts",
+          "risers",
+          "notifications",
+          "glitch_tech"
+        ],
+        "url": "https://github.com/Barty-Bart/motion-graphics/archive/refs/heads/main.zip",
+        "format": "zip/ogg",
+        "size_kb": 2765,
+        "starter_pack": true,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Motion Graphics SFX Pack (Kenney & Freesound CC0) via github.com/Barty-Bart/motion-graphics (CC0 1.0)"
+      },
+      {
+        "id": "brag-kenney-sfx",
+        "name": "Brag Launch Video SFX Bundle (228 Kenney OGG + Keyboard WAVs)",
+        "categories": [
+          "ui_pops_clicks",
+          "impacts",
+          "typing_writing",
+          "notifications",
+          "glitch_tech",
+          "transitions"
+        ],
+        "url": "https://github.com/latent-spaces/brag/archive/refs/heads/main.zip",
+        "format": "zip/ogg+wav",
+        "size_kb": 16384,
+        "starter_pack": true,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Kenney Audio Packs (Interface, UI, Impact, Casino) & Keyboard Soundpack #1 by unicae_games via github.com/latent-spaces/brag (CC0 1.0)"
+      },
+      {
+        "id": "mechvibes-keyboards",
+        "name": "Mechvibes Official Soundpacks (10 Mechanical Keyboards + 4 Mice)",
+        "categories": [
+          "typing_writing",
+          "ui_pops_clicks"
+        ],
+        "url": "https://github.com/hainguyents13/mechvibes/archive/refs/heads/main.zip",
+        "format": "zip/ogg+json",
+        "size_kb": 18000,
+        "starter_pack": false,
+        "license": "MIT",
+        "attribution_required": true,
+        "attribution": "Mechvibes Soundpacks by Hải Nguyễn (github.com/hainguyents13/mechvibes), licensed under MIT"
+      },
+      {
+        "id": "plinkfx-procedural",
+        "name": "PlinkFX Procedural SFX Library (303 CC0 sounds)",
+        "categories": [
+          "transitions",
+          "ui_pops_clicks",
+          "impacts",
+          "notifications"
+        ],
+        "url": "https://github.com/maximilianfeix/plinkfx/archive/refs/heads/main.zip",
+        "format": "zip/cli-generator",
+        "size_kb": 1200,
+        "starter_pack": false,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "PlinkFX Sound Effects (github.com/maximilianfeix/plinkfx), CC0 1.0 Public Domain"
+      },
+      {
+        "id": "oga-8bit-sfx-001",
+        "name": "8-Bit Sound Effects Pack 001 (OpenGameArt)",
+        "categories": [
+          "notifications",
+          "ui_pops_clicks",
+          "impacts"
+        ],
+        "url": "https://opengameart.org/sites/default/files/8-bit%20Sound%20Effects%20Pack%20001.zip",
+        "format": "zip/wav",
+        "size_kb": 1500,
+        "starter_pack": false,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "8-Bit Sound Effects Pack 001 via OpenGameArt.org"
+      }
+    ],
+    "direct_files": [
+      {
+        "id": "whoosh_fast_air",
+        "category": "transitions",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/whoosh/fs830856.ogg",
+        "format": "ogg",
+        "duration_s": 0.35,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Whoosh by MeanRaccoon (Freesound #830856) via Barty-Bart/motion-graphics, CC0 1.0"
+      },
+      {
+        "id": "whoosh_crisp_short",
+        "category": "transitions",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/whoosh/fs393811.ogg",
+        "format": "ogg",
+        "duration_s": 0.2,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Short Whoosh (Freesound #393811) via Barty-Bart/motion-graphics, CC0 1.0"
+      },
+      {
+        "id": "whoosh_deep_swoosh",
+        "category": "transitions",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/whoosh/fs-264777-swoosh.ogg",
+        "format": "ogg",
+        "duration_s": 4.0,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Swoosh by Shinplaster (Freesound #264777) via Barty-Bart/motion-graphics, CC0 1.0"
+      },
+      {
+        "id": "whoosh_sweep_med",
+        "category": "transitions",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/whoosh/fs-169867-swoosh.ogg",
+        "format": "ogg",
+        "duration_s": 2.21,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Swoosh by Halgrimm (Freesound #169867) via Barty-Bart/motion-graphics, CC0 1.0"
+      },
+      {
+        "id": "whoosh_whip_chop",
+        "category": "transitions",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/whoosh/fs-127197-fast-simple-chop-5-aif.ogg",
+        "format": "ogg",
+        "duration_s": 0.48,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Fast Simple Chop 5 by dave.des (Freesound #127197) via Barty-Bart/motion-graphics, CC0 1.0"
+      },
+      {
+        "id": "whoosh_quick",
+        "category": "transitions",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/whoosh/fs-683101-quick-woosh.ogg",
+        "format": "ogg",
+        "duration_s": 1.86,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Quick Woosh by florianreichelt (Freesound #683101) via Barty-Bart/motion-graphics, CC0 1.0"
+      },
+      {
+        "id": "transition_soft_slide",
+        "category": "transitions",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/transition/fs-816262-broomstick-whoosh-3-quiet-okm1.ogg",
+        "format": "ogg",
+        "duration_s": 0.41,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Broomstick Whoosh 3 by Sadiquecat (Freesound #816262) via Barty-Bart/motion-graphics, CC0 1.0"
+      },
+      {
+        "id": "transition_hologram_glitch",
+        "category": "transitions",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/transition/fs-856168-cyberpunk-glitch-hologram-tran.ogg",
+        "format": "ogg",
+        "duration_s": 2.99,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Cyberpunk Glitch Hologram Transition by brktkrgll (Freesound #856168) via Barty-Bart/motion-graphics, CC0 1.0"
+      },
+      {
+        "id": "ui_pop_button",
+        "category": "ui_pops_clicks",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/pop/fs-467951-ui-button-click.ogg",
+        "format": "ogg",
+        "duration_s": 0.12,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "UI Button Click by benzix2 (Freesound #467951) via Barty-Bart/motion-graphics, CC0 1.0"
+      },
+      {
+        "id": "ui_click_crisp",
+        "category": "ui_pops_clicks",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/click/fs788933.ogg",
+        "format": "ogg",
+        "duration_s": 0.1,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Click (Freesound #788933) via Barty-Bart/motion-graphics, CC0 1.0"
+      },
+      {
+        "id": "ui_toggle_on",
+        "category": "ui_pops_clicks",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/click/kenney-interface-toggle-001.ogg",
+        "format": "ogg",
+        "duration_s": 0.14,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Interface Sounds by Kenney (kenney.nl), CC0 1.0"
+      },
+      {
+        "id": "ui_toggle_off",
+        "category": "ui_pops_clicks",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/click/kenney-interface-toggle-002.ogg",
+        "format": "ogg",
+        "duration_s": 0.14,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Interface Sounds by Kenney (kenney.nl), CC0 1.0"
+      },
+      {
+        "id": "ui_click_001",
+        "category": "ui_pops_clicks",
+        "url": "https://raw.githubusercontent.com/latent-spaces/brag/main/skills/brag/assets/sfx/interface/click_001.ogg",
+        "format": "ogg",
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Interface Sounds by Kenney (kenney.nl), CC0 1.0"
+      },
+      {
+        "id": "ui_select_008",
+        "category": "ui_pops_clicks",
+        "url": "https://raw.githubusercontent.com/latent-spaces/brag/main/skills/brag/assets/sfx/interface/select_008.ogg",
+        "format": "ogg",
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Interface Sounds by Kenney (kenney.nl), CC0 1.0"
+      },
+      {
+        "id": "ui_mouseclick1",
+        "category": "ui_pops_clicks",
+        "url": "https://raw.githubusercontent.com/latent-spaces/brag/main/skills/brag/assets/sfx/ui/mouseclick1.ogg",
+        "format": "ogg",
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "UI Audio by Kenney (kenney.nl), CC0 1.0"
+      },
+      {
+        "id": "ui_menu_select_wav",
+        "category": "ui_pops_clicks",
+        "url": "https://opengameart.org/sites/default/files/vgmenuselect.wav",
+        "format": "wav",
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "VG Menu Select via OpenGameArt.org, CC0 1.0"
+      },
+      {
+        "id": "impact_hit_punch",
+        "category": "impacts",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/impact/kenney-impact-impactpunch-heavy-000.ogg",
+        "format": "ogg",
+        "duration_s": 0.65,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Impact Sounds by Kenney (kenney.nl), CC0 1.0"
+      },
+      {
+        "id": "impact_soft_thud_0",
+        "category": "impacts",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/impact/kenney-impact-impactsoft-heavy-000.ogg",
+        "format": "ogg",
+        "duration_s": 0.53,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Impact Sounds by Kenney (kenney.nl), CC0 1.0"
+      },
+      {
+        "id": "impact_sub_boom",
+        "category": "impacts",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/impact/kenney-sci-lowfrequency-explosion-000.ogg",
+        "format": "ogg",
+        "duration_s": 1.99,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Sci-Fi Sounds by Kenney (kenney.nl), CC0 1.0"
+      },
+      {
+        "id": "impact_cinematic",
+        "category": "impacts",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/impact/fs-177242-cinematic-impact.ogg",
+        "format": "ogg",
+        "duration_s": 4.0,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Cinematic Impact (Freesound #177242) via Barty-Bart/motion-graphics, CC0 1.0"
+      },
+      {
+        "id": "impact_wood_tap",
+        "category": "impacts",
+        "url": "https://raw.githubusercontent.com/latent-spaces/brag/main/skills/brag/assets/sfx/impact/impactWood_light_000.ogg",
+        "format": "ogg",
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Impact Sounds by Kenney (kenney.nl), CC0 1.0"
+      },
+      {
+        "id": "impact_bell_heavy",
+        "category": "impacts",
+        "url": "https://raw.githubusercontent.com/latent-spaces/brag/main/skills/brag/assets/sfx/impact/impactBell_heavy_000.ogg",
+        "format": "ogg",
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Impact Sounds by Kenney (kenney.nl), CC0 1.0"
+      },
+      {
+        "id": "riser_phaser_up",
+        "category": "risers",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/riser/kenney-digital-phaserup1.ogg",
+        "format": "ogg",
+        "duration_s": 0.42,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Digital Audio by Kenney (kenney.nl), CC0 1.0"
+      },
+      {
+        "id": "riser_short_2s",
+        "category": "risers",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/riser/fs-685256-riser-sound-effect-short-wav.ogg",
+        "format": "ogg",
+        "duration_s": 2.46,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Short Riser by syntheffects (Freesound #685256) via Barty-Bart/motion-graphics, CC0 1.0"
+      },
+      {
+        "id": "riser_chromatic_6s",
+        "category": "risers",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/riser/fs-464250-echo-chromatic-riser-wav.ogg",
+        "format": "ogg",
+        "duration_s": 6.0,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Echo Chromatic Riser by DylanTheFish (Freesound #464250) via Barty-Bart/motion-graphics, CC0 1.0"
+      },
+      {
+        "id": "tension_clock_tick",
+        "category": "risers",
+        "url": "https://commons.wikimedia.org/wiki/Special:FilePath/LA2_kitchen_clock.ogg",
+        "format": "ogg",
+        "size_kb": 266,
+        "duration_s": 20.0,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "LA2 kitchen clock.ogg, Public Domain via Wikimedia Commons"
+      },
+      {
+        "id": "tension_heartbeat",
+        "category": "risers",
+        "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Heartbeat.ogg",
+        "format": "ogg",
+        "size_kb": 195,
+        "duration_s": 22.0,
+        "license": "CC-BY-3.0",
+        "attribution_required": true,
+        "attribution": "\"Heartbeat\" by HerbertBoland (Freesound #32731 / Wikimedia Commons), CC BY 3.0"
+      },
+      {
+        "id": "notif_bell_ding",
+        "category": "notifications",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/ding/fs-571513-soft-notifications-bell-ding-d.ogg",
+        "format": "ogg",
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Soft Notifications Bell Ding (Freesound #571513) via Barty-Bart/motion-graphics, CC0 1.0"
+      },
+      {
+        "id": "notif_level_up",
+        "category": "notifications",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/riser/kenney-digital-powerup1.ogg",
+        "format": "ogg",
+        "duration_s": 1.11,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Digital Audio by Kenney (kenney.nl), CC0 1.0"
+      },
+      {
+        "id": "notif_bong",
+        "category": "notifications",
+        "url": "https://raw.githubusercontent.com/latent-spaces/brag/main/skills/brag/assets/sfx/interface/bong_001.ogg",
+        "format": "ogg",
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Interface Sounds by Kenney (kenney.nl), CC0 1.0"
+      },
+      {
+        "id": "notif_error_buzz",
+        "category": "notifications",
+        "url": "https://raw.githubusercontent.com/latent-spaces/brag/main/skills/brag/assets/sfx/interface/error_005.ogg",
+        "format": "ogg",
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Interface Sounds by Kenney (kenney.nl), CC0 1.0"
+      },
+      {
+        "id": "glitch_short",
+        "category": "glitch_tech",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/glitch/kenney-interface-glitch-002.ogg",
+        "format": "ogg",
+        "duration_s": 0.03,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Interface Sounds by Kenney (kenney.nl), CC0 1.0"
+      },
+      {
+        "id": "glitch_fast_forward",
+        "category": "glitch_tech",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/glitch/fs-402451-fast-forward.ogg",
+        "format": "ogg",
+        "duration_s": 4.0,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Fast Forward by plasterbrain (Freesound #402451) via Barty-Bart/motion-graphics, CC0 1.0"
+      },
+      {
+        "id": "glitch_vhs_rewind",
+        "category": "glitch_tech",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/glitch/fs-339521-vhs-rewind-forward-and-eject.ogg",
+        "format": "ogg",
+        "duration_s": 4.0,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "VHS Rewind Forward & Eject by lucaslima (Freesound #339521) via Barty-Bart/motion-graphics, CC0 1.0"
+      },
+      {
+        "id": "glitch_rewind_6s",
+        "category": "glitch_tech",
+        "url": "https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/riser/fs-174363-rewind.ogg",
+        "format": "ogg",
+        "duration_s": 6.0,
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Rewind by kasa90 (Freesound #174363) via Barty-Bart/motion-graphics, CC0 1.0"
+      }
+    ],
+    "procedural_dsp_recipes": [
+      {
+        "id": "dsp_bubble_pop",
+        "description": "Sine pitch sweep 180Hz->580Hz over 45ms, exp decay tau=18ms, 2ms attack"
+      },
+      {
+        "id": "dsp_hover_tick",
+        "description": "Bandpass-filtered white noise burst (fc=3200Hz, Q=4.0), 12ms exp decay"
+      },
+      {
+        "id": "dsp_sub_boom",
+        "description": "Sine pitch drop 110Hz->38Hz over 120ms + 5% tanh soft-clip, 850ms exp release"
+      },
+      {
+        "id": "dsp_air_whoosh",
+        "description": "Stereo pink noise through resonant bandpass sweep 250Hz->2800Hz->400Hz + Hann envelope"
+      },
+      {
+        "id": "dsp_countdown_beep",
+        "description": "Pure 880Hz sine (120ms) x3 + 1760Hz final beep (300ms), 4ms Hann fades"
+      },
+      {
+        "id": "dsp_radar_ping",
+        "description": "1320Hz sine + subtle 2640Hz 2nd harmonic (-18dB), 5ms attack, 900ms exp decay"
+      },
+      {
+        "id": "dsp_success_chord",
+        "description": "Arpeggiated C5-E5-G5-C6 triangle+sine bells staggered by 55ms, 600ms release"
+      },
+      {
+        "id": "dsp_tape_stop",
+        "description": "Linearly decelerate playback sample-rate multiplier 1.0->0.05 over 450ms + LPF 12kHz->600Hz"
+      }
+    ]
+  },
+  "bgm": [
+    {
+      "id": "digital_lemonade",
+      "name": "Digital Lemonade",
+      "mood": "tech_saas",
+      "bpm": 120,
+      "duration": "3:00",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Digital%20Lemonade.mp3",
+      "starter_pack": true,
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "\"Digital Lemonade\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "inspired",
+      "name": "Inspired",
+      "mood": "tech_saas",
+      "bpm": 120,
+      "duration": "4:46",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Inspired.mp3",
+      "starter_pack": false,
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "\"Inspired\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "wallpaper",
+      "name": "Wallpaper",
+      "mood": "tech_saas",
+      "bpm": 92,
+      "duration": "3:40",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Wallpaper.mp3",
+      "starter_pack": false,
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "\"Wallpaper\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "tech_live",
+      "name": "Tech Live",
+      "mood": "tech_saas",
+      "bpm": 124,
+      "duration": "3:48",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Tech%20Live.mp3",
+      "starter_pack": false,
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "\"Tech Live\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "investigations",
+      "name": "Investigations",
+      "mood": "editorial_vox",
+      "bpm": 94,
+      "duration": "1:34",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Investigations.mp3",
+      "starter_pack": true,
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "\"Investigations\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "thinking_music",
+      "name": "Thinking Music",
+      "mood": "editorial_vox",
+      "bpm": 125,
+      "duration": "3:16",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Thinking%20Music.mp3",
+      "starter_pack": false,
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "\"Thinking Music\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "covert_affair",
+      "name": "Covert Affair",
+      "mood": "editorial_vox",
+      "bpm": 68,
+      "duration": "3:14",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Covert%20Affair.mp3",
+      "starter_pack": false,
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "\"Covert Affair\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "clean_soul",
+      "name": "Clean Soul",
+      "mood": "editorial_vox",
+      "bpm": null,
+      "duration": "5:07",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Clean%20Soul.mp3",
+      "starter_pack": false,
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "\"Clean Soul\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "3_am_west_end",
+      "name": "3 am West End",
+      "mood": "coding_lofi",
+      "bpm": null,
+      "duration": "4:51",
+      "url": "https://freepd.com/music/3%20am%20West%20End.mp3",
+      "starter_pack": true,
+      "license": "CC0-1.0",
+      "attribution_required": false,
+      "attribution": "\"3 am West End\" by statusq via FreePD.com (CC0 1.0 Public Domain)"
+    },
+    {
+      "id": "study_and_relax",
+      "name": "Study And Relax",
+      "mood": "coding_lofi",
+      "bpm": 72,
+      "duration": "3:43",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Study%20And%20Relax.mp3",
+      "starter_pack": false,
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "\"Study And Relax\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "past_sadness",
+      "name": "Past Sadness",
+      "mood": "coding_lofi",
+      "bpm": 72,
+      "duration": "3:33",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Past%20Sadness.mp3",
+      "starter_pack": false,
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "\"Past Sadness\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "deliberate_thought",
+      "name": "Deliberate Thought",
+      "mood": "coding_lofi",
+      "bpm": 69,
+      "duration": "2:57",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Deliberate%20Thought.mp3",
+      "starter_pack": false,
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "\"Deliberate Thought\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "voxel_revolution",
+      "name": "Voxel Revolution",
+      "mood": "hype_shorts",
+      "bpm": 122,
+      "duration": "2:10",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Voxel%20Revolution.mp3",
+      "starter_pack": true,
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "\"Voxel Revolution\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "neon_laser_horizon",
+      "name": "Neon Laser Horizon",
+      "mood": "hype_shorts",
+      "bpm": 160,
+      "duration": "2:59",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Neon%20Laser%20Horizon.mp3",
+      "starter_pack": false,
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "\"Neon Laser Horizon\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "district_four",
+      "name": "District Four",
+      "mood": "hype_shorts",
+      "bpm": 176,
+      "duration": "4:08",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/District%20Four.mp3",
+      "starter_pack": false,
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "\"District Four\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "cyborg_ninja",
+      "name": "Cyborg Ninja",
+      "mood": "hype_shorts",
+      "bpm": 160,
+      "duration": "3:00",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Cyborg%20Ninja.mp3",
+      "starter_pack": false,
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "\"Cyborg Ninja\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "floating_cities",
+      "name": "Floating Cities",
+      "mood": "cinematic_ai",
+      "bpm": 120,
+      "duration": "3:04",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Floating%20Cities.mp3",
+      "starter_pack": false,
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "\"Floating Cities\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "deep_haze",
+      "name": "Deep Haze",
+      "mood": "cinematic_ai",
+      "bpm": 120,
+      "duration": "2:02",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Deep%20Haze.mp3",
+      "starter_pack": false,
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "\"Deep Haze\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "lightless_dawn",
+      "name": "Lightless Dawn",
+      "mood": "cinematic_ai",
+      "bpm": 90,
+      "duration": "6:20",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Lightless%20Dawn.mp3",
+      "starter_pack": false,
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "\"Lightless Dawn\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "impact_prelude",
+      "name": "Impact Prelude",
+      "mood": "cinematic_ai",
+      "bpm": 80,
+      "duration": "3:23",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Impact%20Prelude.mp3",
+      "starter_pack": false,
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "\"Impact Prelude\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/"
+    }
+  ],
+  "fonts": [
+    {
+      "id": "inter",
+      "name": "Inter",
+      "category": "ui_sans",
+      "starter_pack": true,
+      "license": "OFL-1.1",
+      "attribution_required": false,
+      "attribution": "Inter — Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter), SIL OFL 1.1",
+      "files": {
+        "400": "https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-400-normal.ttf",
+        "500": "https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-500-normal.ttf",
+        "600": "https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-600-normal.ttf",
+        "700": "https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-700-normal.ttf",
+        "900": "https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-900-normal.ttf",
+        "400-italic": "https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-400-italic.ttf",
+        "variable": "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf"
+      }
+    },
+    {
+      "id": "plus-jakarta-sans",
+      "name": "Plus Jakarta Sans",
+      "category": "ui_sans",
+      "starter_pack": false,
+      "license": "OFL-1.1",
+      "attribution_required": false,
+      "attribution": "Plus Jakarta Sans — Copyright 2020 The Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans), SIL OFL 1.1",
+      "files": {
+        "400": "https://cdn.jsdelivr.net/fontsource/fonts/plus-jakarta-sans@latest/latin-400-normal.ttf",
+        "500": "https://cdn.jsdelivr.net/fontsource/fonts/plus-jakarta-sans@latest/latin-500-normal.ttf",
+        "600": "https://cdn.jsdelivr.net/fontsource/fonts/plus-jakarta-sans@latest/latin-600-normal.ttf",
+        "700": "https://cdn.jsdelivr.net/fontsource/fonts/plus-jakarta-sans@latest/latin-700-normal.ttf",
+        "800": "https://cdn.jsdelivr.net/fontsource/fonts/plus-jakarta-sans@latest/latin-800-normal.ttf",
+        "variable": "https://raw.githubusercontent.com/google/fonts/main/ofl/plusjakartasans/PlusJakartaSans%5Bwght%5D.ttf"
+      }
+    },
+    {
+      "id": "geist-sans",
+      "name": "Geist Sans",
+      "category": "ui_sans",
+      "starter_pack": true,
+      "license": "OFL-1.1",
+      "attribution_required": false,
+      "attribution": "Geist — Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font), SIL OFL 1.1",
+      "files": {
+        "400": "https://cdn.jsdelivr.net/npm/geist@1.5.1/dist/fonts/geist-sans/Geist-Regular.ttf",
+        "500": "https://cdn.jsdelivr.net/npm/geist@1.5.1/dist/fonts/geist-sans/Geist-Medium.ttf",
+        "600": "https://cdn.jsdelivr.net/npm/geist@1.5.1/dist/fonts/geist-sans/Geist-SemiBold.ttf",
+        "700": "https://cdn.jsdelivr.net/npm/geist@1.5.1/dist/fonts/geist-sans/Geist-Bold.ttf",
+        "900": "https://cdn.jsdelivr.net/npm/geist@1.5.1/dist/fonts/geist-sans/Geist-Black.ttf",
+        "variable": "https://raw.githubusercontent.com/google/fonts/main/ofl/geist/Geist%5Bwght%5D.ttf"
+      }
+    },
+    {
+      "id": "space-grotesk",
+      "name": "Space Grotesk",
+      "category": "display_tech",
+      "starter_pack": true,
+      "license": "OFL-1.1",
+      "attribution_required": false,
+      "attribution": "Space Grotesk — Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk), SIL OFL 1.1",
+      "files": {
+        "400": "https://cdn.jsdelivr.net/fontsource/fonts/space-grotesk@latest/latin-400-normal.ttf",
+        "500": "https://cdn.jsdelivr.net/fontsource/fonts/space-grotesk@latest/latin-500-normal.ttf",
+        "600": "https://cdn.jsdelivr.net/fontsource/fonts/space-grotesk@latest/latin-600-normal.ttf",
+        "700": "https://cdn.jsdelivr.net/fontsource/fonts/space-grotesk@latest/latin-700-normal.ttf",
+        "variable": "https://raw.githubusercontent.com/google/fonts/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf"
+      }
+    },
+    {
+      "id": "syne",
+      "name": "Syne",
+      "category": "display_tech",
+      "starter_pack": false,
+      "license": "OFL-1.1",
+      "attribution_required": false,
+      "attribution": "Syne — Copyright 2017 The Syne Project Authors (https://gitlab.com/bonjour-monde/fonderie/syne-typeface), SIL OFL 1.1",
+      "files": {
+        "400": "https://cdn.jsdelivr.net/fontsource/fonts/syne@latest/latin-400-normal.ttf",
+        "700": "https://cdn.jsdelivr.net/fontsource/fonts/syne@latest/latin-700-normal.ttf",
+        "800": "https://cdn.jsdelivr.net/fontsource/fonts/syne@latest/latin-800-normal.ttf",
+        "variable": "https://raw.githubusercontent.com/google/fonts/main/ofl/syne/Syne%5Bwght%5D.ttf"
+      }
+    },
+    {
+      "id": "bricolage-grotesque",
+      "name": "Bricolage Grotesque",
+      "category": "display_tech",
+      "starter_pack": false,
+      "license": "OFL-1.1",
+      "attribution_required": false,
+      "attribution": "Bricolage Grotesque — Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage), SIL OFL 1.1",
+      "files": {
+        "400": "https://cdn.jsdelivr.net/fontsource/fonts/bricolage-grotesque@latest/latin-400-normal.ttf",
+        "700": "https://cdn.jsdelivr.net/fontsource/fonts/bricolage-grotesque@latest/latin-700-normal.ttf",
+        "800": "https://cdn.jsdelivr.net/fontsource/fonts/bricolage-grotesque@latest/latin-800-normal.ttf",
+        "variable": "https://raw.githubusercontent.com/google/fonts/main/ofl/bricolagegrotesque/BricolageGrotesque%5Bopsz%2Cwdth%2Cwght%5D.ttf"
+      }
+    },
+    {
+      "id": "bebas-neue",
+      "name": "Bebas Neue",
+      "category": "display_shorts",
+      "starter_pack": true,
+      "license": "OFL-1.1",
+      "attribution_required": false,
+      "attribution": "Bebas Neue — Copyright 2019 The Bebas Neue Project Authors (https://github.com/dharmatype/Bebas-Neue), SIL OFL 1.1",
+      "files": {
+        "400": "https://raw.githubusercontent.com/google/fonts/main/ofl/bebasneue/BebasNeue-Regular.ttf"
+      }
+    },
+    {
+      "id": "anton",
+      "name": "Anton",
+      "category": "display_shorts",
+      "starter_pack": false,
+      "license": "OFL-1.1",
+      "attribution_required": false,
+      "attribution": "Anton — Copyright 2020 The Anton Project Authors (Vernon Adams), SIL OFL 1.1",
+      "files": {
+        "400": "https://raw.githubusercontent.com/google/fonts/main/ofl/anton/Anton-Regular.ttf"
+      }
+    },
+    {
+      "id": "instrument-serif",
+      "name": "Instrument Serif",
+      "category": "editorial_serif",
+      "starter_pack": true,
+      "license": "OFL-1.1",
+      "attribution_required": false,
+      "attribution": "Instrument Serif — Copyright 2022 The Instrument Serif Project Authors (https://github.com/Instrument/instrument-serif), SIL OFL 1.1",
+      "files": {
+        "400": "https://raw.githubusercontent.com/google/fonts/main/ofl/instrumentserif/InstrumentSerif-Regular.ttf",
+        "400-italic": "https://raw.githubusercontent.com/google/fonts/main/ofl/instrumentserif/InstrumentSerif-Italic.ttf"
+      }
+    },
+    {
+      "id": "newsreader",
+      "name": "Newsreader",
+      "category": "editorial_serif",
+      "starter_pack": false,
+      "license": "OFL-1.1",
+      "attribution_required": false,
+      "attribution": "Newsreader — Copyright 2020 The Newsreader Project Authors (https://github.com/productiontype/Newsreader), SIL OFL 1.1",
+      "files": {
+        "400": "https://cdn.jsdelivr.net/fontsource/fonts/newsreader@latest/latin-400-normal.ttf",
+        "600": "https://cdn.jsdelivr.net/fontsource/fonts/newsreader@latest/latin-600-normal.ttf",
+        "400-italic": "https://cdn.jsdelivr.net/fontsource/fonts/newsreader@latest/latin-400-italic.ttf",
+        "variable": "https://raw.githubusercontent.com/google/fonts/main/ofl/newsreader/Newsreader%5Bopsz%2Cwght%5D.ttf"
+      }
+    },
+    {
+      "id": "playfair-display",
+      "name": "Playfair Display",
+      "category": "editorial_serif",
+      "starter_pack": false,
+      "license": "OFL-1.1",
+      "attribution_required": false,
+      "attribution": "Playfair Display — Copyright 2017 The Playfair Display Project Authors (Claus Eggers Sørensen), SIL OFL 1.1",
+      "files": {
+        "400": "https://cdn.jsdelivr.net/fontsource/fonts/playfair-display@latest/latin-400-normal.ttf",
+        "700": "https://cdn.jsdelivr.net/fontsource/fonts/playfair-display@latest/latin-700-normal.ttf",
+        "400-italic": "https://cdn.jsdelivr.net/fontsource/fonts/playfair-display@latest/latin-400-italic.ttf",
+        "variable": "https://raw.githubusercontent.com/google/fonts/main/ofl/playfairdisplay/PlayfairDisplay%5Bwght%5D.ttf"
+      }
+    },
+    {
+      "id": "jetbrains-mono",
+      "name": "JetBrains Mono",
+      "category": "mono_code",
+      "starter_pack": true,
+      "license": "OFL-1.1",
+      "attribution_required": false,
+      "attribution": "JetBrains Mono — Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono), SIL OFL 1.1",
+      "files": {
+        "400": "https://raw.githubusercontent.com/JetBrains/JetBrainsMono/master/fonts/ttf/JetBrainsMono-Regular.ttf",
+        "500": "https://raw.githubusercontent.com/JetBrains/JetBrainsMono/master/fonts/ttf/JetBrainsMono-Medium.ttf",
+        "600": "https://raw.githubusercontent.com/JetBrains/JetBrainsMono/master/fonts/ttf/JetBrainsMono-SemiBold.ttf",
+        "700": "https://raw.githubusercontent.com/JetBrains/JetBrainsMono/master/fonts/ttf/JetBrainsMono-Bold.ttf"
+      }
+    },
+    {
+      "id": "geist-mono",
+      "name": "Geist Mono",
+      "category": "mono_code",
+      "starter_pack": false,
+      "license": "OFL-1.1",
+      "attribution_required": false,
+      "attribution": "Geist Mono — Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font), SIL OFL 1.1",
+      "files": {
+        "400": "https://cdn.jsdelivr.net/npm/geist@1.5.1/dist/fonts/geist-mono/GeistMono-Regular.ttf",
+        "500": "https://cdn.jsdelivr.net/npm/geist@1.5.1/dist/fonts/geist-mono/GeistMono-Medium.ttf",
+        "700": "https://cdn.jsdelivr.net/npm/geist@1.5.1/dist/fonts/geist-mono/GeistMono-Bold.ttf"
+      }
+    },
+    {
+      "id": "fira-code",
+      "name": "Fira Code",
+      "category": "mono_code",
+      "starter_pack": false,
+      "license": "OFL-1.1",
+      "attribution_required": false,
+      "attribution": "Fira Code — Copyright (c) 2014, The Fira Code Project Authors (https://github.com/tonsky/FiraCode), SIL OFL 1.1",
+      "files": {
+        "400": "https://raw.githubusercontent.com/tonsky/FiraCode/master/distr/ttf/FiraCode-Regular.ttf",
+        "500": "https://raw.githubusercontent.com/tonsky/FiraCode/master/distr/ttf/FiraCode-Medium.ttf",
+        "700": "https://raw.githubusercontent.com/tonsky/FiraCode/master/distr/ttf/FiraCode-Bold.ttf"
+      }
+    },
+    {
+      "id": "caveat",
+      "name": "Caveat",
+      "category": "handwritten",
+      "starter_pack": true,
+      "license": "OFL-1.1",
+      "attribution_required": false,
+      "attribution": "Caveat — Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat), SIL OFL 1.1",
+      "files": {
+        "400": "https://cdn.jsdelivr.net/fontsource/fonts/caveat@latest/latin-400-normal.ttf",
+        "700": "https://cdn.jsdelivr.net/fontsource/fonts/caveat@latest/latin-700-normal.ttf"
+      }
+    },
+    {
+      "id": "kalam",
+      "name": "Kalam (Latin + Devanagari)",
+      "category": "handwritten",
+      "starter_pack": false,
+      "license": "OFL-1.1",
+      "attribution_required": false,
+      "attribution": "Kalam — Copyright (c) 2014 Indian Type Foundry (https://github.com/itfoundry/kalam), SIL OFL 1.1",
+      "files": {
+        "300": "https://raw.githubusercontent.com/google/fonts/main/ofl/kalam/Kalam-Light.ttf",
+        "400": "https://raw.githubusercontent.com/google/fonts/main/ofl/kalam/Kalam-Regular.ttf",
+        "700": "https://raw.githubusercontent.com/google/fonts/main/ofl/kalam/Kalam-Bold.ttf"
+      }
+    },
+    {
+      "id": "patrick-hand",
+      "name": "Patrick Hand",
+      "category": "handwritten",
+      "starter_pack": false,
+      "license": "OFL-1.1",
+      "attribution_required": false,
+      "attribution": "Patrick Hand — Copyright (c) 2010-2012 Patrick Wagesreiter, SIL OFL 1.1",
+      "files": {
+        "400": "https://raw.githubusercontent.com/google/fonts/main/ofl/patrickhand/PatrickHand-Regular.ttf"
+      }
+    },
+    {
+      "id": "doto",
+      "name": "Doto (Nothing-OS Dot-Matrix)",
+      "category": "dot_matrix",
+      "starter_pack": true,
+      "license": "OFL-1.1",
+      "attribution_required": false,
+      "attribution": "Doto — Copyright 2024 The Doto Project Authors (https://github.com/oliverlalan/Doto), SIL OFL 1.1",
+      "files": {
+        "400": "https://cdn.jsdelivr.net/fontsource/fonts/doto@latest/latin-400-normal.ttf",
+        "700": "https://cdn.jsdelivr.net/fontsource/fonts/doto@latest/latin-700-normal.ttf",
+        "900": "https://cdn.jsdelivr.net/fontsource/fonts/doto@latest/latin-900-normal.ttf",
+        "variable": "https://raw.githubusercontent.com/google/fonts/main/ofl/doto/Doto%5BROND%2Cwght%5D.ttf"
+      }
+    },
+    {
+      "id": "dotgothic16",
+      "name": "DotGothic16",
+      "category": "dot_matrix",
+      "starter_pack": false,
+      "license": "OFL-1.1",
+      "attribution_required": false,
+      "attribution": "DotGothic16 — Copyright 2020 The DotGothic16 Project Authors (https://github.com/fontworks-fonts/DotGothic16/), SIL OFL 1.1",
+      "files": {
+        "400-latin": "https://cdn.jsdelivr.net/fontsource/fonts/dotgothic16@latest/latin-400-normal.ttf",
+        "400-full": "https://raw.githubusercontent.com/google/fonts/main/ofl/dotgothic16/DotGothic16-Regular.ttf"
+      }
+    },
+    {
+      "id": "silkscreen",
+      "name": "Silkscreen",
+      "category": "dot_matrix",
+      "starter_pack": false,
+      "license": "OFL-1.1",
+      "attribution_required": false,
+      "attribution": "Silkscreen — Copyright 2001 The Silkscreen Project Authors (https://github.com/googlefonts/silkscreen), SIL OFL 1.1",
+      "files": {
+        "400": "https://raw.githubusercontent.com/google/fonts/main/ofl/silkscreen/Silkscreen-Regular.ttf",
+        "700": "https://raw.githubusercontent.com/google/fonts/main/ofl/silkscreen/Silkscreen-Bold.ttf"
+      }
+    }
+  ],
+  "icons": {
+    "iconify_api": "https://api.iconify.design/{prefix}/{name}.svg",
+    "sets": [
+      {
+        "id": "lucide",
+        "iconify_prefix": "lucide",
+        "direct_url_template": "https://cdn.jsdelivr.net/gh/lucide-icons/lucide@latest/icons/{name}.svg",
+        "raw_github_template": "https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/{name}.svg",
+        "license": "ISC",
+        "attribution_required": false,
+        "attribution": "Icons by Lucide Contributors (https://lucide.dev), ISC License"
+      },
+      {
+        "id": "tabler",
+        "iconify_prefix": "tabler",
+        "direct_url_template": "https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/{name}.svg",
+        "filled_url_template": "https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/filled/{name}.svg",
+        "license": "MIT",
+        "attribution_required": false,
+        "attribution": "Icons by Tabler Icons / Paweł Kuna (https://tabler.io/icons), MIT License"
+      },
+      {
+        "id": "phosphor",
+        "iconify_prefix": "ph",
+        "direct_url_template": "https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/{name}.svg",
+        "weighted_url_template": "https://raw.githubusercontent.com/phosphor-icons/core/main/assets/{weight}/{name}-{weight}.svg",
+        "license": "MIT",
+        "attribution_required": false,
+        "attribution": "Icons by Phosphor Icons (https://phosphoricons.com), MIT License"
+      },
+      {
+        "id": "heroicons",
+        "iconify_prefix": "heroicons",
+        "direct_url_template": "https://raw.githubusercontent.com/tailwindlabs/heroicons/master/optimized/24/outline/{name}.svg",
+        "solid_url_template": "https://raw.githubusercontent.com/tailwindlabs/heroicons/master/optimized/24/solid/{name}.svg",
+        "license": "MIT",
+        "attribution_required": false,
+        "attribution": "Icons by Tailwind Labs, Inc. (https://heroicons.com), MIT License"
+      },
+      {
+        "id": "simple-icons",
+        "iconify_prefix": "simple-icons",
+        "direct_url_template": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/{slug}.svg",
+        "colored_cdn_template": "https://cdn.simpleicons.org/{slug}",
+        "brand_slug_overrides": {
+          "openai": "https://cdn.jsdelivr.net/npm/simple-icons@15.22.0/icons/openai.svg"
+        },
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Brand SVG paths via Simple Icons (https://simpleicons.org), CC0-1.0; trademarks belong to their respective owners."
+      }
+    ]
+  },
+  "emojis": [
+    {
+      "id": "noto-emoji",
+      "name": "Noto Emoji (Recommended — Apache-2.0)",
+      "url_template": "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@main/svg/emoji_u{codepoint}.svg",
+      "case": "lower",
+      "separator": "_",
+      "strip_fe0f": "always",
+      "license": "Apache-2.0",
+      "attribution_required": false,
+      "attribution": "Noto Emoji — Copyright Google, Inc. (https://github.com/googlefonts/noto-emoji), licensed under Apache-2.0."
+    },
+    {
+      "id": "twemoji",
+      "name": "Twemoji (jdecked fork)",
+      "url_template": "https://cdn.jsdelivr.net/gh/jdecked/twemoji@latest/assets/svg/{codepoint}.svg",
+      "case": "lower",
+      "separator": "-",
+      "strip_fe0f": "unless_zwj",
+      "license": "CC-BY-4.0",
+      "attribution_required": true,
+      "attribution": "Emoji graphics by Twemoji / jdecked (https://github.com/jdecked/twemoji), licensed under CC-BY 4.0."
+    },
+    {
+      "id": "openmoji",
+      "name": "OpenMoji Color",
+      "url_template": "https://cdn.jsdelivr.net/gh/hfg-gmuend/openmoji@latest/color/svg/{codepoint}.svg",
+      "case": "upper",
+      "separator": "-",
+      "strip_fe0f": "unless_zwj",
+      "license": "CC-BY-SA-4.0",
+      "attribution_required": true,
+      "attribution": "All emojis designed by OpenMoji (https://openmoji.org), licensed under CC-BY-SA 4.0."
+    }
+  ],
+  "vectors": {
+    "hand_drawn": [
+      {
+        "id": "oreo_doodle_icons",
+        "name": "Oreo Doodle Icons (204 SVGs + Boiling-Line Animated)",
+        "url_template": "https://cdn.jsdelivr.net/gh/oreo-design/doodle-icons@main/icons/{name}.svg",
+        "sample_urls": [
+          "https://raw.githubusercontent.com/oreo-design/doodle-icons/main/icons/arrow-down.svg",
+          "https://raw.githubusercontent.com/oreo-design/doodle-icons/main/icons/arrow-down-right.svg",
+          "https://raw.githubusercontent.com/oreo-design/doodle-icons/main/icons/star.svg",
+          "https://raw.githubusercontent.com/oreo-design/doodle-icons/main/icons/bulb.svg"
+        ],
+        "license": "MIT",
+        "attribution_required": true,
+        "attribution": "Oreo Doodle Icons by Nicole Tang (oreo-design) — MIT License (https://github.com/oreo-design/doodle-icons)"
+      },
+      {
+        "id": "thejian_doodle_icons",
+        "name": "Doodle Icons (400+ CC0 Hand-Drawn SVGs)",
+        "url_template": "https://cdn.jsdelivr.net/gh/theJian/doodle-icons@main/icons/{name}.svg",
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Doodle Icons by Khushmeen Sidhu (packaged by theJian) — CC0 1.0 Public Domain (https://github.com/theJian/doodle-icons)"
+      },
+      {
+        "id": "oca_handdrawn_arrow",
+        "name": "Hand-Drawn Right Arrow",
+        "url": "https://openclipart.org/download/245791/handdrawn-arrow.svg",
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Public Domain (CC0 1.0) via OpenClipart (https://openclipart.org/share)"
+      },
+      {
+        "id": "oca_squiggle_border",
+        "name": "Hand-Drawn Squiggle Border",
+        "url": "https://openclipart.org/download/248547/squiggle-border.svg",
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Public Domain (CC0 1.0) via OpenClipart (https://openclipart.org/share)"
+      }
+    ],
+    "abstract_shapes": [
+      {
+        "id": "ska_wave2",
+        "name": "Ska-Svg Wave Divider",
+        "url": "https://cdn.jsdelivr.net/gh/assisfery/Ska-Svg@1.0/assets/wave2.svg",
+        "license": "MIT",
+        "attribution_required": true,
+        "attribution": "Ska-Svg by Assis Ferreira — MIT License (https://github.com/assisfery/Ska-Svg)"
+      },
+      {
+        "id": "oca_isometric_grid",
+        "name": "11x17 Isometric Grid",
+        "url": "https://openclipart.org/download/204660/11x17-isometric-grid.svg",
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Public Domain (CC0 1.0) via OpenClipart (https://openclipart.org/share)"
+      },
+      {
+        "id": "oca_radial_dots",
+        "name": "Radial Dots Element",
+        "url": "https://openclipart.org/download/260982/radial-dots.svg",
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Public Domain (CC0 1.0) via OpenClipart (https://openclipart.org/share)"
+      },
+      {
+        "id": "oca_radial_halftone",
+        "name": "Radial Halftone Dots",
+        "url": "https://openclipart.org/download/319905/radial-halftone-dots.svg",
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Public Domain (CC0 1.0) via OpenClipart (https://openclipart.org/share)"
+      },
+      {
+        "id": "oca_abstract_badge",
+        "name": "Decorative Abstract Badge",
+        "url": "https://openclipart.org/download/212431/badge-with-abstract-background-3.svg",
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Public Domain (CC0 1.0) via OpenClipart (https://openclipart.org/share)"
+      }
+    ],
+    "device_mockups": [
+      {
+        "id": "iphone17_black",
+        "name": "iPhone 17 Portrait Black (SVG)",
+        "url": "https://raw.githubusercontent.com/pixelsign/html5-device-mockups/master/device-mockups/iPhone17/portrait_black.svg",
+        "license": "MIT",
+        "attribution_required": true,
+        "attribution": "HTML5 Device Mockups by Tomi Hiltunen, Angelos Arnis & Benjamin Bortels (pixelsign) — MIT License"
+      },
+      {
+        "id": "pixel10_obsidian",
+        "name": "Google Pixel 10 Portrait Obsidian (SVG)",
+        "url": "https://raw.githubusercontent.com/pixelsign/html5-device-mockups/master/device-mockups/Pixel10/portrait_obsidian.svg",
+        "license": "MIT",
+        "attribution_required": true,
+        "attribution": "HTML5 Device Mockups by Tomi Hiltunen, Angelos Arnis & Benjamin Bortels (pixelsign) — MIT License"
+      },
+      {
+        "id": "nothing_phone_3",
+        "name": "Nothing Phone 3 Portrait Black (SVG)",
+        "url": "https://raw.githubusercontent.com/pixelsign/html5-device-mockups/master/device-mockups/NothingPhone3/portrait_black.svg",
+        "license": "MIT",
+        "attribution_required": true,
+        "attribution": "HTML5 Device Mockups by Tomi Hiltunen, Angelos Arnis & Benjamin Bortels (pixelsign) — MIT License"
+      },
+      {
+        "id": "macbook_pro_14",
+        "name": "MacBook Pro 14 Space Black (SVG)",
+        "url": "https://raw.githubusercontent.com/pixelsign/html5-device-mockups/master/device-mockups/MacBookPro14M6/landscape_space-black.svg",
+        "license": "MIT",
+        "attribution_required": true,
+        "attribution": "HTML5 Device Mockups by Tomi Hiltunen, Angelos Arnis & Benjamin Bortels (pixelsign) — MIT License"
+      },
+      {
+        "id": "browser_frame_cc0",
+        "name": "Minimal Browser Window Frame (13 KB)",
+        "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Browser_frame_representation.svg",
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Browser frame representation by Sohom Datta — CC0 1.0 Public Domain (Wikimedia Commons)"
+      },
+      {
+        "id": "terminal_window_cc0",
+        "name": "Linux Terminal Window Frame (SVG)",
+        "url": "https://openclipart.org/download/76135/linux-terminal-window.svg",
+        "license": "CC0-1.0",
+        "attribution_required": false,
+        "attribution": "Public Domain (CC0 1.0) via OpenClipart (https://openclipart.org/share)"
+      }
+    ]
+  },
+  "textures": [
+    {
+      "id": "blue_noise_128",
+      "name": "Tileable Blue Noise Film Grain 128x128",
+      "url": "https://raw.githubusercontent.com/Calinou/free-blue-noise-textures/master/128_128/LDR_LLL1_0.png",
+      "format": "png",
+      "starter_pack": true,
+      "license": "CC0-1.0",
+      "attribution_required": false,
+      "attribution": "Free Blue Noise Textures by Christoph Peters (mirrored by Calinou) — CC0 1.0 Public Domain"
+    },
+    {
+      "id": "blue_noise_256",
+      "name": "Tileable Blue Noise Film Grain 256x256",
+      "url": "https://raw.githubusercontent.com/Calinou/free-blue-noise-textures/master/256_256/LDR_LLL1_0.png",
+      "format": "png",
+      "starter_pack": false,
+      "license": "CC0-1.0",
+      "attribution_required": false,
+      "attribution": "Free Blue Noise Textures by Christoph Peters (mirrored by Calinou) — CC0 1.0 Public Domain"
+    },
+    {
+      "id": "svg_grain_noise",
+      "name": "SVG feTurbulence Grain Overlay (< 2 KB)",
+      "url": "https://raw.githubusercontent.com/yashrajbharti/Grainy-image/main/assets/noise.svg",
+      "format": "svg",
+      "starter_pack": true,
+      "license": "MIT",
+      "attribution_required": true,
+      "attribution": "Grainy-image by Yash Raj Bharti — MIT License (https://github.com/yashrajbharti/Grainy-image)"
+    },
+    {
+      "id": "paper_texture_filter",
+      "name": "SVG Paper Texture Filter",
+      "url": "https://openclipart.org/download/21951/paper-texture-filter.svg",
+      "format": "svg",
+      "starter_pack": true,
+      "license": "CC0-1.0",
+      "attribution_required": false,
+      "attribution": "Public Domain (CC0 1.0) via OpenClipart (https://openclipart.org/share)"
+    },
+    {
+      "id": "halftone_dots_svg",
+      "name": "Dotted Halftone Pattern (16 KB)",
+      "url": "https://openclipart.org/download/326812/dotted-halftone-pattern-clip-art.svg",
+      "format": "svg",
+      "starter_pack": true,
+      "license": "CC0-1.0",
+      "attribution_required": false,
+      "attribution": "Public Domain (CC0 1.0) via OpenClipart (https://openclipart.org/share)"
+    },
+    {
+      "id": "seamless_grunge",
+      "name": "Seamless Grunge Texture Overlay",
+      "url": "https://openclipart.org/download/310723/grunge-pattern-3.svg",
+      "format": "svg",
+      "starter_pack": false,
+      "license": "CC0-1.0",
+      "attribution_required": false,
+      "attribution": "Public Domain (CC0 1.0) via OpenClipart (https://openclipart.org/share)"
+    }
+  ],
+  "tts_voices": {
+    "edge_tts": {
+      "websocket_url": "wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1",
+      "word_timestamps": true,
+      "timestamp_unit": "100ns_ticks",
+      "drm_note": "Requires Sec-MS-GEC v2 (Oct 2026+); use github.com/wujunwei928/edge-tts-go or github.com/lew2sss/edge-tts-go-gec-v2",
+      "voices": [
+        {
+          "id": "en-US-AndrewMultilingualNeural",
+          "locale": "en-US",
+          "gender": "male",
+          "style": "warm_conversational"
+        },
+        {
+          "id": "en-US-AvaMultilingualNeural",
+          "locale": "en-US",
+          "gender": "female",
+          "style": "expressive_modern"
+        },
+        {
+          "id": "en-US-BrianMultilingualNeural",
+          "locale": "en-US",
+          "gender": "male",
+          "style": "tech_explainer"
+        },
+        {
+          "id": "en-US-EmmaMultilingualNeural",
+          "locale": "en-US",
+          "gender": "female",
+          "style": "bright_editorial"
+        },
+        {
+          "id": "en-GB-RyanNeural",
+          "locale": "en-GB",
+          "gender": "male",
+          "style": "documentary"
+        },
+        {
+          "id": "en-GB-SoniaNeural",
+          "locale": "en-GB",
+          "gender": "female",
+          "style": "editorial"
+        },
+        {
+          "id": "en-IN-NeerjaExpressiveNeural",
+          "locale": "en-IN",
+          "gender": "female",
+          "style": "expressive_indian_en"
+        },
+        {
+          "id": "en-IN-PrabhatNeural",
+          "locale": "en-IN",
+          "gender": "male",
+          "style": "clear_indian_en"
+        },
+        {
+          "id": "hi-IN-SwaraNeural",
+          "locale": "hi-IN",
+          "gender": "female",
+          "style": "natural_hindi"
+        },
+        {
+          "id": "hi-IN-MadhurNeural",
+          "locale": "hi-IN",
+          "gender": "male",
+          "style": "natural_hindi"
+        }
+      ]
+    },
+    "piper_local_onnx": {
+      "binaries": {
+        "linux_x86_64": "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz",
+        "linux_arm64": "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_aarch64.tar.gz",
+        "macos_arm64": "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_macos_aarch64.tar.gz",
+        "macos_x64": "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_macos_x64.tar.gz"
+      },
+      "voices": [
+        {
+          "id": "en_US-amy-medium",
+          "onnx_url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/amy/medium/en_US-amy-medium.onnx",
+          "config_url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/amy/medium/en_US-amy-medium.onnx.json",
+          "size_mb": 63.2,
+          "license": "CC-BY-4.0 (hifi_tts_92 base)"
+        },
+        {
+          "id": "en_GB-alba-medium",
+          "onnx_url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alba/medium/en_GB-alba-medium.onnx",
+          "config_url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alba/medium/en_GB-alba-medium.onnx.json",
+          "size_mb": 63.2,
+          "license": "CC-BY-4.0 (hifi_tts_92 base)"
+        },
+        {
+          "id": "en_US-lessac-medium",
+          "onnx_url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx",
+          "config_url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx.json",
+          "size_mb": 63.2,
+          "license": "Blizzard-2013 (check non-commercial terms)"
+        },
+        {
+          "id": "hi_IN-rohan-medium",
+          "onnx_url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/rohan/medium/hi_IN-rohan-medium.onnx",
+          "config_url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/rohan/medium/hi_IN-rohan-medium.onnx.json",
+          "size_mb": 63.2,
+          "license": "IITM IndicTTS (check license.pdf)"
+        }
+      ]
+    },
+    "openai_compatible_tts": [
+      {
+        "id": "deepinfra_kokoro",
+        "base_url": "https://api.deepinfra.com/v1/openai/audio/speech",
+        "model": "hexgrad/Kokoro-82M",
+        "sample_voices": [
+          "af_heart",
+          "af_bella",
+          "am_michael"
+        ],
+        "price_per_1m_chars_usd": 0.99
+      },
+      {
+        "id": "groq_orpheus",
+        "base_url": "https://api.groq.com/openai/v1/audio/speech",
+        "model": "canopylabs/orpheus-v1-english",
+        "sample_voices": [
+          "autumn",
+          "diana",
+          "troy",
+          "daniel"
+        ],
+        "max_chars_per_req": 200
+      },
+      {
+        "id": "together_kokoro",
+        "base_url": "https://api.together.ai/v1/audio/speech",
+        "model": "hexgrad/Kokoro-82M",
+        "sample_voices": [
+          "af_heart",
+          "af_bella"
+        ],
+        "price_per_1m_chars_usd": 4.0
+      },
+      {
+        "id": "local_kokoro_fastapi",
+        "base_url": "http://localhost:8880/v1/audio/speech",
+        "model": "kokoro",
+        "repo": "https://github.com/remsky/Kokoro-FastAPI",
+        "onnx_q8f16_url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/onnx/model_q8f16.onnx",
+        "onnx_size_mb": 86.0,
+        "license": "Apache-2.0"
+      }
+    ],
+    "whisper_alignment": {
+      "groq_api": {
+        "url": "https://api.groq.com/openai/v1/audio/transcriptions",
+        "model": "whisper-large-v3-turbo",
+        "params": {
+          "response_format": "verbose_json",
+          "timestamp_granularities[]": "word"
+        }
+      },
+      "local_ggml_models": [
+        {
+          "id": "ggml-tiny.en-q5_1",
+          "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en-q5_1.bin",
+          "size_mb": 32.2,
+          "license": "MIT"
+        },
+        {
+          "id": "ggml-tiny-q5_1",
+          "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin",
+          "size_mb": 32.2,
+          "license": "MIT"
+        },
+        {
+          "id": "ggml-base.en-q5_1",
+          "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en-q5_1.bin",
+          "size_mb": 59.7,
+          "license": "MIT"
+        },
+        {
+          "id": "ggml-base-q5_1",
+          "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin",
+          "size_mb": 59.7,
+          "license": "MIT"
+        }
+      ]
+    }
+  },
+  "themes": {
+    "linear-dark": {
+      "bg": "#08090A",
+      "surface": "#121316",
+      "border": "#23252A",
+      "textPrimary": "#F7F8F8",
+      "textMuted": "#8A8F98",
+      "accent": "#5E6AD2",
+      "accentSoft": "#5E6AD226",
+      "success": "#26B5CE",
+      "danger": "#E5484D",
+      "fonts": {
+        "display": "inter",
+        "body": "inter",
+        "mono": "jetbrains-mono"
+      }
+    },
+    "nothing-light": {
+      "bg": "#F7F7F5",
+      "surface": "#FFFFFF",
+      "border": "#E2E2DE",
+      "textPrimary": "#0A0A0A",
+      "textMuted": "#6B6B68",
+      "accent": "#FF3B30",
+      "accentSoft": "#FF3B301F",
+      "success": "#16A34A",
+      "danger": "#D71921",
+      "fonts": {
+        "display": "doto",
+        "body": "geist-sans",
+        "mono": "geist-mono"
+      }
+    },
+    "anthropic-editorial": {
+      "bg": "#FAF9F5",
+      "surface": "#F0EEE6",
+      "border": "#DFDDD5",
+      "textPrimary": "#141413",
+      "textMuted": "#66655F",
+      "accent": "#D97757",
+      "accentSoft": "#D9775724",
+      "success": "#3D7A5A",
+      "danger": "#B83A2D",
+      "fonts": {
+        "display": "instrument-serif",
+        "body": "inter",
+        "mono": "jetbrains-mono"
+      }
+    },
+    "swiss-bold": {
+      "bg": "#F4F3EF",
+      "surface": "#FFFFFF",
+      "border": "#111111",
+      "textPrimary": "#111111",
+      "textMuted": "#525252",
+      "accent": "#E62E2D",
+      "accentSoft": "#E62E2D1F",
+      "success": "#007A3D",
+      "danger": "#CC0000",
+      "fonts": {
+        "display": "space-grotesk",
+        "body": "inter",
+        "mono": "fira-code"
+      }
+    },
+    "terminal-mono": {
+      "bg": "#000000",
+      "surface": "#0C0F0C",
+      "border": "#1E2E1E",
+      "textPrimary": "#E6F4EA",
+      "textMuted": "#6A8F6E",
+      "accent": "#00FF66",
+      "accentSoft": "#00FF661F",
+      "success": "#00FF66",
+      "danger": "#FF4D4D",
+      "fonts": {
+        "display": "jetbrains-mono",
+        "body": "jetbrains-mono",
+        "mono": "jetbrains-mono"
+      }
+    }
+  }
+}
