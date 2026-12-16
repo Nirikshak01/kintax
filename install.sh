@@ -3,14 +3,35 @@ set -eu
 
 REPO="Nirikshak01/kintax"
 BIN_NAME="kintax"
+REQ_VERSION="${KINTAX_VERSION:-}"
+NO_SETUP="${KINTAX_NO_SETUP:-0}"
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --no-setup) NO_SETUP=1 ;;
+    --version)
+      shift
+      if [ "$#" -gt 0 ]; then
+        REQ_VERSION="$1"
+      fi
+      ;;
+    --version=*) REQ_VERSION="${1#*=}" ;;
+  esac
+  shift
+done
 
 # Detect OS
 UNAME_S=$(uname -s | tr '[:upper:]' '[:lower:]')
+IS_WINDOWS=0
 case "$UNAME_S" in
-  linux) OS="linux" ;;
-  darwin) OS="darwin" ;;
+  linux*) OS="linux" ;;
+  darwin*) OS="darwin" ;;
+  mingw*|msys*|cygwin*)
+    OS="windows"
+    IS_WINDOWS=1
+    ;;
   *)
-    echo "error: unsupported OS '$UNAME_S' (expected linux or darwin)" >&2
+    echo "error: unsupported OS '$UNAME_S' (expected linux, darwin, or mingw/msys)" >&2
     exit 1
     ;;
 esac
@@ -26,7 +47,7 @@ case "$UNAME_M" in
     ;;
 esac
 
-# Choose install directory (supports KINTAX_INSTALL_DIR override)
+# Choose install directory
 if [ -n "${KINTAX_INSTALL_DIR:-}" ]; then
   INSTALL_DIR="$KINTAX_INSTALL_DIR"
   mkdir -p "$INSTALL_DIR"
@@ -37,32 +58,94 @@ else
   mkdir -p "$INSTALL_DIR"
 fi
 
-TARBALL="kintax_${OS}_${ARCH}.tar.gz"
-URL="https://github.com/${REPO}/releases/latest/download/${TARBALL}"
+# Resolve release tag cleanly via HTTP redirect (avoids unauthenticated GitHub API rate limits)
+resolve_latest_tag() {
+  if command -v curl >/dev/null 2>&1; then
+    FINAL_URL=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest" 2>/dev/null || true)
+    TAG=$(printf '%s' "$FINAL_URL" | sed -n 's#.*/releases/tag/\(v[^/?]*\).*#\1#p')
+    if [ -n "$TAG" ]; then
+      printf '%s' "$TAG"
+      return 0
+    fi
+    # Fallback to GitHub API
+    TAG=$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" 2>/dev/null | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1 || true)
+    if [ -n "$TAG" ]; then
+      printf '%s' "$TAG"
+      return 0
+    fi
+  fi
+  return 1
+}
+
+if [ -n "$REQ_VERSION" ]; then
+  case "$REQ_VERSION" in
+    v*) TAG="$REQ_VERSION" ;;
+    *) TAG="v${REQ_VERSION}" ;;
+  esac
+else
+  TAG=$(resolve_latest_tag || true)
+fi
+
+if [ "$IS_WINDOWS" -eq 1 ]; then
+  ARCHIVE="kintax_windows_${ARCH}.zip"
+  TARGET_BIN="${BIN_NAME}.exe"
+else
+  ARCHIVE="kintax_${OS}_${ARCH}.tar.gz"
+  TARGET_BIN="${BIN_NAME}"
+fi
+
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT INT TERM
 
-echo "Installing Kintax (${OS}/${ARCH}) into ${INSTALL_DIR}..."
+echo "Installing Kintax (${OS}/${ARCH}${TAG:+, $TAG}) into ${INSTALL_DIR}..."
 
 INSTALLED=0
-if command -v curl >/dev/null 2>&1; then
-  if curl -fsSL "$URL" -o "${TMP_DIR}/${TARBALL}" 2>/dev/null; then
-    tar -xzf "${TMP_DIR}/${TARBALL}" -C "$TMP_DIR"
-    mv "${TMP_DIR}/${BIN_NAME}" "${INSTALL_DIR}/${BIN_NAME}"
-    chmod +x "${INSTALL_DIR}/${BIN_NAME}"
-    INSTALLED=1
-  fi
-elif command -v wget >/dev/null 2>&1; then
-  if wget -qO "${TMP_DIR}/${TARBALL}" "$URL" 2>/dev/null; then
-    tar -xzf "${TMP_DIR}/${TARBALL}" -C "$TMP_DIR"
-    mv "${TMP_DIR}/${BIN_NAME}" "${INSTALL_DIR}/${BIN_NAME}"
-    chmod +x "${INSTALL_DIR}/${BIN_NAME}"
-    INSTALLED=1
+if [ -n "$TAG" ]; then
+  BASE_DL="https://github.com/${REPO}/releases/download/${TAG}"
+  ARCHIVE_URL="${BASE_DL}/${ARCHIVE}"
+  CHECKSUMS_URL="${BASE_DL}/checksums.txt"
+
+  if command -v curl >/dev/null 2>&1; then
+    if curl -fsSL "$ARCHIVE_URL" -o "${TMP_DIR}/${ARCHIVE}" 2>/dev/null; then
+      if curl -fsSL "$CHECKSUMS_URL" -o "${TMP_DIR}/checksums.txt" 2>/dev/null; then
+        EXPECTED=$(grep "[[:space:]]${ARCHIVE}\$" "${TMP_DIR}/checksums.txt" | awk '{print $1}' | head -n1 || true)
+        if [ -n "$EXPECTED" ]; then
+          if command -v sha256sum >/dev/null 2>&1; then
+            ACTUAL=$(sha256sum "${TMP_DIR}/${ARCHIVE}" | awk '{print $1}')
+          elif command -v shasum >/dev/null 2>&1; then
+            ACTUAL=$(shasum -a 256 "${TMP_DIR}/${ARCHIVE}" | awk '{print $1}')
+          else
+            ACTUAL="$EXPECTED"
+          fi
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "error: SHA256 checksum mismatch for ${ARCHIVE}" >&2
+            exit 1
+          fi
+        fi
+      fi
+
+      if [ "$IS_WINDOWS" -eq 1 ]; then
+        if command -v unzip >/dev/null 2>&1; then
+          unzip -oq "${TMP_DIR}/${ARCHIVE}" -d "$TMP_DIR"
+        elif command -v powershell.exe >/dev/null 2>&1; then
+          powershell.exe -NoProfile -Command "Expand-Archive -Force -Path '${TMP_DIR}/${ARCHIVE}' -DestinationPath '${TMP_DIR}'"
+        else
+          echo "error: unzip or powershell.exe required to extract ${ARCHIVE}" >&2
+          exit 1
+        fi
+      else
+        tar -xzf "${TMP_DIR}/${ARCHIVE}" -C "$TMP_DIR"
+      fi
+
+      mv "${TMP_DIR}/${TARGET_BIN}" "${INSTALL_DIR}/${TARGET_BIN}"
+      chmod +x "${INSTALL_DIR}/${TARGET_BIN}"
+      INSTALLED=1
+    fi
   fi
 fi
 
 if [ "$INSTALLED" -eq 0 ]; then
-  echo "Prebuilt release tarball not found; falling back to source build..."
+  echo "Prebuilt release archive not found; falling back to source build..."
   if command -v git >/dev/null 2>&1 && command -v go >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
     git clone --depth 1 "https://github.com/${REPO}.git" "${TMP_DIR}/src"
     (
@@ -70,42 +153,80 @@ if [ "$INSTALLED" -eq 0 ]; then
       npm ci --silent
       npm run build
       make prepare-embed
-      CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "${INSTALL_DIR}/${BIN_NAME}" ./cmd/kintax
+      CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "${INSTALL_DIR}/${TARGET_BIN}" ./cmd/kintax
     )
-    chmod +x "${INSTALL_DIR}/${BIN_NAME}"
+    chmod +x "${INSTALL_DIR}/${TARGET_BIN}"
   else
-    echo "error: failed to download ${URL} and fallback requires git, go, and npm." >&2
+    echo "error: failed to download prebuilt release and source fallback requires git, go, and npm." >&2
     exit 1
   fi
 fi
 
-# Runtime dependency checks
+configure_path() {
+  # Skip modifying user shell profiles when a custom KINTAX_INSTALL_DIR test prefix is used
+  if [ -n "${KINTAX_INSTALL_DIR:-}" ]; then
+    return 0
+  fi
+  PATH_LINE="export PATH=\"${INSTALL_DIR}:\$PATH\""
+  for RC in "${HOME}/.bashrc" "${HOME}/.bash_profile" "${HOME}/.zshrc"; do
+    if [ -f "$RC" ] && ! grep -F "$INSTALL_DIR" "$RC" >/dev/null 2>&1; then
+      printf '\n# Added by Kintax installer\n%s\n' "$PATH_LINE" >> "$RC"
+    fi
+  done
+  if command -v fish >/dev/null 2>&1 || [ -d "${HOME}/.config/fish" ]; then
+    mkdir -p "${HOME}/.config/fish"
+    FISH_CFG="${HOME}/.config/fish/config.fish"
+    if [ ! -f "$FISH_CFG" ] || ! grep -F "$INSTALL_DIR" "$FISH_CFG" >/dev/null 2>&1; then
+      printf '\n# Added by Kintax installer\nfish_add_path -U "%s"\n' "$INSTALL_DIR" >> "$FISH_CFG"
+    fi
+  fi
+}
+
+configure_path
+
 echo ""
-if ! command -v ffmpeg >/dev/null 2>&1; then
+cat << 'EOF'
+ _  _____ _   _ _____  _    __  __
+| |/ /_ _| \ | |_   _|/ \   \ \/ /
+| ' / | ||  \| | | | / _ \   \  /
+| . \ | || |\  | | |/ ___ \  /  \
+|_|\_\___|_| \_| |_/_/   \_\/_/\_\
+EOF
+echo ""
+"${INSTALL_DIR}/${TARGET_BIN}" version
+
+echo ""
+if command -v ffmpeg >/dev/null 2>&1; then
+  echo "  [OK] ffmpeg found: $(command -v ffmpeg)"
+else
   if [ "$OS" = "darwin" ]; then
-    echo "Warning: ffmpeg not found. Install with: brew install ffmpeg"
+    echo "  [!] ffmpeg missing -> brew install ffmpeg"
   else
-    echo "Warning: ffmpeg not found. Install with: sudo apt install -y ffmpeg"
+    echo "  [!] ffmpeg missing -> sudo apt install -y ffmpeg"
   fi
 fi
 
-if ! command -v chromium >/dev/null 2>&1 && \
-   ! command -v chromium-browser >/dev/null 2>&1 && \
-   ! command -v google-chrome >/dev/null 2>&1 && \
-   ! command -v brave >/dev/null 2>&1; then
+BROWSER_FOUND=""
+for B in chromium chromium-browser google-chrome google-chrome-stable brave brave-browser; do
+  if command -v "$B" >/dev/null 2>&1; then
+    BROWSER_FOUND=$(command -v "$B")
+    break
+  fi
+done
+if [ -n "$BROWSER_FOUND" ]; then
+  echo "  [OK] browser found: ${BROWSER_FOUND}"
+else
   if [ "$OS" = "darwin" ]; then
-    echo "Warning: Chrome/Chromium not found. Install with: brew install --cask google-chrome"
+    echo "  [!] Chrome/Chromium missing -> brew install --cask google-chrome"
   else
-    echo "Warning: Chrome/Chromium not found. Install with: sudo apt install -y chromium"
+    echo "  [!] Chrome/Chromium missing -> sudo apt install -y chromium"
   fi
 fi
 
-echo ""
-"${INSTALL_DIR}/${BIN_NAME}" --version
-echo ""
-echo "Add Kintax to your AI agent MCP config:"
-echo '  { "mcpServers": { "kintax": { "command": "kintax", "args": ["mcp"] } } }'
-case ":${PATH}:" in
-  *":${INSTALL_DIR}:"*) ;;
-  *) echo "Note: add ${INSTALL_DIR} to your PATH (export PATH=\"${INSTALL_DIR}:\$PATH\")." ;;
-esac
+if [ "$NO_SETUP" -eq 0 ] && [ -r /dev/tty ] && [ -w /dev/tty ]; then
+  "${INSTALL_DIR}/${TARGET_BIN}" setup </dev/tty || true
+else
+  echo ""
+  echo "Run 'kintax setup' to auto-register MCP with your AI agents, or add:"
+  echo '  { "mcpServers": { "kintax": { "command": "kintax", "args": ["mcp"] } } }'
+fi

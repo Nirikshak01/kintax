@@ -208,9 +208,9 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
             </div>
 
             {/* Dark Ink Copyable Install Pill */}
-            <div className="mt-8 w-full max-w-[780px]">
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#141413]/15 bg-[#141413] px-4 py-2.5 text-[#F7F5F0] shadow-sm">
-                <div className="flex min-w-0 items-center gap-2.5 overflow-x-auto">
+            <div className="mt-8 flex w-full justify-center">
+              <div className="flex w-fit max-w-full items-center justify-between gap-3 rounded-2xl border border-[#141413]/15 bg-[#141413] px-4 py-2.5 text-[#F7F5F0] shadow-sm">
+                <div className="flex min-w-0 items-center gap-2.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   <Terminal
                     className="h-4 w-4 shrink-0 text-[#D97757]"
                     aria-hidden="true"

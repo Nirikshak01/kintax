@@ -40,21 +40,28 @@ jobs:
       - name: Cross-compile binaries
         run: |
           mkdir -p release-artifacts
-          for target in "linux amd64" "linux arm64" "darwin amd64" "darwin arm64"; do
+          for target in "linux amd64" "linux arm64" "darwin amd64" "darwin arm64" "windows amd64" "windows arm64"; do
             set -- $target
             os=$1
             arch=$2
             echo "Building kintax_${os}_${arch}..."
-            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags="-s -w" -o release-artifacts/kintax ./cmd/kintax
-            tar -czf "release-artifacts/kintax_${os}_${arch}.tar.gz" -C release-artifacts kintax
-            rm -f release-artifacts/kintax
+            if [ "$os" = "windows" ]; then
+              CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags="-s -w" -o release-artifacts/kintax.exe ./cmd/kintax
+              (cd release-artifacts && zip -q "kintax_${os}_${arch}.zip" kintax.exe)
+              rm -f release-artifacts/kintax.exe
+            else
+              CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags="-s -w" -o release-artifacts/kintax ./cmd/kintax
+              tar -czf "release-artifacts/kintax_${os}_${arch}.tar.gz" -C release-artifacts kintax
+              rm -f release-artifacts/kintax
+            fi
           done
-          (cd release-artifacts && sha256sum *.tar.gz > checksums.txt)
+          (cd release-artifacts && sha256sum *.tar.gz *.zip > checksums.txt)
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
             release-artifacts/*.tar.gz
+            release-artifacts/*.zip
             release-artifacts/checksums.txt
           generate_release_notes: true

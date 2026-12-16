@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ArrowRight, BookOpen, Cpu, Film, Layers, Terminal } from "lucide-react";
-import { CopyButton } from "./AgentLogos";
+import { AGENT_LOGOS, CopyButton } from "./AgentLogos";
 import { SiteFooter } from "./SiteFooter";
 import { SiteNavbar, type SiteRoute } from "./SiteNavbar";
 
@@ -158,6 +158,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
   onNavigate,
 }) => {
   const [activeAgent, setActiveAgent] = useState<AgentTabId>("agy");
+  const [installPlatform, setInstallPlatform] = useState<"unix" | "windows">("unix");
 
   useEffect(() => {
     if (!initialSection) return;
@@ -167,8 +168,14 @@ export const DocsView: React.FC<DocsViewProps> = ({
     }
   }, [initialSection]);
 
-  const installSnippet = `curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh | sh
+  const unixInstallSnippet = `curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh | sh
 kintax --version`;
+
+  const windowsInstallSnippet = `irm https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.ps1 | iex
+kintax --version`;
+
+  const activeInstallSnippet =
+    installPlatform === "unix" ? unixInstallSnippet : windowsInstallSnippet;
 
   const skillLoadSnippet = `# Load SKILL.md + compact OpenUI prompt into any agent session:
 kintax schema --sfx-summary
@@ -272,17 +279,52 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
                 1. Quick Install
               </h2>
               <p className="text-sm leading-relaxed text-[#6B6860]">
-                Install the Kintax CLI and MCP server on macOS or Linux, then
-                confirm your installation:
+                Install the Kintax CLI and MCP server on macOS, Linux, or Windows,
+                then confirm your installation:
               </p>
+
+              <div
+                role="tablist"
+                aria-label="Install platform"
+                className="inline-flex w-fit flex-wrap gap-1.5 rounded-xl border border-[#141413]/10 bg-[#EFECE4] p-1.5"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={installPlatform === "unix"}
+                  onClick={() => setInstallPlatform("unix")}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    installPlatform === "unix"
+                      ? "bg-[#141413] text-[#F7F5F0]"
+                      : "text-[#6B6860] hover:text-[#141413]"
+                  }`}
+                >
+                  Linux / macOS / Git Bash
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={installPlatform === "windows"}
+                  onClick={() => setInstallPlatform("windows")}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    installPlatform === "windows"
+                      ? "bg-[#141413] text-[#F7F5F0]"
+                      : "text-[#6B6860] hover:text-[#141413]"
+                  }`}
+                >
+                  Windows (PowerShell)
+                </button>
+              </div>
 
               <div className="overflow-hidden rounded-2xl border border-[#141413]/15 bg-[#141413] text-[#F7F5F0]">
                 <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
-                  <span className="font-mono text-xs text-[#A8A39A]">shell</span>
-                  <CopyButton text={installSnippet} tone="dark" />
+                  <span className="font-mono text-xs text-[#A8A39A]">
+                    {installPlatform === "unix" ? "shell" : "powershell"}
+                  </span>
+                  <CopyButton text={activeInstallSnippet} tone="dark" />
                 </div>
                 <pre className="overflow-x-auto p-4 font-mono text-xs sm:text-[13px] leading-relaxed">
-                  <code>{installSnippet}</code>
+                  <code>{activeInstallSnippet}</code>
                 </pre>
               </div>
             </section>
@@ -312,6 +354,7 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
               >
                 {(Object.keys(AGENT_MCP_CONFIGS) as AgentTabId[]).map((id) => {
                   const active = activeAgent === id;
+                  const logo = AGENT_LOGOS.find((a) => a.id === id);
                   return (
                     <button
                       key={id}
@@ -319,13 +362,21 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
                       role="tab"
                       aria-selected={active}
                       onClick={() => setActiveAgent(id)}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                         active
                           ? "bg-[#141413] text-[#F7F5F0]"
                           : "text-[#6B6860] hover:text-[#141413]"
                       }`}
                     >
-                      {AGENT_MCP_CONFIGS[id].label}
+                      {logo && (
+                        <img
+                          src={logo.logoSrc}
+                          alt=""
+                          aria-hidden="true"
+                          className="w-4 h-4 object-contain rounded-[3px] shrink-0"
+                        />
+                      )}
+                      <span>{AGENT_MCP_CONFIGS[id].label}</span>
                     </button>
                   );
                 })}

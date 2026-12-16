@@ -13,7 +13,7 @@ import (
 	"github.com/Nirikshak01/kintax/internal/voice"
 )
 
-const version = "2.0.0"
+const version = "2.0.1"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -46,6 +46,8 @@ func main() {
 		err = runTranscribe(args)
 	case "mcp":
 		err = runMCP()
+	case "setup":
+		err = runSetup(args)
 	default:
 		printUsage()
 		err = fmt.Errorf("unknown subcommand %q", subcmd)
@@ -72,6 +74,7 @@ Commands:
   voiceover   Generate Edge-TTS narration + word-level timestamps
   transcribe  Transcribe audio/video with Whisper word-level timestamps
   cache       Inspect or clean ~/.kintax/cache (status | clean)
+  setup       Verify environment & register kintax MCP with AI agents
   version     Print kintax version`)
 }
 
