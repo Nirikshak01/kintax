@@ -4,7 +4,7 @@
 
 Built for the **Burn The Chat OpenUI Buildathon**.
 
-> **Live Studio:** `https://kintax.pages.dev` (deployment preview: `https://aa01b09a.kintax.pages.dev`)  
+> **Live Studio:** `https://kintax.pages.dev`
 > **Demo Reel:** `[Add demo GIF / MP4 preview here]`
 
 ---
