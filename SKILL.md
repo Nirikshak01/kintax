@@ -102,3 +102,20 @@ Use tags from your resolved JSON audio manifest (300+ SFX / 20+ BGM catalog). St
 - Write concrete, photogenic Unsplash search queries (3–6 descriptive nouns/adjectives, e.g. `"minimalist ceramic studio travertine desk"`, `"brushed titanium audio dial macro"`).
 - Avoid generic single words like `"office"` or `"tech"`.
 - Pick matching shapes: `"polaroid"` with subtle `tilt=-2.5` for editorial warmth, `"cutout"` with `float=true` for product silhouettes, `"card"` + `kenBurns=true` for macro grids.
+
+---
+
+## MCP Tools, Audio Manifest & Cache Hygiene
+
+When running via `kintax mcp`, use the 6 MCP tools in order instead of guessing component props or asset filenames:
+
+1. **`kintax_schema`** — Call first to load the compact OpenUI Lang v2 specification and available SFX/BGM categories.
+2. **`kintax_assets`** — Query `kind` (`sfx` | `bgm` | `icons` | `vectors` | `textures` | `voices`) + `query` to discover exact catalog IDs (e.g. `whoosh_fast_air`, `dsp_bubble_pop`, `digital_lemonade`, `lucide:sparkles`). Never invent unverified asset filenames.
+3. **`kintax_voiceover`** — Synthesize Edge-TTS narration (`text`, optional `voice` such as `en-US-AndrewMultilingualNeural` or `hi-IN-MadhurNeural`) or transcribe an existing clip (`media_path` via Whisper). Paste the returned `subtitle_cues` directly into `SubtitleTrack(style="karaoke", cues=[...])` and pass `audio_path` as `voiceover_path` to `kintax_render`.
+4. **`kintax_validate`** — Compile `.oui` source and verify `errors.length === 0`.
+5. **`kintax_inspect`** — Render the 8-frame `4x2` contact sheet JPEG (returned as both a file path and base64 `image/jpeg` block) to visually verify typography, layout reflow, and safe zones before full export.
+6. **`kintax_render`** — Export the final MP4 (`16:9`, `9:16`, or `1:1`) with mixed SFX, BGM, and optional `voiceover_path`.
+
+### Zero-Disk Piping & Cache Cleanup
+- All video frames are piped directly from Chromium CDP to FFmpeg `stdin` (`0` temporary frame images on disk).
+- Downloaded catalog SFX/BGM/icons are lazily cached in `~/.kintax/cache`. Pass `clean_cache: true` to `kintax_render` (or run `kintax cache clean`) after delivery to reclaim disk space.

@@ -1,0 +1,529 @@
+package mcp
+
+import (
+	"bufio"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/Nirikshak01/kintax/internal/assets"
+	embedassets "github.com/Nirikshak01/kintax/internal/embed"
+	"github.com/Nirikshak01/kintax/internal/render"
+	"github.com/Nirikshak01/kintax/internal/voice"
+)
+
+const (
+	protocolVersion = "2024-11-05"
+	skillURI        = "kintax://skill"
+)
+
+type rpcRequest struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id,omitempty"`
+	Method  string          `json:"method"`
+	Params  json.RawMessage `json:"params,omitempty"`
+}
+
+type rpcResponse struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id,omitempty"`
+	Result  any             `json:"result,omitempty"`
+	Error   *rpcError       `json:"error,omitempty"`
+}
+
+type rpcError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+type contentBlock struct {
+	Type     string `json:"type"`
+	Text     string `json:"text,omitempty"`
+	Data     string `json:"data,omitempty"`
+	MimeType string `json:"mimeType,omitempty"`
+}
+
+type toolCallResult struct {
+	Content []contentBlock `json:"content"`
+	IsError bool           `json:"isError,omitempty"`
+}
+
+// Server implements a JSON-RPC 2.0 stdio MCP server exposing all 6 Kintax tools
+// and the kintax://skill resource. All diagnostics log strictly to stderr.
+type Server struct {
+	engine *render.Engine
+	assets *assets.Manager
+}
+
+// NewServer initializes the MCP server with a warm asset manager and lazy render engine.
+func NewServer() (*Server, error) {
+	mgr, err := assets.NewManager("", nil)
+	if err != nil {
+		return nil, err
+	}
+	return &Server{
+		assets: mgr,
+	}, nil
+}
+
+// Close cleans up any open headless browser / HTTP server.
+func (s *Server) Close() {
+	if s.engine != nil {
+		s.engine.Close()
+		s.engine = nil
+	}
+}
+
+func (s *Server) ensureEngine() (*render.Engine, error) {
+	if s.engine != nil {
+		return s.engine, nil
+	}
+	eng, err := render.NewEngine()
+	if err != nil {
+		return nil, err
+	}
+	s.engine = eng
+	return eng, nil
+}
+
+// ServeStdio reads JSON-RPC 2.0 requests from in and writes responses to out.
+func (s *Server) ServeStdio(in io.Reader, out io.Writer) error {
+	scanner := bufio.NewScanner(in)
+	scanner.Buffer(make([]byte, 64*1024), 16*1024*1024)
+	enc := json.NewEncoder(out)
+
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			continue
+		}
+
+		var req rpcRequest
+		if err := json.Unmarshal([]byte(line), &req); err != nil {
+			_ = enc.Encode(rpcResponse{
+				JSONRPC: "2.0",
+				Error:   &rpcError{Code: -32700, Message: "parse error: " + err.Error()},
+			})
+			continue
+		}
+
+		// Notifications have no id and expect no response.
+		if len(req.ID) == 0 || string(req.ID) == "null" {
+			continue
+		}
+
+		resp := s.handleRequest(req)
+		if err := enc.Encode(resp); err != nil {
+			fmt.Fprintf(os.Stderr, "kintax mcp write error: %v\n", err)
+			return err
+		}
+	}
+
+	if err := scanner.Err(); err != nil {
+		return fmt.Errorf("stdin read error: %w", err)
+	}
+	return nil
+}
+
+func (s *Server) handleRequest(req rpcRequest) rpcResponse {
+	switch req.Method {
+	case "initialize":
+		return rpcResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Result: map[string]any{
+				"protocolVersion": protocolVersion,
+				"capabilities": map[string]any{
+					"tools":     map[string]any{},
+					"resources": map[string]any{},
+				},
+				"serverInfo": map[string]any{
+					"name":    "kintax",
+					"version": "2.0.0",
+				},
+			},
+		}
+
+	case "ping":
+		return rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{}}
+
+	case "resources/list":
+		return rpcResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Result: map[string]any{
+				"resources": []map[string]any{
+					{
+						"uri":         skillURI,
+						"name":        "Kintax Motion Director Skill (SKILL.md)",
+						"description": "Motion choreography, pacing, layout cadence, and self-QA rules for Kintax v2.",
+						"mimeType":    "text/markdown",
+					},
+				},
+			},
+		}
+
+	case "resources/read":
+		var params struct {
+			URI string `json:"uri"`
+		}
+		_ = json.Unmarshal(req.Params, &params)
+		if params.URI != skillURI {
+			return rpcResponse{
+				JSONRPC: "2.0",
+				ID:      req.ID,
+				Error:   &rpcError{Code: -32602, Message: fmt.Sprintf("unknown resource URI %q", params.URI)},
+			}
+		}
+		return rpcResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Result: map[string]any{
+				"contents": []map[string]any{
+					{
+						"uri":      skillURI,
+						"mimeType": "text/markdown",
+						"text":     string(embedassets.SkillMarkdown),
+					},
+				},
+			},
+		}
+
+	case "tools/list":
+		return rpcResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Result: map[string]any{
+				"tools": toolDefinitions(),
+			},
+		}
+
+	case "tools/call":
+		var params struct {
+			Name      string          `json:"name"`
+			Arguments json.RawMessage `json:"arguments"`
+		}
+		if err := json.Unmarshal(req.Params, &params); err != nil {
+			return rpcResponse{
+				JSONRPC: "2.0",
+				ID:      req.ID,
+				Error:   &rpcError{Code: -32602, Message: "invalid tools/call params"},
+			}
+		}
+		res := s.callTool(params.Name, params.Arguments)
+		return rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: res}
+
+	default:
+		return rpcResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Error:   &rpcError{Code: -32601, Message: fmt.Sprintf("method %q not found", req.Method)},
+		}
+	}
+}
+
+func (s *Server) callTool(name string, rawArgs json.RawMessage) toolCallResult {
+	switch name {
+	case "kintax_schema":
+		return toolCallResult{
+			Content: []contentBlock{{
+				Type: "text",
+				Text: BuildSchemaPrompt(s.assets.Manifest),
+			}},
+		}
+
+	case "kintax_assets":
+		var args struct {
+			Kind  string `json:"kind"`
+			Query string `json:"query"`
+			Limit int    `json:"limit"`
+		}
+		_ = json.Unmarshal(rawArgs, &args)
+		results := s.assets.Search(args.Query, args.Kind)
+		if args.Limit > 0 && args.Limit < len(results) {
+			results = results[:args.Limit]
+		}
+		b, _ := json.MarshalIndent(results, "", "  ")
+		return toolCallResult{
+			Content: []contentBlock{{Type: "text", Text: string(b)}},
+		}
+
+	case "kintax_voiceover":
+		var args struct {
+			Text       string `json:"text"`
+			Voice      string `json:"voice"`
+			OutputPath string `json:"output_path"`
+			MediaPath  string `json:"media_path"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errResult(err)
+		}
+		var res *voice.VoiceoverResult
+		var err error
+		if strings.TrimSpace(args.MediaPath) != "" {
+			res, err = voice.Transcribe(args.MediaPath)
+		} else {
+			res, err = voice.Synthesize(args.Text, args.Voice, args.OutputPath)
+		}
+		if err != nil {
+			return errResult(err)
+		}
+		b, _ := json.MarshalIndent(res, "", "  ")
+		return toolCallResult{
+			Content: []contentBlock{{Type: "text", Text: string(b)}},
+		}
+
+	case "kintax_validate":
+		var args struct {
+			OuiSource string `json:"ouiSource"`
+			FilePath  string `json:"filePath"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errResult(err)
+		}
+		src, err := resolveOuiInput(args.OuiSource, args.FilePath)
+		if err != nil {
+			return errResult(err)
+		}
+		eng, err := s.ensureEngine()
+		if err != nil {
+			return errResult(err)
+		}
+		res, err := eng.Validate(src)
+		if err != nil {
+			return errResult(err)
+		}
+		b, _ := json.MarshalIndent(res, "", "  ")
+		return toolCallResult{
+			Content: []contentBlock{{Type: "text", Text: string(b)}},
+			IsError: !res.Valid,
+		}
+
+	case "kintax_inspect":
+		var args struct {
+			OuiSource  string            `json:"ouiSource"`
+			FilePath   string            `json:"filePath"`
+			Aspect     string            `json:"aspect"`
+			Frames     int               `json:"frames"`
+			OutputPath string            `json:"outputPath"`
+			AssetMap   map[string]string `json:"assetMap"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errResult(err)
+		}
+		src, err := resolveOuiInput(args.OuiSource, args.FilePath)
+		if err != nil {
+			return errResult(err)
+		}
+		eng, err := s.ensureEngine()
+		if err != nil {
+			return errResult(err)
+		}
+		res, err := eng.Inspect(render.InspectOptions{
+			OuiSource: src,
+			Aspect:    args.Aspect,
+			Frames:    args.Frames,
+			AssetMap:  args.AssetMap,
+		})
+		if err != nil {
+			return errResult(err)
+		}
+
+		outPath := strings.TrimSpace(args.OutputPath)
+		if outPath == "" {
+			outPath = filepath.Join(s.assets.CacheDir, "inspect", fmt.Sprintf("sheet_%d.jpg", time.Now().UnixMilli()))
+		}
+		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err == nil {
+			_ = os.WriteFile(outPath, res.SheetJPEG, 0o644)
+		}
+
+		summary, _ := json.MarshalIndent(map[string]any{
+			"outputPath": outPath,
+			"timestamps": res.Timestamps,
+			"width":      res.Width,
+			"height":     res.Height,
+			"duration":   res.Duration,
+			"aspect":     res.Aspect,
+			"theme":      res.Theme,
+			"sceneCount": res.SceneCount,
+			"warnings":   res.Warnings,
+			"errors":     res.Errors,
+		}, "", "  ")
+
+		return toolCallResult{
+			Content: []contentBlock{
+				{Type: "text", Text: string(summary)},
+				{
+					Type:     "image",
+					Data:     base64.StdEncoding.EncodeToString(res.SheetJPEG),
+					MimeType: "image/jpeg",
+				},
+			},
+		}
+
+	case "kintax_render":
+		var args struct {
+			OuiSource     string            `json:"ouiSource"`
+			FilePath      string            `json:"filePath"`
+			OutputPath    string            `json:"outputPath"`
+			Aspect        string            `json:"aspect"`
+			FPS           int               `json:"fps"`
+			VoiceoverPath string            `json:"voiceover_path"`
+			CleanCache    bool              `json:"clean_cache"`
+			AssetMap      map[string]string `json:"assetMap"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errResult(err)
+		}
+		src, err := resolveOuiInput(args.OuiSource, args.FilePath)
+		if err != nil {
+			return errResult(err)
+		}
+		outPath := strings.TrimSpace(args.OutputPath)
+		if outPath == "" {
+			outPath = "kintax_output.mp4"
+		}
+		eng, err := s.ensureEngine()
+		if err != nil {
+			return errResult(err)
+		}
+		res, err := eng.Render(render.RenderOptions{
+			OuiSource:     src,
+			OutputPath:    outPath,
+			Aspect:        args.Aspect,
+			FPS:           args.FPS,
+			VoiceoverPath: args.VoiceoverPath,
+			AssetMap:      args.AssetMap,
+			CleanCache:    args.CleanCache,
+		})
+		if err != nil {
+			return errResult(err)
+		}
+		summary, _ := json.MarshalIndent(map[string]any{
+			"outputPath":     res.OutputPath,
+			"sizeMB":         float64(res.OutputBytes) / (1024.0 * 1024.0),
+			"duration":       res.Duration,
+			"totalFrames":    res.TotalFrames,
+			"width":          res.Width,
+			"height":         res.Height,
+			"fps":            res.FPS,
+			"audioCuesMixed": res.AudioCuesMixed,
+			"bgmResolved":    res.BGMResolved,
+			"renderTimeMs":   res.RenderTimeMs,
+		}, "", "  ")
+		return toolCallResult{
+			Content: []contentBlock{{Type: "text", Text: string(summary)}},
+		}
+
+	default:
+		return errResult(fmt.Errorf("unknown tool %q", name))
+	}
+}
+
+func resolveOuiInput(ouiSource, filePath string) (string, error) {
+	if strings.TrimSpace(ouiSource) != "" {
+		return ouiSource, nil
+	}
+	if strings.TrimSpace(filePath) != "" {
+		b, err := os.ReadFile(filePath)
+		if err != nil {
+			return "", fmt.Errorf("read %q: %w", filePath, err)
+		}
+		return string(b), nil
+	}
+	return "", fmt.Errorf("either ouiSource or filePath is required")
+}
+
+func errResult(err error) toolCallResult {
+	return toolCallResult{
+		Content: []contentBlock{{Type: "text", Text: err.Error()}},
+		IsError: true,
+	}
+}
+
+func toolDefinitions() []map[string]any {
+	return []map[string]any{
+		{
+			"name":        "kintax_schema",
+			"description": "Returns the compact OpenUI Lang v2 specification, 20-component cheat-sheet, and available SFX/BGM category summaries.",
+			"inputSchema": map[string]any{
+				"type":       "object",
+				"properties": map[string]any{},
+			},
+		},
+		{
+			"name":        "kintax_assets",
+			"description": "Searches Kintax's lazy-cached catalog (SFX, BGM, icons, vectors, textures, TTS voices) returning compact IDs and metadata.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"kind":  map[string]any{"type": "string", "enum": []string{"sfx", "bgm", "icons", "vectors", "textures", "voices"}},
+					"query": map[string]any{"type": "string"},
+					"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 10},
+				},
+			},
+		},
+		{
+			"name":        "kintax_voiceover",
+			"description": "Synthesizes Edge-TTS voiceover MP3 (or transcribes media_path via Whisper) and returns audio_path, duration, and word-timed subtitle_cues for SubtitleTrack.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"text":        map[string]any{"type": "string"},
+					"voice":       map[string]any{"type": "string"},
+					"output_path": map[string]any{"type": "string"},
+					"media_path":  map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			"name":        "kintax_validate",
+			"description": "Compiles and validates an OpenUI Lang v2 script (.oui) in the headless stage, returning errors, warnings, duration, audioCues, and imageAssets.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"ouiSource": map[string]any{"type": "string"},
+					"filePath":  map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			"name":        "kintax_inspect",
+			"description": "Renders an 8-frame 4x2 contact sheet JPEG in RAM and returns both the saved path and base64 image block for visual QA.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"ouiSource":  map[string]any{"type": "string"},
+					"filePath":   map[string]any{"type": "string"},
+					"aspect":     map[string]any{"type": "string", "enum": []string{"16:9", "9:16", "1:1"}},
+					"frames":     map[string]any{"type": "integer", "minimum": 1, "maximum": 16},
+					"outputPath": map[string]any{"type": "string"},
+					"assetMap":   map[string]any{"type": "object"},
+				},
+			},
+		},
+		{
+			"name":        "kintax_render",
+			"description": "Renders an OpenUI Lang v2 script to a 1080p MP4 via zero-disk Chromium CDP -> FFmpeg pipe with mixed SFX, BGM, and optional voiceover.",
+			"inputSchema": map[string]any{
+				"type":     "object",
+				"required": []string{"outputPath"},
+				"properties": map[string]any{
+					"ouiSource":      map[string]any{"type": "string"},
+					"filePath":       map[string]any{"type": "string"},
+					"outputPath":     map[string]any{"type": "string"},
+					"aspect":         map[string]any{"type": "string", "enum": []string{"16:9", "9:16", "1:1"}},
+					"fps":            map[string]any{"type": "integer"},
+					"voiceover_path": map[string]any{"type": "string"},
+					"clean_cache":    map[string]any{"type": "boolean"},
+					"assetMap":       map[string]any{"type": "object"},
+				},
+			},
+		},
+	}
+}

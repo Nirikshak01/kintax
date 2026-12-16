@@ -1,0 +1,120 @@
+root = Video(
+  aspect="16:9",
+  theme="nothing-mono",
+  fps=30,
+  title="KOTO-01 Spec Sheet",
+  bgm="voxel_revolution",
+  bgmVolume=0.30,
+  scenes=[s1, s2, s3]
+)
+
+s1 = Scene(
+  duration=3.5s,
+  transition="cut",
+  sfx="ui_click_001",
+  children=[
+    Camera(motion="pull-out", intensity=0.4),
+    Backdrop(variant="dot-grid"),
+    CenterStack(
+      gap="md",
+      children=[
+        Ticker(
+          items=["KOTO-01", "ANODIZED 6061", "96KHZ DAC", "SIGNAL RED"],
+          variant="ribbon",
+          speed=1.3
+        ),
+        KineticText(
+          "KOTO-01",
+          variant="hero",
+          enter="scramble",
+          duration=1.0s,
+          delay=0.15s
+        ),
+        KineticText(
+          "PRECISION TACTILE AUDIO INTERFACE",
+          variant="eyebrow",
+          enter="fade-blur",
+          delay=0.35s
+        ),
+        Badge("BATCH 01 · SERIALIZED", tone="outline", pulse=true, delay=0.5s)
+      ]
+    )
+  ]
+)
+
+s2 = Scene(
+  duration=3.8s,
+  transition="iris",
+  transitionDuration=500ms,
+  sfx="whoosh_whip_chop",
+  children=[
+    Backdrop(variant="dot-grid"),
+    PosterGrid(
+      columns=2,
+      gap="md",
+      tilt=2,
+      stagger=0.18s,
+      children=[
+        MediaCutout(
+          query="minimalist industrial audio controller hardware",
+          src="/src/assets/images/koto_hardware_device_1797432696458.jpg",
+          alt="KOTO-01 top-down studio chassis",
+          shape="card",
+          frame="border",
+          kenBurns=true,
+          sfx="ui_select_008"
+        ),
+        MediaCutout(
+          query="brushed titanium mechanical dial acoustic grille",
+          src="/src/assets/images/koto_poster_detail_1797432696352.jpg",
+          alt="Brushed titanium rotary encoder detail",
+          shape="card",
+          frame="border",
+          kenBurns=true,
+          sfx="ui_select_008"
+        )
+      ]
+    )
+  ]
+)
+
+s3 = Scene(
+  duration=3.5s,
+  transition="wipe-up",
+  transitionDuration=450ms,
+  sfx="notif_bell_ding",
+  children=[
+    Backdrop(variant="scanlines"),
+    CenterStack(
+      gap="md",
+      children=[
+        Split(
+          ratio="50-50",
+          direction="auto",
+          gap="md",
+          left=[
+            MetricCounter(from=0, to=96, suffix="kHz", label="24-Bit Studio DAC", delay=0.15s)
+          ],
+          right=[
+            MetricCounter(from=0, to=0.4, decimals=1, suffix="ms", label="Roundtrip Latency", delay=0.25s)
+          ]
+        ),
+        SketchAnnotate(
+          shape="box",
+          color="#FF3B30",
+          delay=0.45s,
+          children=[
+            KineticText("Engineered in pure aluminum.", variant="title", enter="mask-rise", delay=0.25s)
+          ]
+        ),
+        Ticker(
+          items=["SHIPPING Q2", "LIMITED RUN", "KOTO LABS"],
+          variant="bar",
+          direction="right",
+          speed=1.0,
+          delay=0.4s
+        )
+      ]
+    )
+  ]
+)

@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0.0",
-  "engine": "ugoku",
+  "engine": "kintax",
   "generated_at": "2026-12-14",
-  "cache_dir": "~/.ugoku/cache",
+  "cache_dir": "~/.kintax/cache",
   "credits_file": "CREDITS.txt",
   "size_estimates_mb": {
     "starter_pro_pack_compressed_mb": 34.8,

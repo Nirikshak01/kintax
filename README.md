@@ -4,8 +4,8 @@
 
 Built for the **Burn The Chat OpenUI Buildathon**.
 
-> **Live Studio:** `https://kintax.pages.dev`
-> **Demo Reel:** `[Add demo GIF / MP4 preview here]`
+> **Live Studio:** `https://kintax.pages.dev`  
+> **Showcase Examples:** [`examples/editorial-cutout.oui`](./examples/editorial-cutout.oui) (`9:16` & `16:9` auto-reflow) · [`examples/midnight-saas-launch.oui`](./examples/midnight-saas-launch.oui) (`16:9`) · [`examples/koto-01-spec.oui`](./examples/koto-01-spec.oui) (`16:9`)
 
 ---
 

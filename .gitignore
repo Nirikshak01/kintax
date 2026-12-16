@@ -11,3 +11,10 @@ Thumbs.db
 *~
 .vscode/
 .idea/
+internal/embed/webdist/
+internal/embed/assets-manifest.json
+internal/embed/SKILL.md
+/kintax
+demos/
+
+

@@ -1,0 +1,140 @@
+root = Video(
+  aspect="16:9",
+  theme="midnight-saas",
+  fps=30,
+  title="Midnight SaaS Launch",
+  bgm="digital_lemonade",
+  bgmVolume=0.30,
+  subtitles=subs,
+  scenes=[s1, s2, s3]
+)
+
+subs = SubtitleTrack(
+  style="pill",
+  position="bottom",
+  cues=[
+    { text: "Meet deterministic telemetry for modern teams.", start: 0.3s, end: 3.2s, highlight: "deterministic" },
+    { text: "Track revenue velocity with zero frame drops.", start: 3.5s, end: 6.7s, highlight: "revenue velocity" },
+    { text: "Deploy your render pipeline in one command.", start: 7.0s, end: 9.8s, highlight: "one command" }
+  ]
+)
+
+s1 = Scene(
+  duration=3.6s,
+  transition="cut",
+  sfx="impact_sub_boom",
+  children=[
+    Camera(motion="push-in", intensity=0.35, rackBlurFrom=5, rackBlurTo=0),
+    Backdrop(variant="mesh-glow", patternOpacity=0.4),
+    GlowOrb(color="#22D3EE", secondaryColor="#10B981", size="lg", placement="center", intensity=0.55),
+    CenterStack(
+      gap="md",
+      children=[
+        Badge("RELEASE 2.4 · LIVE ENGINE", tone="accent", pulse=true, enter="spring-scale", delay=0.05s),
+        KineticText(
+          "Ship revenue intelligence at 60fps.",
+          variant="hero",
+          highlight="60fps",
+          highlightStyle="glow",
+          enter="fade-blur",
+          delay=0.15s
+        ),
+        MetricCounter(
+          from=0,
+          to=15240,
+          prefix="$",
+          delta="+142% MRR",
+          trendTone="up",
+          label="Monthly Recurring Revenue",
+          delay=0.35s,
+          duration=1.2s,
+          sfx="ui_click_crisp"
+        )
+      ]
+    )
+  ]
+)
+
+s2 = Scene(
+  duration=4.0s,
+  transition="zoom-punch",
+  transitionDuration=450ms,
+  sfx="whoosh_crisp_short",
+  children=[
+    Backdrop(variant="swiss-grid", vignette=true),
+    GlowOrb(color="#10B981", size="md", placement="top-right", intensity=0.35),
+    BentoGrid(
+      columns=2,
+      gap="md",
+      stagger=0.18s,
+      children=[
+        Chart(
+          type="area",
+          title="Revenue Velocity (Q1 - Q4)",
+          data=[
+            { label: "Q1", value: 28 },
+            { label: "Q2", value: 54 },
+            { label: "Q3", value: 89 },
+            { label: "Q4", value: 142 }
+          ],
+          duration=1.2s
+        ),
+        Chart(
+          type="ring",
+          title="SLA Uptime",
+          data=[{ label: "Reliability", value: 99 }],
+          duration=1.1s
+        )
+      ]
+    )
+  ]
+)
+
+s3 = Scene(
+  duration=3.6s,
+  transition="iris",
+  transitionDuration=500ms,
+  sfx="ui_toggle_on",
+  children=[
+    Backdrop(variant="radial-spot"),
+    Split(
+      ratio="40-60",
+      direction="auto",
+      gap="md",
+      left=[
+        CenterStack(
+          gap="sm",
+          align="start",
+          children=[
+            Badge("ZERO CONFIG CLI", tone="success", delay=0.1s),
+            KineticText(
+              "One script. Pixel-exact MP4.",
+              variant="title",
+              align="left",
+              enter="spring-up",
+              delay=0.2s
+            )
+          ]
+        )
+      ],
+      right=[
+        DeviceFrame(
+          device="browser",
+          title="kintax.studio/launch",
+          theme="dark",
+          delay=0.25s,
+          children=[
+            CodeBlock(
+              "const timeline = compileOpenUI(script);\nawait renderHeadless(timeline, { fps: 60 });",
+              language="ts",
+              filename="render.ts",
+              highlightLines=[2],
+              typing=true,
+              duration=1.4s
+            )
+          ]
+        )
+      ]
+    )
+  ]
+)
