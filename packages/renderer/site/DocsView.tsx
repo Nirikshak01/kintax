@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ArrowRight, BookOpen, Cpu, Film, Layers, Terminal } from "lucide-react";
 import { AGENT_LOGOS, CopyButton } from "./AgentLogos";
+import { AnnouncementBanner } from "./AnnouncementBanner";
 import { SiteFooter } from "./SiteFooter";
 import { SiteNavbar, type SiteRoute } from "./SiteNavbar";
 
@@ -203,6 +204,7 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
       className="min-h-screen w-full text-[#141413] kx-pattern-paper"
       style={{ backgroundColor: "#F7F5F0" }}
     >
+      <AnnouncementBanner />
       <SiteNavbar activeRoute="docs" onNavigate={onNavigate} />
 
       <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">

@@ -22,6 +22,7 @@ import { Stage } from "../components/Stage";
 import { StageClockProvider } from "../core/clock";
 import { PRESET_ASSET_MAP, PRESETS } from "../presets";
 import { AgentLogoStrip, CopyButton } from "./AgentLogos";
+import { AnnouncementBanner } from "./AnnouncementBanner";
 import { SiteFooter } from "./SiteFooter";
 import { SiteNavbar, type SiteRoute } from "./SiteNavbar";
 
@@ -153,6 +154,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
       className="min-h-screen w-full text-[#141413] kx-pattern-paper"
       style={{ backgroundColor: "#F7F5F0" }}
     >
+      <AnnouncementBanner />
       <SiteNavbar activeRoute="landing" onNavigate={onNavigate} />
 
       <main>
