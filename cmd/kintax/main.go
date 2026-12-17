@@ -13,7 +13,7 @@ import (
 	"github.com/Nirikshak01/kintax/internal/voice"
 )
 
-const version = "2.0.1"
+const version = "2.5.0"
 
 func main() {
 	if len(os.Args) < 2 {

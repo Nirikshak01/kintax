@@ -144,7 +144,7 @@ func (s *Server) handleRequest(req rpcRequest) rpcResponse {
 				},
 				"serverInfo": map[string]any{
 					"name":    "kintax",
-					"version": "2.0.1",
+					"version": "2.5.0",
 				},
 			},
 		}

@@ -1,0 +1,174 @@
+root = Video(
+  aspect="16:9",
+  theme="katana-crimson",
+  fps=60,
+  title="Katana Kinetic Hype",
+  bgm="hyper-katana-drive",
+  postFx={ bloom: 0.45, grain: 0.14, vignette: 0.4, letterbox: true },
+  scenes=[s1, s2, s3, s4, s5, s6]
+)
+
+s1 = Scene(
+  duration=1.1s,
+  transition="cut",
+  sfx="sub-drop",
+  children=[
+    Camera(motion="whip-zoom", intensity=0.75, shakeAt=0.18s, shakeIntensity=0.6, shakeDuration=0.28s),
+    Backdrop(variant="perspective-grid"),
+    CenterStack(
+      gap="sm",
+      children=[
+        Badge("KINTAX V2.5 · KINETIC ENGINE", tone="accent", pulse=true, delay=0.04s),
+        KineticText(
+          "KATANA VELOCITY",
+          variant="poster-slam",
+          enter="stretch-x",
+          viewfinder=true,
+          bloom=true,
+          delay=0.08s
+        )
+      ]
+    )
+  ]
+)
+
+s2 = Scene(
+  duration=1.8s,
+  transition="flash-slam",
+  transitionDuration=220ms,
+  flashColor="#FF2A3B",
+  sfx="riser-hit",
+  children=[
+    Camera(motion="push-in", intensity=0.5, shakeAt=0.12s, shakeIntensity=0.55, shakeDuration=0.22s),
+    Backdrop(variant="bokeh-particles"),
+    CenterStack(
+      gap="md",
+      children=[
+        ChatBubble(
+          prompt="One prompt.",
+          reply="Directing 6 scenes at 60fps.",
+          sender="Director",
+          assistant="Kintax v2.5",
+          typing=true,
+          bubbleTheme="dark",
+          delay=0.08s
+        )
+      ]
+    )
+  ]
+)
+
+s3 = Scene(
+  duration=2.0s,
+  transition="whip-left",
+  transitionDuration=240ms,
+  sfx="whoosh-tech",
+  children=[
+    Backdrop(variant="spotlight-sweep"),
+    CenterStack(
+      gap="md",
+      children=[
+        KineticText(
+          "ZERO KEYFRAMES",
+          variant="outline-stroke",
+          enter="slam-blur",
+          bloom=true,
+          delay=0.05s
+        ),
+        NodeFlow(
+          nodes=[
+            { label: "Agent", sublabel: "Prompt", icon: "spark" },
+            { label: "MCP", sublabel: "Validate", icon: "zap" },
+            { label: "OpenUI", sublabel: ".oui AST", icon: "code" },
+            { label: "FFmpeg", sublabel: "1080p MP4", icon: "layers" }
+          ],
+          beamStyle="pulse",
+          delay=0.15s
+        )
+      ]
+    )
+  ]
+)
+
+s4 = Scene(
+  duration=2.1s,
+  transition="whip-up",
+  transitionDuration=240ms,
+  sfx="click-confirm",
+  children=[
+    Backdrop(variant="perspective-grid"),
+    CenterStack(
+      gap="md",
+      children=[
+        TimelineUI(
+          title="KATANA MASTER BUS",
+          playheadSpeed=1.4,
+          tracks=[
+            { label: "Camera Shake", start: 0.05, end: 0.85, keyframes: [0.15, 0.45, 0.78] },
+            { label: "Whip Motion", start: 0.2, end: 0.95, keyframes: [0.25, 0.65] }
+          ],
+          delay=0.08s
+        )
+      ]
+    ),
+    CursorClick(
+      from="bottom-right",
+      to="center",
+      clickAt=0.75s,
+      style="crosshair",
+      label="Lock Beat",
+      delay=0.1s,
+      sfx="pop-crisp"
+    )
+  ]
+)
+
+s5 = Scene(
+  duration=1.9s,
+  transition="shutter-slice",
+  transitionDuration=280ms,
+  sfx="servo-whir",
+  children=[
+    Backdrop(variant="bokeh-particles"),
+    BentoGrid(
+      columns=2,
+      gap="md",
+      stagger=0.1s,
+      children=[
+        VectorStage(preset="bezier-editor", speed=1.4, label="EASING CURVE", enter="flip-3d"),
+        VectorStage(preset="starburst", speed=1.3, label="IMPACT CORE", enter="spring-scale")
+      ]
+    )
+  ]
+)
+
+s6 = Scene(
+  duration=1.4s,
+  transition="flash-slam",
+  transitionDuration=220ms,
+  flashColor="#FF2A3B",
+  sfx="bass-drop",
+  children=[
+    Camera(motion="pull-out", intensity=0.6, shakeAt=0.12s, shakeIntensity=0.6, shakeDuration=0.25s),
+    Backdrop(variant="flash-strobe"),
+    CenterStack(
+      gap="sm",
+      children=[
+        KineticText(
+          "SHIP FASTER",
+          variant="poster-slam",
+          enter="slam-blur",
+          viewfinder=true,
+          bloom=true,
+          delay=0.05s
+        ),
+        Ticker(
+          items=["60FPS", "DETERMINISTIC", "ZERO DISK", "OPENUI V2.5"],
+          variant="ribbon",
+          speed=1.5,
+          delay=0.15s
+        )
+      ]
+    )
+  ]
+)

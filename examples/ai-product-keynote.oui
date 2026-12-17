@@ -1,0 +1,171 @@
+root = Video(
+  aspect="16:9",
+  theme="apple-keynote",
+  fps=30,
+  title="AI Product Keynote",
+  bgm="titanium-keynote-pad",
+  postFx={ bloom: 0.25, vignette: 0.25, grain: 0.02 },
+  scenes=[s1, s2, s3, s4, s5]
+)
+
+s1 = Scene(
+  duration=2.8s,
+  transition="cut",
+  sfx="chime-warm",
+  children=[
+    Camera(motion="push-in", intensity=0.35, rackBlurFrom=6, rackBlurTo=0),
+    Backdrop(variant="radial-spot"),
+    GlowOrb(color="#0A84FF", secondaryColor="#BF5AF2", size="lg", placement="center", intensity=0.45),
+    CenterStack(
+      gap="md",
+      children=[
+        Badge("KEYNOTE · PRO ENGINE", tone="accent", delay=0.05s),
+        KineticText(
+          "Intelligence in every frame.",
+          variant="hero",
+          highlight="every frame",
+          highlightStyle="glow",
+          enter="mask-rise",
+          delay=0.15s
+        ),
+        KineticText(
+          "Pure titanium precision powered by deterministic f(t).",
+          variant="subtitle",
+          enter="fade-blur",
+          delay=0.4s
+        )
+      ]
+    )
+  ]
+)
+
+s2 = Scene(
+  duration=3.2s,
+  transition="split-curtain",
+  transitionDuration=450ms,
+  sfx="whoosh-soft",
+  children=[
+    Camera(motion="static", rackBlurFrom=4, rackBlurTo=0),
+    Backdrop(variant="mesh-glow", patternOpacity=0.3),
+    CenterStack(
+      gap="sm",
+      children=[
+        Badge("WORKFLOW COMPARISON", tone="neutral", delay=0.05s),
+        CompareSplit(
+          leftLabel="Manual Keyframes",
+          rightLabel="OpenUI Lang",
+          sweepFrom=0.22,
+          sweepTo=0.82,
+          left=[
+            MetricCounter(from=0, to=420, suffix=" lines", label="Fragile Timing Math")
+          ],
+          right=[
+            MetricCounter(from=0, to=18, suffix=" lines", label="Semantic Motion Script")
+          ]
+        )
+      ]
+    )
+  ]
+)
+
+s3 = Scene(
+  duration=3.0s,
+  transition="morph-blur",
+  transitionDuration=450ms,
+  sfx="whoosh-tech",
+  children=[
+    Camera(motion="ken-burns", intensity=0.3, rackBlurFrom=3, rackBlurTo=0),
+    Backdrop(variant="bokeh-particles", patternOpacity=0.35),
+    Split(
+      ratio="50-50",
+      direction="auto",
+      gap="md",
+      left=[
+        VectorStage(preset="wireframe-cube", speed=1.1, label="CSS 3D GEOMETRY", enter="spring-scale", delay=0.1s)
+      ],
+      right=[
+        CenterStack(
+          gap="sm",
+          align="start",
+          children=[
+            Badge("ZERO WEBGL", tone="accent", delay=0.15s),
+            KineticText(
+              "Hardware-crisp at any scale.",
+              variant="title",
+              align="left",
+              enter="spring-up",
+              delay=0.25s
+            ),
+            AudioWave(
+              style="oscilloscope",
+              bars=24,
+              intensity=0.8,
+              label="ACOUSTIC SYNC ENGINE",
+              delay=0.35s
+            )
+          ]
+        )
+      ]
+    )
+  ]
+)
+
+s4 = Scene(
+  duration=3.2s,
+  transition="iris",
+  transitionDuration=450ms,
+  sfx="click-confirm",
+  children=[
+    Camera(motion="push-in", intensity=0.25, rackBlurFrom=4, rackBlurTo=0),
+    Backdrop(variant="swiss-grid", patternOpacity=0.22),
+    DeviceFrame(
+      device="browser",
+      title="kintax.studio/render",
+      theme="dark",
+      delay=0.12s,
+      children=[
+        CodeBlock(
+          'root = Video(aspect="16:9", theme="apple-keynote")
+s1 = Scene(duration=3s, transition="split-curtain")',
+          language="ts",
+          filename="keynote.oui",
+          highlightLines=[1, 2],
+          typing=true,
+          duration=1.4s
+        )
+      ]
+    ),
+    CursorClick(
+      from="bottom-right",
+      to="center-right",
+      clickAt=1.1s,
+      style="pointer",
+      label="Export 60fps",
+      delay=0.2s,
+      sfx="pop-crisp"
+    )
+  ]
+)
+
+s5 = Scene(
+  duration=2.6s,
+  transition="fade",
+  transitionDuration=400ms,
+  sfx="chime-warm",
+  children=[
+    Backdrop(variant="radial-spot"),
+    CenterStack(
+      gap="md",
+      children=[
+        KineticText("Kintax v2.5", variant="hero", enter="spring-scale", delay=0.1s),
+        AudioWave(
+          style="radial",
+          bars=28,
+          intensity=0.75,
+          label="READY FOR PRODUCTION",
+          delay=0.25s
+        )
+      ]
+    )
+  ]
+)
