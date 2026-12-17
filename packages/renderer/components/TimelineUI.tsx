@@ -1,0 +1,283 @@
+import React from "react";
+import type { CSSProperties } from "react";
+import type { TimelineUINode } from "../../lang/types";
+import {
+  clamp,
+  enterStyleToCss,
+  getEnterStyle,
+} from "../core/physics";
+import { useSceneTime } from "./context";
+
+export function computeTimelinePlayhead(
+  localT: number,
+  delay: number,
+  playheadSpeed: number
+): number {
+  const elapsed = Math.max(0, localT - delay);
+  return Number(clamp((elapsed * 0.24 * Math.max(0.1, playheadSpeed)) % 1, 0, 1).toFixed(4));
+}
+
+const TRACK_PALETTE = [
+  "var(--kx-accent)",
+  "var(--kx-secondary)",
+  "#38BDF8",
+  "#A855F7",
+];
+
+export const TimelineUIView: React.FC<{ node: TimelineUINode }> = ({ node }) => {
+  const { localT, parentDelay, aspect } = useSceneTime();
+  const effectiveDelay = parentDelay + node.delay;
+  const enterCss = enterStyleToCss(
+    getEnterStyle(node.enter, localT, effectiveDelay, node.duration)
+  );
+
+  const isPortrait = aspect === "9:16";
+  const playheadRatio = computeTimelinePlayhead(
+    localT,
+    effectiveDelay,
+    node.playheadSpeed
+  );
+  const playheadPct = (playheadRatio * 100).toFixed(2);
+  const timecodeSec = (playheadRatio * 8).toFixed(2).padStart(5, "0");
+  const ticks = ["00:00", "00:02", "00:04", "00:06", "00:08"];
+
+  const panelStyle: CSSProperties = {
+    width: "100%",
+    maxWidth: isPortrait ? "92cqw" : "82cqw",
+    backgroundColor: "var(--kx-bg-elevated)",
+    border: "1px solid var(--kx-surface-border)",
+    borderRadius: "var(--kx-radius-card)",
+    boxShadow: "var(--kx-shadow-elevated)",
+    overflow: "hidden",
+    ...enterCss,
+  };
+
+  return (
+    <div
+      data-component="TimelineUI"
+      data-playhead={playheadRatio}
+      style={panelStyle}
+    >
+      {/* Header Bar */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "1.1cqmin 1.8cqmin",
+          borderBottom: "1px solid var(--kx-surface-border)",
+          backgroundColor: "var(--kx-surface)",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "0.9cqmin" }}>
+          <span
+            style={{
+              width: "0.9cqmin",
+              height: "0.9cqmin",
+              borderRadius: "999px",
+              backgroundColor: "var(--kx-accent)",
+              boxShadow: "0 0 0.8cqmin var(--kx-accent)",
+            }}
+          />
+          <span
+            style={{
+              fontFamily: "var(--kx-font-mono)",
+              fontSize: "var(--kx-text-caption)",
+              fontWeight: 700,
+              letterSpacing: "0.08em",
+              textTransform: "uppercase",
+              color: "var(--kx-ink)",
+            }}
+          >
+            {node.title ?? "KEYFRAME TIMELINE"}
+          </span>
+        </div>
+
+        <span
+          style={{
+            fontFamily: "var(--kx-font-mono)",
+            fontSize: "var(--kx-text-caption)",
+            fontVariantNumeric: "tabular-nums",
+            color: "var(--kx-accent)",
+            fontWeight: 700,
+          }}
+        >
+          00:{timecodeSec}
+        </span>
+      </div>
+
+      {/* Ruler + Tracks Body */}
+      <div style={{ position: "relative", padding: "1.4cqmin 1.8cqmin 1.8cqmin" }}>
+        {/* Timecode Ruler */}
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: isPortrait ? "24cqw 1fr" : "18cqw 1fr",
+            alignItems: "center",
+            marginBottom: "1.1cqmin",
+          }}
+        >
+          <span
+            style={{
+              fontFamily: "var(--kx-font-mono)",
+              fontSize: "clamp(2px, 1.15cqmin, 14px)",
+              color: "var(--kx-muted)",
+              textTransform: "uppercase",
+            }}
+          >
+            LAYERS
+          </span>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              fontFamily: "var(--kx-font-mono)",
+              fontSize: "clamp(2px, 1.15cqmin, 14px)",
+              color: "var(--kx-muted)",
+              borderBottom: "1px solid var(--kx-surface-border)",
+              paddingBottom: "0.45cqmin",
+            }}
+          >
+            {ticks.map((tk) => (
+              <span key={tk}>{tk}</span>
+            ))}
+          </div>
+        </div>
+
+        {/* Tracks List */}
+        <div
+          style={{
+            position: "relative",
+            display: "flex",
+            flexDirection: "column",
+            gap: "0.95cqmin",
+          }}
+        >
+          {node.tracks.map((track, idx) => {
+            const trackDelay = effectiveDelay + 0.08 + idx * 0.08;
+            const slideCss = enterStyleToCss(
+              getEnterStyle("slide-right", localT, trackDelay, 0.42)
+            );
+            const barColor =
+              track.color ?? TRACK_PALETTE[idx % TRACK_PALETTE.length];
+            const leftPct = (track.start * 100).toFixed(2);
+            const widthPct = Math.max(6, (track.end - track.start) * 100).toFixed(2);
+
+            return (
+              <div
+                key={`${track.label}-${idx}`}
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: isPortrait ? "24cqw 1fr" : "18cqw 1fr",
+                  alignItems: "center",
+                  ...slideCss,
+                }}
+              >
+                <div
+                  style={{
+                    fontFamily: "var(--kx-font-mono)",
+                    fontSize: "var(--kx-text-caption)",
+                    fontWeight: 600,
+                    color: "var(--kx-ink)",
+                    paddingRight: "1cqmin",
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    textAlign: "left",
+                  }}
+                >
+                  {track.label}
+                </div>
+
+                {/* Track Lane */}
+                <div
+                  style={{
+                    position: "relative",
+                    height: "3.4cqmin",
+                    borderRadius: "0.65cqmin",
+                    backgroundColor: "var(--kx-surface)",
+                    border: "1px solid var(--kx-surface-border)",
+                    overflow: "hidden",
+                  }}
+                >
+                  {/* Colored Clip Pill */}
+                  <div
+                    style={{
+                      position: "absolute",
+                      top: "0.35cqmin",
+                      bottom: "0.35cqmin",
+                      left: `${leftPct}%`,
+                      width: `${widthPct}%`,
+                      borderRadius: "0.45cqmin",
+                      backgroundColor: barColor,
+                      opacity: 0.28,
+                      border: `1px solid ${barColor}`,
+                    }}
+                  />
+                  {/* Keyframe Diamonds */}
+                  {track.keyframes.map((kf, kIdx) => {
+                    const hit = playheadRatio >= kf;
+                    return (
+                      <div
+                        key={kIdx}
+                        style={{
+                          position: "absolute",
+                          left: `${(kf * 100).toFixed(2)}%`,
+                          top: "50%",
+                          width: "1.05cqmin",
+                          height: "1.05cqmin",
+                          backgroundColor: hit ? "#FFFFFF" : barColor,
+                          border: `1.5px solid ${barColor}`,
+                          boxShadow: hit ? `0 0 0.8cqmin ${barColor}` : "none",
+                          transform: "translate(-50%, -50%) rotate(45deg)",
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+
+          {/* Glowing Deterministic Vertical Playhead */}
+          <div
+            style={{
+              position: "absolute",
+              left: isPortrait ? "24cqw" : "18cqw",
+              right: 0,
+              top: "-0.7cqmin",
+              bottom: "-0.4cqmin",
+              pointerEvents: "none",
+            }}
+          >
+            <div
+              style={{
+                position: "absolute",
+                left: `${playheadPct}%`,
+                top: 0,
+                bottom: 0,
+                width: "max(1.5px, 0.22cqmin)",
+                backgroundColor: "var(--kx-accent)",
+                boxShadow: "0 0 1.1cqmin var(--kx-accent)",
+                transform: "translateX(-50%)",
+              }}
+            >
+              <div
+                style={{
+                  position: "absolute",
+                  top: "-0.3cqmin",
+                  left: "50%",
+                  width: "1.1cqmin",
+                  height: "1.1cqmin",
+                  borderRadius: "0.2cqmin",
+                  backgroundColor: "var(--kx-accent)",
+                  transform: "translateX(-50%) rotate(45deg)",
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
