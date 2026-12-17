@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { compileOpenUI } from "../lang";
 import { PRESETS } from "./presets";
 
-test("all 3 showcase presets compile with zero errors and zero warnings", () => {
-  assert.equal(PRESETS.length, 3);
+test("all 5 showcase presets compile with zero errors and zero warnings", () => {
+  assert.equal(PRESETS.length, 5);
 
   for (const preset of PRESETS) {
     const tl = compileOpenUI(preset.source);

@@ -435,4 +435,364 @@ s3 = Scene(
   ]
 )`,
   },
+  {
+    id: "katana-kinetic-hype",
+    name: "Katana Kinetic Hype",
+    theme: "katana-crimson",
+    defaultAspect: "16:9",
+    description:
+      "High-velocity brutalist crimson reel with whip directional blur cuts, flash-slam impact shakes, perspective grids, NodeFlow, TimelineUI, and VectorStage.",
+    source: `root = Video(
+  aspect="16:9",
+  theme="katana-crimson",
+  fps=60,
+  title="Katana Kinetic Hype",
+  bgm="hyper-katana-drive",
+  postFx={ bloom: 0.45, grain: 0.14, vignette: 0.4, letterbox: true },
+  scenes=[s1, s2, s3, s4, s5, s6]
+)
+
+s1 = Scene(
+  duration=1.1s,
+  transition="cut",
+  sfx="sub-drop",
+  children=[
+    Camera(motion="whip-zoom", intensity=0.75, shakeAt=0.18s, shakeIntensity=0.6, shakeDuration=0.28s),
+    Backdrop(variant="perspective-grid"),
+    CenterStack(
+      gap="sm",
+      children=[
+        Badge("KINTAX V2.5 · KINETIC ENGINE", tone="accent", pulse=true, delay=0.04s),
+        KineticText(
+          "KATANA VELOCITY",
+          variant="poster-slam",
+          enter="stretch-x",
+          viewfinder=true,
+          bloom=true,
+          delay=0.08s
+        )
+      ]
+    )
+  ]
+)
+
+s2 = Scene(
+  duration=1.8s,
+  transition="flash-slam",
+  transitionDuration=220ms,
+  flashColor="#FF2A3B",
+  sfx="riser-hit",
+  children=[
+    Camera(motion="push-in", intensity=0.5, shakeAt=0.12s, shakeIntensity=0.55, shakeDuration=0.22s),
+    Backdrop(variant="bokeh-particles"),
+    CenterStack(
+      gap="md",
+      children=[
+        ChatBubble(
+          prompt="One prompt.",
+          reply="Directing 6 scenes at 60fps.",
+          sender="Director",
+          assistant="Kintax v2.5",
+          typing=true,
+          bubbleTheme="dark",
+          delay=0.08s
+        )
+      ]
+    )
+  ]
+)
+
+s3 = Scene(
+  duration=2.0s,
+  transition="whip-left",
+  transitionDuration=240ms,
+  sfx="whoosh-tech",
+  children=[
+    Backdrop(variant="spotlight-sweep"),
+    CenterStack(
+      gap="md",
+      children=[
+        KineticText(
+          "ZERO KEYFRAMES",
+          variant="outline-stroke",
+          enter="slam-blur",
+          bloom=true,
+          delay=0.05s
+        ),
+        NodeFlow(
+          nodes=[
+            { label: "Agent", sublabel: "Prompt", icon: "spark" },
+            { label: "MCP", sublabel: "Validate", icon: "zap" },
+            { label: "OpenUI", sublabel: ".oui AST", icon: "code" },
+            { label: "FFmpeg", sublabel: "1080p MP4", icon: "layers" }
+          ],
+          beamStyle="pulse",
+          delay=0.15s
+        )
+      ]
+    )
+  ]
+)
+
+s4 = Scene(
+  duration=2.1s,
+  transition="whip-up",
+  transitionDuration=240ms,
+  sfx="click-confirm",
+  children=[
+    Backdrop(variant="perspective-grid"),
+    CenterStack(
+      gap="md",
+      children=[
+        TimelineUI(
+          title="KATANA MASTER BUS",
+          playheadSpeed=1.4,
+          tracks=[
+            { label: "Camera Shake", start: 0.05, end: 0.85, keyframes: [0.15, 0.45, 0.78] },
+            { label: "Whip Motion", start: 0.2, end: 0.95, keyframes: [0.25, 0.65] }
+          ],
+          delay=0.08s
+        )
+      ]
+    ),
+    CursorClick(
+      from="bottom-right",
+      to="center",
+      clickAt=0.75s,
+      style="crosshair",
+      label="Lock Beat",
+      delay=0.1s,
+      sfx="pop-crisp"
+    )
+  ]
+)
+
+s5 = Scene(
+  duration=1.9s,
+  transition="shutter-slice",
+  transitionDuration=280ms,
+  sfx="servo-whir",
+  children=[
+    Backdrop(variant="bokeh-particles"),
+    BentoGrid(
+      columns=2,
+      gap="md",
+      stagger=0.1s,
+      children=[
+        VectorStage(preset="bezier-editor", speed=1.4, label="EASING CURVE", enter="flip-3d"),
+        VectorStage(preset="starburst", speed=1.3, label="IMPACT CORE", enter="spring-scale")
+      ]
+    )
+  ]
+)
+
+s6 = Scene(
+  duration=1.4s,
+  transition="flash-slam",
+  transitionDuration=220ms,
+  flashColor="#FF2A3B",
+  sfx="bass-drop",
+  children=[
+    Camera(motion="pull-out", intensity=0.6, shakeAt=0.12s, shakeIntensity=0.6, shakeDuration=0.25s),
+    Backdrop(variant="flash-strobe"),
+    CenterStack(
+      gap="sm",
+      children=[
+        KineticText(
+          "SHIP FASTER",
+          variant="poster-slam",
+          enter="slam-blur",
+          viewfinder=true,
+          bloom=true,
+          delay=0.05s
+        ),
+        Ticker(
+          items=["60FPS", "DETERMINISTIC", "ZERO DISK", "OPENUI V2.5"],
+          variant="ribbon",
+          speed=1.5,
+          delay=0.15s
+        )
+      ]
+    )
+  ]
+)`,
+  },
+  {
+    id: "ai-product-keynote",
+    name: "AI Product Keynote",
+    theme: "apple-keynote",
+    defaultAspect: "16:9",
+    description:
+      "Precision titanium Apple Keynote showcase with CompareSplit reveal, CSS 3D wireframe-cube, oscilloscope AudioWave, DeviceFrame, and rack-focus optics.",
+    source: `root = Video(
+  aspect="16:9",
+  theme="apple-keynote",
+  fps=30,
+  title="AI Product Keynote",
+  bgm="titanium-keynote-pad",
+  postFx={ bloom: 0.25, vignette: 0.25, grain: 0.02 },
+  scenes=[s1, s2, s3, s4, s5]
+)
+
+s1 = Scene(
+  duration=2.8s,
+  transition="cut",
+  sfx="chime-warm",
+  children=[
+    Camera(motion="push-in", intensity=0.35, rackBlurFrom=6, rackBlurTo=0),
+    Backdrop(variant="radial-spot"),
+    GlowOrb(color="#0A84FF", secondaryColor="#BF5AF2", size="lg", placement="center", intensity=0.45),
+    CenterStack(
+      gap="md",
+      children=[
+        Badge("KEYNOTE · PRO ENGINE", tone="accent", delay=0.05s),
+        KineticText(
+          "Intelligence in every frame.",
+          variant="hero",
+          highlight="every frame",
+          highlightStyle="glow",
+          enter="mask-rise",
+          delay=0.15s
+        ),
+        KineticText(
+          "Pure titanium precision powered by deterministic f(t).",
+          variant="subtitle",
+          enter="fade-blur",
+          delay=0.4s
+        )
+      ]
+    )
+  ]
+)
+
+s2 = Scene(
+  duration=3.2s,
+  transition="split-curtain",
+  transitionDuration=450ms,
+  sfx="whoosh-soft",
+  children=[
+    Camera(motion="static", rackBlurFrom=4, rackBlurTo=0),
+    Backdrop(variant="mesh-glow", patternOpacity=0.3),
+    CenterStack(
+      gap="sm",
+      children=[
+        Badge("WORKFLOW COMPARISON", tone="neutral", delay=0.05s),
+        CompareSplit(
+          leftLabel="Manual Keyframes",
+          rightLabel="OpenUI Lang",
+          sweepFrom=0.22,
+          sweepTo=0.82,
+          left=[
+            MetricCounter(from=0, to=420, suffix=" lines", label="Fragile Timing Math")
+          ],
+          right=[
+            MetricCounter(from=0, to=18, suffix=" lines", label="Semantic Motion Script")
+          ]
+        )
+      ]
+    )
+  ]
+)
+
+s3 = Scene(
+  duration=3.0s,
+  transition="morph-blur",
+  transitionDuration=450ms,
+  sfx="whoosh-tech",
+  children=[
+    Camera(motion="ken-burns", intensity=0.3, rackBlurFrom=3, rackBlurTo=0),
+    Backdrop(variant="bokeh-particles", patternOpacity=0.35),
+    Split(
+      ratio="50-50",
+      direction="auto",
+      gap="md",
+      left=[
+        VectorStage(preset="wireframe-cube", speed=1.1, label="CSS 3D GEOMETRY", enter="spring-scale", delay=0.1s)
+      ],
+      right=[
+        CenterStack(
+          gap="sm",
+          align="start",
+          children=[
+            Badge("ZERO WEBGL", tone="accent", delay=0.15s),
+            KineticText(
+              "Hardware-crisp at any scale.",
+              variant="title",
+              align="left",
+              enter="spring-up",
+              delay=0.25s
+            ),
+            AudioWave(
+              style="oscilloscope",
+              bars=24,
+              intensity=0.8,
+              label="ACOUSTIC SYNC ENGINE",
+              delay=0.35s
+            )
+          ]
+        )
+      ]
+    )
+  ]
+)
+
+s4 = Scene(
+  duration=3.2s,
+  transition="iris",
+  transitionDuration=450ms,
+  sfx="click-confirm",
+  children=[
+    Camera(motion="push-in", intensity=0.25, rackBlurFrom=4, rackBlurTo=0),
+    Backdrop(variant="swiss-grid", patternOpacity=0.22),
+    DeviceFrame(
+      device="browser",
+      title="kintax.studio/render",
+      theme="dark",
+      delay=0.12s,
+      children=[
+        CodeBlock(
+          'root = Video(aspect="16:9", theme="apple-keynote")\ns1 = Scene(duration=3s, transition="split-curtain")',
+          language="ts",
+          filename="keynote.oui",
+          highlightLines=[1, 2],
+          typing=true,
+          duration=1.4s
+        )
+      ]
+    ),
+    CursorClick(
+      from="bottom-right",
+      to="center-right",
+      clickAt=1.1s,
+      style="pointer",
+      label="Export 60fps",
+      delay=0.2s,
+      sfx="pop-crisp"
+    )
+  ]
+)
+
+s5 = Scene(
+  duration=2.6s,
+  transition="fade",
+  transitionDuration=400ms,
+  sfx="chime-warm",
+  children=[
+    Backdrop(variant="radial-spot"),
+    CenterStack(
+      gap="md",
+      children=[
+        KineticText("Kintax v2.5", variant="hero", enter="spring-scale", delay=0.1s),
+        AudioWave(
+          style="radial",
+          bars=28,
+          intensity=0.75,
+          label="READY FOR PRODUCTION",
+          delay=0.25s
+        )
+      ]
+    )
+  ]
+)`,
+  },
 ];

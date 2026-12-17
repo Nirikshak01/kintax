@@ -440,7 +440,7 @@ const StudioPlayground: React.FC<StudioPlaygroundProps> = ({
 
             <nav
               aria-label="Showcase presets"
-              className="hidden lg:flex items-center gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-900"
+              className="hidden 2xl:flex items-center gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-900"
             >
               {PRESETS.map((preset) => {
                 const active = preset.id === selectedPresetId;
@@ -575,8 +575,8 @@ const StudioPlayground: React.FC<StudioPlaygroundProps> = ({
           </div>
         </header>
 
-        {/* Compact Preset Strip (< lg) */}
-        <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto border-b border-neutral-200 bg-white px-3 py-2 dark:border-neutral-800 dark:bg-[#101217]">
+        {/* Compact Preset Strip (< 2xl) */}
+        <div className="flex 2xl:hidden items-center gap-1.5 overflow-x-auto border-b border-neutral-200 bg-white px-3 py-2 dark:border-neutral-800 dark:bg-[#101217]">
           {PRESETS.map((preset) => {
             const active = preset.id === selectedPresetId;
             return (
