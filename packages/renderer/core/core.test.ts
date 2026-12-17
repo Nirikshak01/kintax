@@ -8,8 +8,10 @@ import {
   easeOutCubic,
   easeOutExpo,
   getEnterStyle,
+  getImpactShake,
   getScrambleText,
   getTypewriterText,
+  getVelocityBlur,
   lerp,
   linear,
   remap,
@@ -93,7 +95,8 @@ test("typewriter and scramble text helpers are pure functions of t", () => {
   assert.equal(getScrambleText("KINTAX", 1.2, 0.2, 0.6, "seed-1"), "KINTAX");
 });
 
-test("all 4 curated themes and aspect dimensions resolve cleanly", () => {
+test("all 7 curated themes and aspect dimensions resolve cleanly", () => {
+  assert.equal(VALID_THEMES.length, 7);
   for (const name of VALID_THEMES) {
     const t = getTheme(name);
     assert.equal(t.name, name);
@@ -104,4 +107,32 @@ test("all 4 curated themes and aspect dimensions resolve cleanly", () => {
   assert.deepEqual(getAspectDimensions("16:9"), { width: 1920, height: 1080 });
   assert.deepEqual(getAspectDimensions("9:16"), { width: 1080, height: 1920 });
   assert.deepEqual(getAspectDimensions("1:1"), { width: 1080, height: 1080 });
+});
+
+test("getImpactShake is deterministic, zero outside [shakeAt, shakeAt + duration], and active inside window", () => {
+  assert.deepEqual(getImpactShake(0.2, undefined, 0.8, 0.35), { x: 0, y: 0, rotDeg: 0 });
+  assert.deepEqual(getImpactShake(0.4, 0.5, 0.8, 0.35), { x: 0, y: 0, rotDeg: 0 });
+  assert.deepEqual(getImpactShake(0.9, 0.5, 0.8, 0.35), { x: 0, y: 0, rotDeg: 0 });
+  assert.deepEqual(getImpactShake(0.55, 0.5, 0, 0.35), { x: 0, y: 0, rotDeg: 0 });
+
+  const s1 = getImpactShake(0.56, 0.5, 0.8, 0.35);
+  const s2 = getImpactShake(0.56, 0.5, 0.8, 0.35);
+  assert.deepEqual(s1, s2);
+  assert.ok(Math.abs(s1.x) > 0 || Math.abs(s1.y) > 0);
+});
+
+test("getVelocityBlur returns exact 0 at p=0 and p=1 and peaks cleanly at p=0.5", () => {
+  assert.equal(getVelocityBlur(0), 0);
+  assert.equal(getVelocityBlur(1), 0);
+  assert.equal(getVelocityBlur(-0.2), 0);
+  assert.equal(getVelocityBlur(1.5), 0);
+
+  const low = getVelocityBlur(0.1);
+  const mid = getVelocityBlur(0.5);
+  const high = getVelocityBlur(0.9);
+  assert.ok(mid > low && mid > high);
+  assert.ok(mid > 0 && mid <= 28);
+
+  const fastMid = getVelocityBlur(0.5, 0.42);
+  assert.ok(fastMid > 0 && fastMid <= 28);
 });

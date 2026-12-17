@@ -274,6 +274,34 @@ export function getEnterStyle(
           filter: "none",
           clipPath: "none",
         };
+      case "stretch-x":
+        return {
+          opacity: 0,
+          transform: "scaleX(2.4)",
+          filter: "none",
+          clipPath: "none",
+        };
+      case "slam-blur":
+        return {
+          opacity: 0,
+          transform: "scale(2.1)",
+          filter: "blur(18px)",
+          clipPath: "none",
+        };
+      case "flip-3d":
+        return {
+          opacity: 0,
+          transform: "perspective(900px) rotateX(-75deg)",
+          filter: "none",
+          clipPath: "none",
+        };
+      case "glitch-cut":
+        return {
+          opacity: 0,
+          transform: "none",
+          filter: "none",
+          clipPath: "none",
+        };
     }
   }
 
@@ -380,7 +408,154 @@ export function getEnterStyle(
         clipPath: "none",
       };
     }
+
+    case "stretch-x": {
+      const s = spring(localT, { preset: "snappy", delay });
+      const opacity = clamp(remap(elapsed, 0, 0.14, 0, 1, easeOutCubic), 0, 1);
+      const sx = lerp(2.4, 1, s);
+      return {
+        opacity,
+        transform: Math.abs(sx - 1) < 0.0002 ? "none" : `scaleX(${sx.toFixed(4)})`,
+        filter: "none",
+        clipPath: "none",
+      };
+    }
+
+    case "slam-blur": {
+      const e = easeOutExpo(p);
+      const scale = lerp(2.1, 1, e);
+      const blur = lerp(18, 0, e);
+      const opacity = clamp(remap(p, 0, 0.12, 0, 1, easeOutCubic), 0, 1);
+      return {
+        opacity,
+        transform:
+          Math.abs(scale - 1) < 0.0002 ? "none" : `scale(${scale.toFixed(4)})`,
+        filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+        clipPath: "none",
+      };
+    }
+
+    case "flip-3d": {
+      const s = spring(localT, { preset: "snappy", delay });
+      const opacity = clamp(remap(elapsed, 0, 0.16, 0, 1, easeOutCubic), 0, 1);
+      const rot = lerp(-75, 0, s);
+      return {
+        opacity,
+        transform:
+          Math.abs(rot) < 0.05
+            ? "none"
+            : `perspective(900px) rotateX(${rot.toFixed(2)}deg)`,
+        filter: "none",
+        clipPath: "none",
+      };
+    }
+
+    case "glitch-cut": {
+      if (elapsed >= 0.28) {
+        return {
+          opacity: 1,
+          transform: "none",
+          filter: "none",
+          clipPath: "none",
+        };
+      }
+      const step = Math.floor(elapsed * 30);
+      const u1 = deterministicUnit("glitch-cut-x", step);
+      const u2 = deterministicUnit("glitch-cut-y", step);
+      const u3 = deterministicUnit("glitch-cut-top", step);
+      const u4 = deterministicUnit("glitch-cut-bot", step);
+      const uOp = deterministicUnit("glitch-cut-op", step);
+
+      const dx = (u1 - 0.5) * 7.5;
+      const dy = (u2 - 0.5) * 1.8;
+      const topPct = Math.round(u3 * 22);
+      const botPct = Math.round(u4 * 18);
+      const opacity = uOp < 0.18 ? 0.35 : 1;
+
+      return {
+        opacity,
+        transform: `translate3d(${dx.toFixed(2)}cqw, ${dy.toFixed(2)}cqh, 0)`,
+        filter: u1 > 0.65 ? "contrast(1.35) saturate(1.4)" : "none",
+        clipPath:
+          topPct > 0 || botPct > 0
+            ? `inset(${topPct}% 0 ${botPct}% 0)`
+            : "none",
+      };
+    }
   }
+}
+
+export interface ImpactShakeResult {
+  x: number;
+  y: number;
+  rotDeg: number;
+}
+
+/**
+ * Deterministic impact camera micro-shake purely from localT.
+ * Returns { x: 0, y: 0, rotDeg: 0 } outside [shakeAt, shakeAt + duration].
+ */
+export function getImpactShake(
+  localT: number,
+  shakeAt?: number,
+  intensity = 0.6,
+  duration = 0.35
+): ImpactShakeResult {
+  if (
+    shakeAt === undefined ||
+    !Number.isFinite(shakeAt) ||
+    !Number.isFinite(intensity) ||
+    !Number.isFinite(duration) ||
+    intensity <= 0 ||
+    duration <= 0
+  ) {
+    return { x: 0, y: 0, rotDeg: 0 };
+  }
+
+  const elapsed = localT - shakeAt;
+  if (elapsed < 0 || elapsed >= duration) {
+    return { x: 0, y: 0, rotDeg: 0 };
+  }
+
+  const u = clamp(elapsed / duration, 0, 1);
+  const decay = Math.exp(-6 * u) * (1 - u);
+  const clampedIntensity = clamp(intensity, 0, 1);
+  const amp = clampedIntensity * 2.4;
+
+  const x =
+    (Math.sin(elapsed * 95) * 0.65 + Math.cos(elapsed * 142) * 0.35) *
+    amp *
+    decay;
+  const y =
+    (Math.cos(elapsed * 82) * 0.65 + Math.sin(elapsed * 128) * 0.35) *
+    amp *
+    0.85 *
+    decay;
+  const rotDeg = Math.sin(elapsed * 73) * clampedIntensity * 1.8 * decay;
+
+  return {
+    x: Number(x.toFixed(4)),
+    y: Number(y.toFixed(4)),
+    rotDeg: Number(rotDeg.toFixed(4)),
+  };
+}
+
+/**
+ * Deterministic directional motion blur amount (0..28px) from transition progress.
+ * Strictly returns 0 at progress <= 0 or >= 1 and peaks at progress = 0.5.
+ */
+export function getVelocityBlur(progress: number, prevProgress?: number): number {
+  const p = clamp(progress, 0, 1);
+  if (p <= 0 || p >= 1) return 0;
+
+  const bell = Math.sin(Math.PI * p);
+  if (prevProgress !== undefined && Number.isFinite(prevProgress)) {
+    const delta = Math.abs(p - clamp(prevProgress, 0, 1));
+    const boost = clamp(0.65 + delta * 12, 0.65, 1.4);
+    return Number(clamp(bell * 18 * boost, 0, 28).toFixed(3));
+  }
+
+  return Number(clamp(bell * 22, 0, 28).toFixed(3));
 }
 
 export function enterStyleToCss(res: EnterStyleResult): CSSProperties {

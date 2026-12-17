@@ -246,3 +246,90 @@
   background-size: 180px 180px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
 }
+
+/* ============================================================================
+ * Kintax v2.5 — Kinetic Hype, Viewfinder, Letterbox & Perspective Grid Styles
+ * ========================================================================== */
+
+/* Ultra-tight brutalist poster slam typography */
+.kx-poster-slam {
+  font-family: var(--kx-font-display, sans-serif);
+  font-size: clamp(6px, min(11.4cqw, 12.8cqh), 220px);
+  font-weight: 900;
+  line-height: 0.88;
+  letter-spacing: -0.045em;
+  text-transform: uppercase;
+}
+
+/* Transparent fill with crisp typographic stroke */
+.kx-outline-stroke {
+  font-family: var(--kx-font-display, sans-serif);
+  font-weight: 900;
+  line-height: 0.92;
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: max(1px, 0.16cqmin) var(--kx-ink, #F8FAFC);
+}
+
+/* Camera Viewfinder Corner Brackets */
+.kx-viewfinder {
+  position: relative;
+  padding: clamp(2px, 1.4cqmin, 22px) clamp(4px, 2.2cqmin, 34px);
+}
+
+.kx-viewfinder::before,
+.kx-viewfinder::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-color: var(--kx-accent, #FF2A3B);
+}
+
+.kx-viewfinder::before {
+  background:
+    linear-gradient(to right, var(--kx-accent, #FF2A3B) 100%, transparent 0) top left / clamp(6px, 2.4cqw, 36px) max(1.5px, 0.22cqmin) no-repeat,
+    linear-gradient(to bottom, var(--kx-accent, #FF2A3B) 100%, transparent 0) top left / max(1.5px, 0.22cqmin) clamp(6px, 2.4cqh, 36px) no-repeat,
+    linear-gradient(to left, var(--kx-accent, #FF2A3B) 100%, transparent 0) top right / clamp(6px, 2.4cqw, 36px) max(1.5px, 0.22cqmin) no-repeat,
+    linear-gradient(to bottom, var(--kx-accent, #FF2A3B) 100%, transparent 0) top right / max(1.5px, 0.22cqmin) clamp(6px, 2.4cqh, 36px) no-repeat;
+}
+
+.kx-viewfinder::after {
+  background:
+    linear-gradient(to right, var(--kx-accent, #FF2A3B) 100%, transparent 0) bottom left / clamp(6px, 2.4cqw, 36px) max(1.5px, 0.22cqmin) no-repeat,
+    linear-gradient(to top, var(--kx-accent, #FF2A3B) 100%, transparent 0) bottom left / max(1.5px, 0.22cqmin) clamp(6px, 2.4cqh, 36px) no-repeat,
+    linear-gradient(to left, var(--kx-accent, #FF2A3B) 100%, transparent 0) bottom right / clamp(6px, 2.4cqw, 36px) max(1.5px, 0.22cqmin) no-repeat,
+    linear-gradient(to top, var(--kx-accent, #FF2A3B) 100%, transparent 0) bottom right / max(1.5px, 0.22cqmin) clamp(6px, 2.4cqh, 36px) no-repeat;
+}
+
+/* Cinematic 2.39:1 Anamorphic Letterbox Bars */
+.kx-letterbox-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 8cqh;
+  background-color: #000000;
+  z-index: 45;
+  pointer-events: none;
+}
+
+/* Retro-futuristic 3D Perspective Horizon Grid */
+.kx-pattern-perspective-grid {
+  background-image:
+    linear-gradient(
+      to bottom,
+      var(--kx-bg, #070608) 0%,
+      transparent 48%
+    ),
+    linear-gradient(to right, var(--kx-pattern, rgba(255, 42, 59, 0.2)) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--kx-pattern, rgba(255, 42, 59, 0.2)) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    clamp(8px, 6.2cqw, 96px) clamp(8px, 6.2cqw, 96px),
+    clamp(6px, 4.4cqh, 68px) clamp(6px, 4.4cqh, 68px);
+  transform: perspective(65cqh) rotateX(58deg) translate3d(0, 18cqh, 0) scale(1.65);
+  transform-origin: center 70%;
+}
+

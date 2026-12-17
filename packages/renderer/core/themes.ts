@@ -19,6 +19,7 @@ export interface ThemeTokens {
     pattern: string;
     codeBg: string;
     codeInk: string;
+    bloom?: string;
   };
   fonts: {
     display: string;
@@ -62,6 +63,7 @@ function buildCssVars(theme: Omit<ThemeTokens, "cssVars">): CSSProperties {
     "--kx-pattern": theme.colors.pattern,
     "--kx-code-bg": theme.colors.codeBg,
     "--kx-code-ink": theme.colors.codeInk,
+    "--kx-bloom": theme.colors.bloom ?? theme.colors.highlight,
     "--kx-font-display": theme.fonts.display,
     "--kx-font-body": theme.fonts.body,
     "--kx-font-mono": theme.fonts.mono,
@@ -264,6 +266,147 @@ const POSTER_POP_BASE: Omit<ThemeTokens, "cssVars"> = {
   grainOpacity: 0.025,
 };
 
+const KATANA_CRIMSON_BASE: Omit<ThemeTokens, "cssVars"> = {
+  name: "katana-crimson",
+  label: "Katana Crimson",
+  isDark: true,
+  colors: {
+    bg: "#070608",
+    bgElevated: "#120D10",
+    surface: "rgba(255, 255, 255, 0.045)",
+    surfaceBorder: "rgba(255, 42, 59, 0.28)",
+    ink: "#F8FAFC",
+    muted: "#A19CA8",
+    accent: "#FF2A3B",
+    accentInk: "#FFFFFF",
+    secondary: "#F59E0B",
+    highlight: "rgba(255, 42, 59, 0.24)",
+    pattern: "rgba(255, 42, 59, 0.16)",
+    codeBg: "#0D0A0C",
+    codeInk: "#FFE4E6",
+    bloom: "rgba(255, 42, 59, 0.55)",
+  },
+  fonts: {
+    display: "'Anton', 'Syne', sans-serif",
+    body: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+    mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace",
+    googleFontsUrl:
+      "https://fonts.googleapis.com/css2?family=Anton&family=Syne:wght@700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap",
+  },
+  typography: {
+    displayWeight: 800,
+    bodyWeight: 500,
+    displayTracking: "-0.02em",
+    bodyTracking: "0em",
+    displayLineHeight: 0.94,
+  },
+  radii: {
+    card: "0.7cqmin",
+    pill: "999px",
+    media: "0.9cqmin",
+  },
+  shadows: {
+    card: "0 1.4cqmin 4.2cqmin rgba(0, 0, 0, 0.65)",
+    elevated: "0 2.4cqmin 6.4cqmin rgba(255, 42, 59, 0.22)",
+    cutout: "0 2cqmin 5.2cqmin rgba(0, 0, 0, 0.72)",
+  },
+  grainOpacity: 0.045,
+};
+
+const APPLE_KEYNOTE_BASE: Omit<ThemeTokens, "cssVars"> = {
+  name: "apple-keynote",
+  label: "Apple Keynote",
+  isDark: true,
+  colors: {
+    bg: "#050507",
+    bgElevated: "#111216",
+    surface: "rgba(255, 255, 255, 0.06)",
+    surfaceBorder: "rgba(255, 255, 255, 0.14)",
+    ink: "#F5F5F7",
+    muted: "#A1A1A6",
+    accent: "#0A84FF",
+    accentInk: "#FFFFFF",
+    secondary: "#BF5AF2",
+    highlight: "rgba(10, 132, 255, 0.22)",
+    pattern: "rgba(255, 255, 255, 0.07)",
+    codeBg: "#0D0E12",
+    codeInk: "#F5F5F7",
+    bloom: "rgba(10, 132, 255, 0.45)",
+  },
+  fonts: {
+    display: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+    body: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+    mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace",
+    googleFontsUrl:
+      "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap",
+  },
+  typography: {
+    displayWeight: 700,
+    bodyWeight: 500,
+    displayTracking: "-0.02em",
+    bodyTracking: "-0.008em",
+    displayLineHeight: 1.02,
+  },
+  radii: {
+    card: "2.0cqmin",
+    pill: "999px",
+    media: "2.2cqmin",
+  },
+  shadows: {
+    card: "0 1.6cqmin 4.8cqmin rgba(0, 0, 0, 0.55)",
+    elevated: "0 3cqmin 7.5cqmin rgba(0, 0, 0, 0.72)",
+    cutout: "0 2.2cqmin 5.6cqmin rgba(0, 0, 0, 0.65)",
+  },
+  grainOpacity: 0.02,
+};
+
+const CYBER_TERMINAL_BASE: Omit<ThemeTokens, "cssVars"> = {
+  name: "cyber-terminal",
+  label: "Cyber Terminal",
+  isDark: true,
+  colors: {
+    bg: "#040A07",
+    bgElevated: "#091510",
+    surface: "rgba(16, 255, 136, 0.05)",
+    surfaceBorder: "rgba(16, 255, 136, 0.24)",
+    ink: "#E4FCEC",
+    muted: "#74A88B",
+    accent: "#10FF88",
+    accentInk: "#03140B",
+    secondary: "#22D3EE",
+    highlight: "rgba(16, 255, 136, 0.20)",
+    pattern: "rgba(16, 255, 136, 0.14)",
+    codeBg: "#020604",
+    codeInk: "#10FF88",
+    bloom: "rgba(16, 255, 136, 0.48)",
+  },
+  fonts: {
+    display: "'Space Grotesk', 'JetBrains Mono', sans-serif",
+    body: "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace",
+    mono: "'JetBrains Mono', 'Space Mono', ui-monospace, monospace",
+    googleFontsUrl:
+      "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap",
+  },
+  typography: {
+    displayWeight: 700,
+    bodyWeight: 500,
+    displayTracking: "-0.025em",
+    bodyTracking: "0.01em",
+    displayLineHeight: 1.03,
+  },
+  radii: {
+    card: "0.9cqmin",
+    pill: "999px",
+    media: "0.9cqmin",
+  },
+  shadows: {
+    card: "0 0 0 1px rgba(16, 255, 136, 0.22), 0 1.4cqmin 3.6cqmin rgba(0, 0, 0, 0.65)",
+    elevated: "0 0 2.8cqmin rgba(16, 255, 136, 0.18), 0 2.2cqmin 5.4cqmin rgba(0, 0, 0, 0.78)",
+    cutout: "0 1.8cqmin 4.4cqmin rgba(0, 0, 0, 0.7)",
+  },
+  grainOpacity: 0.035,
+};
+
 export const THEMES: Record<ThemeName, ThemeTokens> = {
   "editorial-light": {
     ...EDITORIAL_LIGHT_BASE,
@@ -280,6 +423,18 @@ export const THEMES: Record<ThemeName, ThemeTokens> = {
   "poster-pop": {
     ...POSTER_POP_BASE,
     cssVars: buildCssVars(POSTER_POP_BASE),
+  },
+  "katana-crimson": {
+    ...KATANA_CRIMSON_BASE,
+    cssVars: buildCssVars(KATANA_CRIMSON_BASE),
+  },
+  "apple-keynote": {
+    ...APPLE_KEYNOTE_BASE,
+    cssVars: buildCssVars(APPLE_KEYNOTE_BASE),
+  },
+  "cyber-terminal": {
+    ...CYBER_TERMINAL_BASE,
+    cssVars: buildCssVars(CYBER_TERMINAL_BASE),
   },
 };
 
