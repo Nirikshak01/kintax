@@ -4,6 +4,7 @@ import {
   AstCallExpr,
   AstValue,
   AudioCue,
+  AudioWaveNode,
   BackdropNode,
   BadgeNode,
   BentoGridNode,
@@ -11,11 +12,14 @@ import {
   CenterStackNode,
   ChartDatum,
   ChartNode,
+  ChatBubbleNode,
   CodeBlockNode,
+  CompareSplitNode,
   CompiledScene,
   CompiledTimeline,
   CompilerDiagnostic,
   ComponentNode,
+  CursorClickNode,
   DeviceFrameNode,
   EnterAnim,
   FORBIDDEN_COORDINATE_PROPS,
@@ -24,8 +28,11 @@ import {
   KineticTextNode,
   MediaCutoutNode,
   MetricCounterNode,
+  NodeFlowItem,
+  NodeFlowNode,
   ParsedProgram,
   PosterGridNode,
+  PostFxConfig,
   SketchAnnotateNode,
   SpacingToken,
   SplitNode,
@@ -33,11 +40,15 @@ import {
   SubtitleTrackNode,
   ThemeName,
   TickerNode,
+  TimelineTrackItem,
+  TimelineUINode,
   TransitionType,
   VALID_ASPECT_RATIOS,
   VALID_ENTER_ANIMS,
+  VALID_SEMANTIC_POINTS,
   VALID_THEMES,
   VALID_TRANSITIONS,
+  VectorStageNode,
   VideoClipNode,
 } from "./types";
 
@@ -183,9 +194,9 @@ function getArg(
 function checkForbiddenProps(ctx: CompilerContext, call: AstCallExpr): void {
   for (const arg of call.args) {
     if (!arg.name) continue;
-    // `left` and `right` are valid semantic slot props on Split(...)
+    // `left` and `right` are valid semantic slot props on Split(...) and CompareSplit(...)
     if (
-      call.callee === "Split" &&
+      (call.callee === "Split" || call.callee === "CompareSplit") &&
       (arg.name === "left" || arg.name === "right")
     ) {
       continue;
@@ -439,6 +450,7 @@ function compileComponent(
           "handheld",
           "ken-burns",
           "tilt-drift",
+          "whip-zoom",
         ] as const,
         "push-in",
         "motion"
@@ -457,6 +469,22 @@ function compileComponent(
       const rackBlurTo = asNumber(
         getArg(ctx, call, "rackBlurTo", undefined, visited)
       );
+      const shakeAtRaw = asDuration(getArg(ctx, call, "shakeAt", undefined, visited));
+      const shakeAt = shakeAtRaw !== undefined ? Math.max(0, shakeAtRaw) : undefined;
+      const shakeIntRaw = asNumber(
+        getArg(ctx, call, "shakeIntensity", undefined, visited)
+      );
+      const shakeIntensity =
+        shakeIntRaw !== undefined ? Math.max(0, Math.min(1, shakeIntRaw)) : undefined;
+      const shakeDurRaw = asDuration(
+        getArg(ctx, call, "shakeDuration", undefined, visited)
+      );
+      const shakeDuration =
+        shakeDurRaw !== undefined
+          ? Math.max(0.05, shakeDurRaw)
+          : shakeAt !== undefined
+            ? 0.35
+            : undefined;
       const ease = asEnum(
         ctx,
         getArg(ctx, call, "ease", undefined, visited),
@@ -476,6 +504,9 @@ function compileComponent(
         tiltDeg,
         rackBlurFrom,
         rackBlurTo,
+        shakeAt,
+        shakeIntensity,
+        shakeDuration,
         ease,
       };
       return node;
@@ -504,6 +535,10 @@ function compileComponent(
           "scanlines",
           "paper",
           "image",
+          "perspective-grid",
+          "bokeh-particles",
+          "spotlight-sweep",
+          "flash-strobe",
         ] as const,
         "solid",
         "variant"
@@ -748,6 +783,8 @@ function compileComponent(
           "eyebrow",
           "quote",
           "mono",
+          "poster-slam",
+          "outline-stroke",
         ] as const,
         "headline",
         "variant"
@@ -782,6 +819,10 @@ function compileComponent(
         "emphasis"
       );
       const color = asString(getArg(ctx, call, "color", undefined, visited));
+      const viewfinder = asBoolean(
+        getArg(ctx, call, "viewfinder", undefined, visited)
+      );
+      const bloom = asBoolean(getArg(ctx, call, "bloom", undefined, visited));
 
       const node: KineticTextNode = {
         kind: "KineticText",
@@ -794,6 +835,8 @@ function compileComponent(
         stagger,
         emphasis,
         color,
+        viewfinder,
+        bloom,
       };
       return node;
     }
@@ -1393,6 +1436,377 @@ function compileComponent(
       return node;
     }
 
+    case "CursorClick": {
+      const base = compileBaseProps(ctx, call, "cursor", visited, "none", 0.7);
+      const from = asEnum(
+        ctx,
+        getArg(ctx, call, "from", undefined, visited),
+        VALID_SEMANTIC_POINTS,
+        "bottom-right",
+        "from"
+      );
+      const to = asEnum(
+        ctx,
+        getArg(ctx, call, "to", undefined, visited),
+        VALID_SEMANTIC_POINTS,
+        "center",
+        "to"
+      );
+      const clickAt = Math.max(
+        0,
+        asDuration(getArg(ctx, call, "clickAt", undefined, visited)) ?? 0.45
+      );
+      const label = asString(getArg(ctx, call, "label", undefined, visited));
+      const style = asEnum(
+        ctx,
+        getArg(ctx, call, "style", undefined, visited),
+        ["pointer", "crosshair", "dot"] as const,
+        "pointer",
+        "style"
+      );
+      const rippleColor = asString(
+        getArg(ctx, call, "rippleColor", undefined, visited)
+      );
+      const node: CursorClickNode = {
+        kind: "CursorClick",
+        ...base,
+        from,
+        to,
+        clickAt,
+        label,
+        style,
+        rippleColor,
+      };
+      return node;
+    }
+
+    case "NodeFlow": {
+      const base = compileBaseProps(
+        ctx,
+        call,
+        "flow",
+        visited,
+        "spring-up",
+        0.7
+      );
+      const nodesArg = getArg(ctx, call, "nodes", 0, visited);
+      const nodes: NodeFlowItem[] = [];
+      if (nodesArg?.kind === "array") {
+        nodesArg.elements.forEach((el, idx) => {
+          const r = resolveRef(ctx, el, visited);
+          if (!r) return;
+          if (r.kind === "string") {
+            nodes.push({ id: `n_${idx + 1}`, label: r.value });
+          } else if (r.kind === "object") {
+            const map = new Map<string, AstValue>();
+            for (const p of r.properties) map.set(p.key, p.value);
+            const id = asString(resolveRef(ctx, map.get("id"), visited));
+            const label =
+              asString(resolveRef(ctx, map.get("label"), visited)) ??
+              `Node ${idx + 1}`;
+            const sublabel = asString(
+              resolveRef(ctx, map.get("sublabel"), visited)
+            );
+            const icon = asString(resolveRef(ctx, map.get("icon"), visited));
+            const tone = asString(resolveRef(ctx, map.get("tone"), visited));
+            nodes.push({ id, label, sublabel, icon, tone });
+          }
+        });
+      }
+      if (nodes.length === 0) {
+        nodes.push(
+          { id: "n_1", label: "Prompt" },
+          { id: "n_2", label: "Compile" },
+          { id: "n_3", label: "Render" }
+        );
+      }
+      const direction = asEnum(
+        ctx,
+        getArg(ctx, call, "direction", undefined, visited),
+        ["horizontal", "vertical"] as const,
+        "horizontal",
+        "direction"
+      );
+      const beamStyle = asEnum(
+        ctx,
+        getArg(ctx, call, "beamStyle", undefined, visited),
+        ["solid", "dashed", "pulse"] as const,
+        "pulse",
+        "beamStyle"
+      );
+      const activeIndex = Math.round(
+        asNumber(getArg(ctx, call, "activeIndex", undefined, visited)) ?? -1
+      );
+      const node: NodeFlowNode = {
+        kind: "NodeFlow",
+        ...base,
+        nodes,
+        direction,
+        beamStyle,
+        activeIndex,
+      };
+      return node;
+    }
+
+    case "TimelineUI": {
+      const base = compileBaseProps(
+        ctx,
+        call,
+        "timeline",
+        visited,
+        "spring-up",
+        0.75
+      );
+      const tracksArg = getArg(ctx, call, "tracks", 0, visited);
+      const tracks: TimelineTrackItem[] = [];
+      if (tracksArg?.kind === "array") {
+        tracksArg.elements.forEach((el, idx) => {
+          const r = resolveRef(ctx, el, visited);
+          if (!r || r.kind !== "object") return;
+          const map = new Map<string, AstValue>();
+          for (const p of r.properties) map.set(p.key, p.value);
+          const label =
+            asString(resolveRef(ctx, map.get("label"), visited)) ??
+            `Track ${idx + 1}`;
+          const start = Math.max(
+            0,
+            Math.min(
+              1,
+              asNumber(resolveRef(ctx, map.get("start"), visited)) ?? 0.08
+            )
+          );
+          const end = Math.max(
+            start,
+            Math.min(
+              1,
+              asNumber(resolveRef(ctx, map.get("end"), visited)) ?? 0.88
+            )
+          );
+          const color = asString(resolveRef(ctx, map.get("color"), visited));
+          const keyframes: number[] = [];
+          const kfRaw = resolveRef(ctx, map.get("keyframes"), visited);
+          if (kfRaw?.kind === "array") {
+            for (const k of kfRaw.elements) {
+              const kv = asNumber(resolveRef(ctx, k, visited));
+              if (kv !== undefined) keyframes.push(Math.max(0, Math.min(1, kv)));
+            }
+          }
+          tracks.push({ label, start, end, color, keyframes });
+        });
+      }
+      if (tracks.length === 0) {
+        tracks.push(
+          { label: "Camera", start: 0.05, end: 0.9, keyframes: [0.1, 0.5, 0.85] },
+          { label: "KineticText", start: 0.12, end: 0.78, keyframes: [0.15, 0.45] },
+          { label: "Audio", start: 0.0, end: 0.95, keyframes: [0.05, 0.6] }
+        );
+      }
+      const playheadSpeed = Math.max(
+        0.1,
+        asNumber(getArg(ctx, call, "playheadSpeed", undefined, visited)) ?? 1
+      );
+      const title = asString(getArg(ctx, call, "title", undefined, visited));
+      const node: TimelineUINode = {
+        kind: "TimelineUI",
+        ...base,
+        tracks,
+        playheadSpeed,
+        title,
+      };
+      return node;
+    }
+
+    case "VectorStage": {
+      const base = compileBaseProps(
+        ctx,
+        call,
+        "vector",
+        visited,
+        "spring-scale",
+        0.65
+      );
+      const preset = asEnum(
+        ctx,
+        getArg(ctx, call, "preset", 0, visited),
+        [
+          "starburst",
+          "radar",
+          "bezier-editor",
+          "wireframe-cube",
+          "orbit-rings",
+          "wave-ribbon",
+        ] as const,
+        "starburst",
+        "preset"
+      );
+      const color = asString(getArg(ctx, call, "color", undefined, visited));
+      const secondaryColor = asString(
+        getArg(ctx, call, "secondaryColor", undefined, visited)
+      );
+      const speed = Math.max(
+        0.1,
+        asNumber(getArg(ctx, call, "speed", undefined, visited)) ?? 1
+      );
+      const label = asString(getArg(ctx, call, "label", undefined, visited));
+      const intensityRaw =
+        asNumber(getArg(ctx, call, "intensity", undefined, visited)) ?? 0.75;
+      const intensity = Math.max(0, Math.min(1, intensityRaw));
+      const node: VectorStageNode = {
+        kind: "VectorStage",
+        ...base,
+        preset,
+        color,
+        secondaryColor,
+        speed,
+        label,
+        intensity,
+      };
+      return node;
+    }
+
+    case "AudioWave": {
+      const base = compileBaseProps(
+        ctx,
+        call,
+        "wave",
+        visited,
+        "spring-up",
+        0.6
+      );
+      const style = asEnum(
+        ctx,
+        getArg(ctx, call, "style", 0, visited),
+        ["bars", "oscilloscope", "radial"] as const,
+        "bars",
+        "style"
+      );
+      const barsRaw =
+        asNumber(getArg(ctx, call, "bars", undefined, visited)) ?? 24;
+      const bars = Math.max(4, Math.min(64, Math.round(barsRaw)));
+      const intensityRaw =
+        asNumber(getArg(ctx, call, "intensity", undefined, visited)) ?? 0.8;
+      const intensity = Math.max(0, Math.min(1, intensityRaw));
+      const color = asString(getArg(ctx, call, "color", undefined, visited));
+      const label = asString(getArg(ctx, call, "label", undefined, visited));
+      const node: AudioWaveNode = {
+        kind: "AudioWave",
+        ...base,
+        style,
+        bars,
+        intensity,
+        color,
+        label,
+      };
+      return node;
+    }
+
+    case "ChatBubble": {
+      const base = compileBaseProps(
+        ctx,
+        call,
+        "chat",
+        visited,
+        "spring-up",
+        0.7
+      );
+      const prompt = asString(getArg(ctx, call, "prompt", 0, visited)) ?? "";
+      const reply = asString(getArg(ctx, call, "reply", 1, visited));
+      const sender = asString(getArg(ctx, call, "sender", undefined, visited));
+      const assistant = asString(
+        getArg(ctx, call, "assistant", undefined, visited)
+      );
+      const typing =
+        asBoolean(getArg(ctx, call, "typing", undefined, visited)) ?? true;
+      const bubbleTheme = asEnum(
+        ctx,
+        getArg(ctx, call, "theme", undefined, visited) ??
+          getArg(ctx, call, "bubbleTheme", undefined, visited),
+        ["dark", "light"] as const,
+        "dark",
+        "theme"
+      );
+      const node: ChatBubbleNode = {
+        kind: "ChatBubble",
+        ...base,
+        prompt,
+        reply,
+        sender,
+        assistant,
+        typing,
+        bubbleTheme,
+      };
+      return node;
+    }
+
+    case "CompareSplit": {
+      const base = compileBaseProps(
+        ctx,
+        call,
+        "compare",
+        visited,
+        "spring-scale",
+        0.6
+      );
+      const leftLabel = asString(
+        getArg(ctx, call, "leftLabel", undefined, visited)
+      );
+      const rightLabel = asString(
+        getArg(ctx, call, "rightLabel", undefined, visited)
+      );
+      const sweepFromRaw =
+        asNumber(getArg(ctx, call, "sweepFrom", undefined, visited)) ?? 0.2;
+      const sweepToRaw =
+        asNumber(getArg(ctx, call, "sweepTo", undefined, visited)) ?? 0.8;
+      const sweepFrom = Math.max(0, Math.min(1, sweepFromRaw));
+      const sweepTo = Math.max(0, Math.min(1, sweepToRaw));
+
+      const leftArg = getArg(ctx, call, "left", undefined, visited);
+      const rightArg = getArg(ctx, call, "right", undefined, visited);
+      let left: ComponentNode[] = [];
+      let right: ComponentNode[] = [];
+      let children: ComponentNode[] = [];
+
+      if (leftArg || rightArg) {
+        const leftList =
+          leftArg?.kind === "array"
+            ? leftArg.elements
+            : leftArg
+              ? [leftArg]
+              : [];
+        const rightList =
+          rightArg?.kind === "array"
+            ? rightArg.elements
+            : rightArg
+              ? [rightArg]
+              : [];
+        left = compileChildComponents(ctx, leftList, sceneId, visited);
+        right = compileChildComponents(ctx, rightList, sceneId, visited);
+        children = [...left, ...right];
+      } else {
+        const childrenAst = collectChildAstList(ctx, call, visited, 0);
+        children = compileChildComponents(ctx, childrenAst, sceneId, visited);
+        if (children.length >= 2) {
+          left = [children[0]];
+          right = children.slice(1);
+        } else {
+          left = children;
+        }
+      }
+
+      const node: CompareSplitNode = {
+        kind: "CompareSplit",
+        ...base,
+        leftLabel,
+        rightLabel,
+        sweepFrom,
+        sweepTo,
+        left,
+        right,
+        children,
+      };
+      return node;
+    }
+
     default: {
       addError(
         ctx,
@@ -1444,7 +1858,7 @@ function collectAudioCuesFromComponent(
     return;
   }
 
-  if (node.kind === "Split") {
+  if (node.kind === "Split" || node.kind === "CompareSplit") {
     for (const child of node.children) {
       collectAudioCuesFromComponent(
         ctx,
@@ -1497,6 +1911,15 @@ function compileSceneCall(
       id
     );
     duration = 0.5;
+  } else if (rawDuration !== undefined && rawDuration > 0 && rawDuration < 0.35) {
+    addWarning(
+      ctx,
+      "SHORT_SCENE_DURATION",
+      `Scene '${id}' duration (${rawDuration}s) raised to minimum 0.35s.`,
+      call,
+      id
+    );
+    duration = 0.35;
   }
 
   const transition = asEnum<TransitionType>(
@@ -1526,6 +1949,10 @@ function compileSceneCall(
     ["none", "sm", "md", "lg"] as const,
     "md",
     "padding"
+  );
+
+  const flashColor = asString(
+    getArg(ctx, call, "flashColor", undefined, visited)
   );
 
   const sfx = asString(getArg(ctx, call, "sfx", undefined, visited));
@@ -1591,6 +2018,7 @@ function compileSceneCall(
     transition,
     transitionDuration,
     padding,
+    flashColor,
     camera,
     backdrop,
     sfx,
@@ -1684,6 +2112,7 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
   let title: string | undefined;
   let bgm: string | undefined;
   let bgmVolume = 0.35;
+  let postFx: PostFxConfig | undefined;
   let subtitles: SubtitleTrackNode | undefined;
 
   interface SceneEntry {
@@ -1744,6 +2173,34 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
     const bgmVolRaw = asNumber(getArg(ctx, videoCall, "bgmVolume"));
     if (bgmVolRaw !== undefined) {
       bgmVolume = Math.max(0, Math.min(1, bgmVolRaw));
+    }
+
+    const postFxArg = getArg(ctx, videoCall, "postFx");
+    if (postFxArg?.kind === "object") {
+      const pMap = new Map<string, AstValue>();
+      for (const p of postFxArg.properties) pMap.set(p.key, p.value);
+      const bloom = asNumber(resolveRef(ctx, pMap.get("bloom"), new Set()));
+      const chromatic = asNumber(
+        resolveRef(ctx, pMap.get("chromatic"), new Set())
+      );
+      const grain = asNumber(resolveRef(ctx, pMap.get("grain"), new Set()));
+      const vignette = asNumber(
+        resolveRef(ctx, pMap.get("vignette"), new Set())
+      );
+      const letterbox = asBoolean(
+        resolveRef(ctx, pMap.get("letterbox"), new Set())
+      );
+      postFx = {
+        bloom: bloom !== undefined ? Math.max(0, Math.min(1, bloom)) : undefined,
+        chromatic:
+          chromatic !== undefined
+            ? Math.max(0, Math.min(1, chromatic))
+            : undefined,
+        grain: grain !== undefined ? Math.max(0, Math.min(1, grain)) : undefined,
+        vignette:
+          vignette !== undefined ? Math.max(0, Math.min(1, vignette)) : undefined,
+        letterbox,
+      };
     }
 
     const subsArg = getArg(ctx, videoCall, "subtitles");
@@ -1923,6 +2380,7 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
     title,
     bgm,
     bgmVolume,
+    postFx,
     scenes,
     subtitles,
     audioCues: ctx.audioCues,

@@ -12,7 +12,10 @@ export type ThemeName =
   | "editorial-light"
   | "nothing-mono"
   | "midnight-saas"
-  | "poster-pop";
+  | "poster-pop"
+  | "katana-crimson"
+  | "apple-keynote"
+  | "cyber-terminal";
 
 export type TransitionType =
   | "cut"
@@ -22,7 +25,13 @@ export type TransitionType =
   | "iris"
   | "blinds"
   | "zoom-punch"
-  | "morph-blur";
+  | "morph-blur"
+  | "whip-left"
+  | "whip-right"
+  | "whip-up"
+  | "flash-slam"
+  | "split-curtain"
+  | "shutter-slice";
 
 export type EnterAnim =
   | "none"
@@ -34,7 +43,22 @@ export type EnterAnim =
   | "slide-right"
   | "pop-tilt"
   | "typewriter"
-  | "scramble";
+  | "scramble"
+  | "stretch-x"
+  | "slam-blur"
+  | "flip-3d"
+  | "glitch-cut";
+
+export type SemanticPoint =
+  | "top-left"
+  | "top-center"
+  | "top-right"
+  | "center-left"
+  | "center"
+  | "center-right"
+  | "bottom-left"
+  | "bottom-center"
+  | "bottom-right";
 
 export type ComponentTypeName =
   | "Video"
@@ -56,7 +80,14 @@ export type ComponentTypeName =
   | "CodeBlock"
   | "SketchAnnotate"
   | "GlowOrb"
-  | "VideoClip";
+  | "VideoClip"
+  | "CursorClick"
+  | "NodeFlow"
+  | "TimelineUI"
+  | "VectorStage"
+  | "AudioWave"
+  | "ChatBubble"
+  | "CompareSplit";
 
 export const SUPPORTED_COMPONENTS: readonly ComponentTypeName[] = [
   "Video",
@@ -79,6 +110,13 @@ export const SUPPORTED_COMPONENTS: readonly ComponentTypeName[] = [
   "SketchAnnotate",
   "GlowOrb",
   "VideoClip",
+  "CursorClick",
+  "NodeFlow",
+  "TimelineUI",
+  "VectorStage",
+  "AudioWave",
+  "ChatBubble",
+  "CompareSplit",
 ] as const;
 
 export const VALID_ASPECT_RATIOS: readonly AspectRatio[] = [
@@ -92,6 +130,9 @@ export const VALID_THEMES: readonly ThemeName[] = [
   "nothing-mono",
   "midnight-saas",
   "poster-pop",
+  "katana-crimson",
+  "apple-keynote",
+  "cyber-terminal",
 ] as const;
 
 export const VALID_TRANSITIONS: readonly TransitionType[] = [
@@ -103,6 +144,12 @@ export const VALID_TRANSITIONS: readonly TransitionType[] = [
   "blinds",
   "zoom-punch",
   "morph-blur",
+  "whip-left",
+  "whip-right",
+  "whip-up",
+  "flash-slam",
+  "split-curtain",
+  "shutter-slice",
 ] as const;
 
 export const VALID_ENTER_ANIMS: readonly EnterAnim[] = [
@@ -116,6 +163,22 @@ export const VALID_ENTER_ANIMS: readonly EnterAnim[] = [
   "pop-tilt",
   "typewriter",
   "scramble",
+  "stretch-x",
+  "slam-blur",
+  "flip-3d",
+  "glitch-cut",
+] as const;
+
+export const VALID_SEMANTIC_POINTS: readonly SemanticPoint[] = [
+  "top-left",
+  "top-center",
+  "top-right",
+  "center-left",
+  "center",
+  "center-right",
+  "bottom-left",
+  "bottom-center",
+  "bottom-right",
 ] as const;
 
 export const FORBIDDEN_COORDINATE_PROPS = new Set([
@@ -269,7 +332,8 @@ export interface CameraNode {
     | "pan-right"
     | "handheld"
     | "ken-burns"
-    | "tilt-drift";
+    | "tilt-drift"
+    | "whip-zoom";
   intensity: number;
   zoomFrom?: number;
   zoomTo?: number;
@@ -278,6 +342,9 @@ export interface CameraNode {
   tiltDeg?: number;
   rackBlurFrom?: number;
   rackBlurTo?: number;
+  shakeAt?: number;
+  shakeIntensity?: number;
+  shakeDuration?: number;
   ease: "linear" | "ease-in-out" | "spring" | "cubic";
 }
 
@@ -296,7 +363,11 @@ export type BackdropVariant =
   | "radial-spot"
   | "scanlines"
   | "paper"
-  | "image";
+  | "image"
+  | "perspective-grid"
+  | "bokeh-particles"
+  | "spotlight-sweep"
+  | "flash-strobe";
 
 export interface BackdropNode {
   kind: "Backdrop";
@@ -359,7 +430,9 @@ export type KineticTextVariant =
   | "caption"
   | "eyebrow"
   | "quote"
-  | "mono";
+  | "mono"
+  | "poster-slam"
+  | "outline-stroke";
 
 export interface KineticTextNode extends BaseComponentProps {
   kind: "KineticText";
@@ -371,6 +444,8 @@ export interface KineticTextNode extends BaseComponentProps {
   stagger: "word" | "char" | "line" | "none";
   emphasis: "normal" | "bold" | "italic" | "uppercase";
   color?: string;
+  viewfinder?: boolean;
+  bloom?: boolean;
 }
 
 export interface BadgeNode extends BaseComponentProps {
@@ -519,6 +594,95 @@ export interface VideoClipNode extends BaseComponentProps {
   rounded: boolean;
 }
 
+export interface CursorClickNode extends BaseComponentProps {
+  kind: "CursorClick";
+  from: SemanticPoint;
+  to: SemanticPoint;
+  clickAt: number;
+  label?: string;
+  style: "pointer" | "crosshair" | "dot";
+  rippleColor?: string;
+}
+
+export interface NodeFlowItem {
+  id?: string;
+  label: string;
+  sublabel?: string;
+  icon?: string;
+  tone?: string;
+}
+
+export interface NodeFlowNode extends BaseComponentProps {
+  kind: "NodeFlow";
+  nodes: NodeFlowItem[];
+  direction: "horizontal" | "vertical";
+  beamStyle: "solid" | "dashed" | "pulse";
+  activeIndex: number;
+}
+
+export interface TimelineTrackItem {
+  label: string;
+  start: number;
+  end: number;
+  color?: string;
+  keyframes: number[];
+}
+
+export interface TimelineUINode extends BaseComponentProps {
+  kind: "TimelineUI";
+  tracks: TimelineTrackItem[];
+  playheadSpeed: number;
+  title?: string;
+}
+
+export type VectorStagePreset =
+  | "starburst"
+  | "radar"
+  | "bezier-editor"
+  | "wireframe-cube"
+  | "orbit-rings"
+  | "wave-ribbon";
+
+export interface VectorStageNode extends BaseComponentProps {
+  kind: "VectorStage";
+  preset: VectorStagePreset;
+  color?: string;
+  secondaryColor?: string;
+  speed: number;
+  label?: string;
+  intensity: number;
+}
+
+export interface AudioWaveNode extends BaseComponentProps {
+  kind: "AudioWave";
+  style: "bars" | "oscilloscope" | "radial";
+  bars: number;
+  intensity: number;
+  color?: string;
+  label?: string;
+}
+
+export interface ChatBubbleNode extends BaseComponentProps {
+  kind: "ChatBubble";
+  prompt: string;
+  reply?: string;
+  sender?: string;
+  assistant?: string;
+  typing: boolean;
+  bubbleTheme: "dark" | "light";
+}
+
+export interface CompareSplitNode extends BaseComponentProps {
+  kind: "CompareSplit";
+  leftLabel?: string;
+  rightLabel?: string;
+  sweepFrom: number;
+  sweepTo: number;
+  left: ComponentNode[];
+  right: ComponentNode[];
+  children: ComponentNode[];
+}
+
 export type ComponentNode =
   | CameraNode
   | BackdropNode
@@ -537,11 +701,26 @@ export type ComponentNode =
   | CodeBlockNode
   | SketchAnnotateNode
   | GlowOrbNode
-  | VideoClipNode;
+  | VideoClipNode
+  | CursorClickNode
+  | NodeFlowNode
+  | TimelineUINode
+  | VectorStageNode
+  | AudioWaveNode
+  | ChatBubbleNode
+  | CompareSplitNode;
 
 /* ============================================================================
  * Compiled Timeline Output (Consumed by Player, Renderer, Audio & Exporter)
  * ========================================================================== */
+
+export interface PostFxConfig {
+  bloom?: number;
+  chromatic?: number;
+  grain?: number;
+  vignette?: number;
+  letterbox?: boolean;
+}
 
 export interface CompiledScene {
   id: string;
@@ -552,6 +731,7 @@ export interface CompiledScene {
   transition: TransitionType;
   transitionDuration: number;
   padding: "none" | "sm" | "md" | "lg";
+  flashColor?: string;
   camera?: CameraNode;
   backdrop?: BackdropNode;
   sfx?: string;
@@ -592,6 +772,7 @@ export interface CompiledTimeline {
   title?: string;
   bgm?: string;
   bgmVolume: number;
+  postFx?: PostFxConfig;
   scenes: CompiledScene[];
   subtitles?: SubtitleTrackNode;
   audioCues: AudioCue[];

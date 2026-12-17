@@ -1,5 +1,5 @@
 /**
- * Kintax v2 — Compact OpenUI Lang v2 System Prompt Generator (~600 tokens)
+ * Kintax v2.5 — Compact OpenUI Lang System Prompt Generator (~750-950 tokens)
  */
 
 export interface OpenUIPromptOptions {
@@ -8,10 +8,10 @@ export interface OpenUIPromptOptions {
 }
 
 const DEFAULT_SFX_SUMMARY =
-  "whoosh-soft, shutter-click, pop-crisp, marker-draw, riser-hit, sub-drop, chime-warm | bgm: warm-analog-pulse, deep-synth-pulse";
+  "whoosh-soft, whoosh-tech, shutter-click, pop-crisp, marker-draw, riser-hit, sub-drop, bass-drop, click-confirm, chime-warm | bgm: warm-analog-pulse, hyper-katana-drive, titanium-keynote-pad";
 
 /**
- * Builds an ultra-compact (~600 tokens) OpenUI Lang v2 specification and
+ * Builds a compact (~750-950 tokens) OpenUI Lang v2.5 specification and
  * component cheat-sheet for LLM motion-director agents.
  */
 export function getOpenUISystemPrompt(
@@ -40,36 +40,40 @@ export function getOpenUISystemPrompt(
     resolvedSfx = DEFAULT_SFX_SUMMARY;
   }
 
-  return `Output ONLY OpenUI Lang v2 (.oui) for Kintax v2.
-RULES: \`root=Video(...,scenes=[s1,...])\` + \`s1=Scene(...)\`. Units:\`3.2s\`,\`450ms\`. NO x,y,width,height,top,bottom,left,right(except Split left/right).
-ENUMS: aspect:16:9|9:16|1:1; theme:editorial-light|nothing-mono|midnight-saas|poster-pop; transition:cut|fade|wipe-up|wipe-left|iris|blinds|zoom-punch|morph-blur; enter:none|spring-up|spring-scale|fade-blur|mask-rise|slide-left|slide-right|pop-tilt|typewriter|scramble; gap:none|xs|sm|md|lg|xl.
-
-20 COMPONENTS (base:delay,duration,enter,sfx,sfxVolume,sfxAt):
-Video(aspect,theme,fps=30,title,bgm,bgmVolume,subtitles,scenes)
-Scene(duration,transition,transitionDuration,padding=none|sm|md|lg,sfx,children)
-SubtitleTrack(style=karaoke|minimal|pill|editorial,position=bottom|top,cues=[{text,start,end,highlight}])
-Camera(motion=static|push-in|pull-out|pan-left|pan-right|handheld|ken-burns|tilt-drift,intensity,rackBlurFrom,rackBlurTo)
-Backdrop(variant=solid|swiss-grid|dot-grid|paper-grain|mesh-glow|radial-spot|halftone|scanlines|gradient,vignette)
-GlowOrb(color,secondaryColor,size=sm|md|lg|xl,placement=center|top-left|top-right|bottom-left|bottom-right,intensity)
-CenterStack(gap,align=start|center|end,maxWidth=sm|md|lg|full,children)
-Split(ratio=50-50|60-40|40-60,direction=auto,reverseOnPortrait,gap,left,right)
+  return `Output ONLY OpenUI Lang v2.5 (.oui) for Kintax.
+RULES:\`root=Video(...,scenes=[s1,...])\`+\`s1=Scene(...)\`. Durations:\`3.2s\`,\`450ms\`(min \`0.35s\`). NO x,y,width,height,top,bottom,left,right(except Split/CompareSplit left/right).
+ENUMS: aspect:16:9|9:16|1:1; theme:editorial-light|nothing-mono|midnight-saas|poster-pop|katana-crimson|apple-keynote|cyber-terminal; transition:cut|fade|wipe-up|wipe-left|iris|blinds|zoom-punch|morph-blur|whip-left|whip-right|whip-up|flash-slam|split-curtain|shutter-slice; enter:none|spring-up|spring-scale|fade-blur|mask-rise|slide-left|slide-right|pop-tilt|typewriter|scramble|stretch-x|slam-blur|flip-3d|glitch-cut.
+27 COMPONENTS(base:delay,duration,enter,sfx,sfxVolume,sfxAt):
+Video(aspect,theme,fps,title,bgm,bgmVolume,postFx={bloom,chromatic,grain,vignette,letterbox},subtitles,scenes)
+Scene(duration,transition,transitionDuration,padding,flashColor,sfx,children)
+SubtitleTrack(style=karaoke|minimal|pill|editorial,position,cues=[{text,start,end,highlight}])
+Camera(motion=static|push-in|pull-out|pan-left|pan-right|handheld|ken-burns|tilt-drift|whip-zoom,intensity,rackBlurFrom,rackBlurTo,shakeAt,shakeIntensity,shakeDuration)
+Backdrop(variant=solid|swiss-grid|dot-grid|paper-grain|mesh-glow|radial-spot|halftone|scanlines|gradient|perspective-grid|bokeh-particles|spotlight-sweep|flash-strobe,vignette)
+GlowOrb(color,size,placement=center|top-left|top-right|bottom-left|bottom-right,intensity)
+CenterStack(gap,align,maxWidth,children)
+Split(ratio=50-50|60-40|40-60|70-30|30-70,direction=auto|horizontal|vertical,gap,left,right)
 BentoGrid(columns,gap,stagger,children)
 PosterGrid(columns,gap,tilt,stagger,children)
-KineticText(text,variant=hero|title|subtitle|body|eyebrow|quote|mono,align,highlight,highlightStyle=marker|underline|pill|accent|glow,stagger=word|char|none,emphasis)
+KineticText(text,variant=hero|title|subtitle|body|eyebrow|quote|mono|poster-slam|outline-stroke,highlight,highlightStyle=marker|underline|pill|accent|glow,viewfinder,bloom)
 Badge(text,tone=accent|neutral|success|warning|danger|outline,pulse)
-Ticker(items,speed,direction=left|right,variant=bar|ribbon|minimal)
-SketchAnnotate(shape=underline|circle|box|arrow|squiggle|highlight|bracket|strike,label,color,children)
-MediaCutout(query,src,alt,shape=cutout|polaroid|card|rounded|circle|arch|full-bleed,frame=shadow|border|glass|sticker|none,tilt,float,kenBurns,caption)
-VideoClip(src,trimStart,fit=cover|contain,muted,blur,dim,rounded)
-MetricCounter(from,to,prefix,suffix,decimals,delta,trendTone=up|down|neutral,label)
-Chart(type=bar|line|area|donut|ring|spark,title,data=[{label,value}],showValues,showGrid)
-DeviceFrame(device=phone|browser|terminal|laptop,title,url,query,src,theme=dark|light,children)
-CodeBlock(code,language,filename,highlightLines,typing,showLineNumbers)
-
-CHOREOGRAPHY: 2.2-4.0s/scene; anchor<=0.25s; <=8w/hero+1 highlight/SketchAnnotate; vary layouts/transitions; sfx(${resolvedSfx}).
-
+Ticker(items,speed,direction,variant=bar|ribbon|minimal)
+SketchAnnotate(shape=underline|circle|box|arrow|squiggle|highlight|bracket|strike,children)
+MediaCutout(query,src,shape=cutout|polaroid|card|rounded|circle|arch|full-bleed,frame=shadow|border|glass|sticker,tilt,float,kenBurns)
+VideoClip(src,trimStart,fit,muted,blur,dim,rounded)
+MetricCounter(from,to,prefix,suffix,decimals,trend,label)
+Chart(type=bar|line|area|donut|ring|spark,title,data=[{label,value}])
+DeviceFrame(device=phone|browser|terminal|laptop|tablet|watch,title,url,query,src,theme,children)
+CodeBlock(code,language,filename,highlightLines,typing)
+CursorClick(from,to,clickAt,label,style=pointer|crosshair|dot)
+NodeFlow(nodes=[{label,sublabel,icon}],direction,beamStyle=solid|dashed|pulse,activeIndex)
+TimelineUI(tracks=[{label,start,end,keyframes}],playheadSpeed,title)
+VectorStage(preset=starburst|radar|bezier-editor|wireframe-cube|orbit-rings|wave-ribbon,speed,label)
+AudioWave(style=bars|oscilloscope|radial,bars,intensity,label)
+ChatBubble(prompt,reply,sender,typing,bubbleTheme=dark|light)
+CompareSplit(leftLabel,rightLabel,sweepFrom,sweepTo,left,right)
+PROFILES: Editorial/Keynote=2.2-4s scenes,wipe-up/morph-blur/split-curtain,<=8w/hero; Hyper-Kinetic=0.5-1.8s cuts,katana-crimson,whip-left/flash-slam,poster-slam+stretch-x+Camera(shakeAt). anchor<=0.25s; sfx(${resolvedSfx}).
 EXAMPLE:
-root = Video(aspect="9:16", theme="editorial-light", fps=30, bgm="warm-analog-pulse", scenes=[s1, s2])
-s1 = Scene(duration=3.2s, transition="cut", sfx="whoosh-soft", children=[Camera(motion="push-in", intensity=0.4), Backdrop(variant="paper-grain"), CenterStack(children=[Badge("01", tone="accent", delay=0.05s), SketchAnnotate(shape="underline", delay=0.3s, children=[KineticText("Ship studio motion fast.", variant="hero", highlight="studio motion", enter="mask-rise", delay=0.15s)])])])
-s2 = Scene(duration=3.5s, transition="wipe-up", transitionDuration=450ms, sfx="shutter-click", children=[Backdrop(variant="swiss-grid"), Split(left=[MediaCutout(query="minimalist studio desk", shape="polaroid", tilt=-2, kenBurns=true)], right=[MetricCounter(from=0, to=60, suffix="fps", label="Deterministic")])])`;
+root=Video("9:16","editorial-light",scenes=[s1,s2])
+s1=Scene(3s,children=[Camera("push-in"),Backdrop("paper-grain"),CenterStack([Badge("01"),SketchAnnotate("underline",[KineticText("Ship fast.",variant="hero",highlight="fast",enter="mask-rise")])])])
+s2=Scene(3.2s,transition="wipe-up",transitionDuration=400ms,sfx="shutter-click",children=[Backdrop("swiss-grid"),Split(left=[MediaCutout("studio desk",shape="polaroid")],right=[MetricCounter(60,suffix="fps",label="Sync")])])`;
 }

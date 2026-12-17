@@ -164,8 +164,8 @@ test("All 19 OpenUI Lang v2 components parse and compile cleanly", () => {
     ]
   );
 
-  // Verify SUPPORTED_COMPONENTS registry length (20 semantic components)
-  assert.equal(SUPPORTED_COMPONENTS.length, 20);
+  // Verify SUPPORTED_COMPONENTS registry length (27 semantic components in v2.5)
+  assert.equal(SUPPORTED_COMPONENTS.length, 27);
 });
 
 test("Circular references are caught safely without infinite recursion", () => {
@@ -180,18 +180,22 @@ test("Circular references are caught safely without infinite recursion", () => {
   assert.equal(tl.scenes.length, 1);
 });
 
-test("getOpenUISystemPrompt is compact (~600-800 tokens), covers all 20 components, and includes a valid compilable example", () => {
+test("getOpenUISystemPrompt is compact (~750-1050 tokens), covers all 27 components, and includes a valid compilable example", () => {
   const prompt = getOpenUISystemPrompt("whoosh-fast, pop-ui, sub-slam");
 
   assert.ok(prompt.includes("whoosh-fast, pop-ui, sub-slam"));
   for (const comp of SUPPORTED_COMPONENTS) {
     assert.ok(prompt.includes(comp), `Prompt missing component: ${comp}`);
   }
+  assert.ok(prompt.includes("katana-crimson"));
+  assert.ok(prompt.includes("apple-keynote"));
+  assert.ok(prompt.includes("postFx"));
+  assert.ok(prompt.includes("shakeIntensity"));
 
-  // Approximate token check (~4 chars/token; keep concise ~600-750 tokens)
+  // Approximate token check (~4 chars/token; keep concise <= 1050 tokens)
   const approxTokens = Math.ceil(prompt.length / 4);
   assert.ok(
-    approxTokens >= 350 && approxTokens <= 850,
+    approxTokens >= 450 && approxTokens <= 1050,
     `Unexpected prompt token estimate: ${approxTokens} (${prompt.length} chars)`
   );
 
@@ -205,4 +209,113 @@ test("getOpenUISystemPrompt is compact (~600-800 tokens), covers all 20 componen
   assert.equal(compiled.warnings.length, 0);
   assert.equal(compiled.scenes.length, 2);
 });
+
+test("OpenUI Lang v2.5 compiles all 7 new components, themes, transitions, enter anims, postFx, and fast 0.4s scenes cleanly", () => {
+  const v25Script = `
+    root = Video(
+      aspect="16:9",
+      theme="katana-crimson",
+      fps=60,
+      postFx={ bloom: 0.45, chromatic: 0.2, grain: 0.04, vignette: 0.35, letterbox: true },
+      scenes=[s1, s2, s3, s4, s5, s6]
+    )
+    s1 = Scene(
+      duration=0.4s,
+      transition="flash-slam",
+      transitionDuration=0.2s,
+      flashColor="#FF2A3B",
+      children=[
+        Camera(motion="whip-zoom", intensity=0.8, shakeAt=0.1s, shakeIntensity=0.85, shakeDuration=0.25s),
+        Backdrop(variant="perspective-grid"),
+        CenterStack([
+          KineticText("KATANA", variant="poster-slam", enter="slam-blur", viewfinder=true, bloom=true),
+          KineticText("VELOCITY", variant="outline-stroke", enter="stretch-x")
+        ])
+      ]
+    )
+    s2 = Scene(
+      duration=2.5s,
+      transition="whip-left",
+      transitionDuration=0.18s,
+      children=[
+        Backdrop(variant="bokeh-particles"),
+        CursorClick(from="bottom-left", to="center", clickAt=0.6s, label="Launch", style="pointer"),
+        NodeFlow(
+          nodes=[{ label: "Prompt", sublabel: "OpenUI" }, { label: "Compile", sublabel: "AST" }, { label: "Render", sublabel: "60fps" }],
+          direction="horizontal",
+          beamStyle="pulse",
+          activeIndex=1
+        )
+      ]
+    )
+    s3 = Scene(
+      duration=2.5s,
+      transition="whip-right",
+      children=[
+        Backdrop(variant="spotlight-sweep"),
+        TimelineUI(
+          title="Keyframes",
+          playheadSpeed=1.2,
+          tracks=[{ label: "Camera", start: 0, end: 0.8, keyframes: [0.1, 0.5] }]
+        ),
+        VectorStage(preset="bezier-editor", speed=1.4, label="Ease", intensity=0.9, enter="flip-3d")
+      ]
+    )
+    s4 = Scene(
+      duration=2.0s,
+      transition="whip-up",
+      children=[
+        Backdrop(variant="flash-strobe"),
+        AudioWave(style="bars", bars=24, intensity=0.85, label="Master", enter="glitch-cut"),
+        ChatBubble(prompt="Build a launch reel", reply="Compiling 6 scenes...", typing=true, bubbleTheme="dark")
+      ]
+    )
+    s5 = Scene(
+      duration=2.2s,
+      transition="split-curtain",
+      children=[
+        CompareSplit(
+          leftLabel="Before",
+          rightLabel="After",
+          sweepFrom=0.2,
+          sweepTo=0.8,
+          left=[Badge("LEGACY")],
+          right=[Badge("KINTAX v2.5", tone="accent")]
+        )
+      ]
+    )
+    s6 = Scene(
+      duration=1.5s,
+      transition="shutter-slice",
+      children=[KineticText("DONE", variant="hero")]
+    )
+  `;
+
+  const tl = compileOpenUI(v25Script);
+  assert.equal(tl.errors.length, 0);
+  assert.equal(tl.warnings.length, 0);
+  assert.equal(tl.theme, "katana-crimson");
+  assert.deepEqual(tl.postFx, {
+    bloom: 0.45,
+    chromatic: 0.2,
+    grain: 0.04,
+    vignette: 0.35,
+    letterbox: true,
+  });
+  assert.equal(tl.scenes.length, 6);
+
+  const s1 = tl.scenes[0];
+  assert.equal(s1.duration, 0.4);
+  assert.equal(s1.flashColor, "#FF2A3B");
+  assert.equal(s1.camera?.motion, "whip-zoom");
+  assert.equal(s1.camera?.shakeAt, 0.1);
+  assert.equal(s1.camera?.shakeIntensity, 0.85);
+  assert.equal(s1.camera?.shakeDuration, 0.25);
+  assert.equal(s1.backdrop?.variant, "perspective-grid");
+
+  // Verify Apple Keynote & Cyber Terminal themes compile cleanly too
+  assert.equal(compileOpenUI(`root = Video(theme="apple-keynote", scenes=[s1])\ns1 = Scene(duration=1s, children=[Badge("OS")])`).theme, "apple-keynote");
+  assert.equal(compileOpenUI(`root = Video(theme="cyber-terminal", scenes=[s1])\ns1 = Scene(duration=1s, children=[Badge("SYS")])`).theme, "cyber-terminal");
+});
+
 
