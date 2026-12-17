@@ -42,6 +42,38 @@ s1 = Scene(duration=3s, children=[
 	}
 }
 
+func TestExtractOuiDirectivesV25KineticAndCompareSplit(t *testing.T) {
+	src := `root = Video(
+  aspect="16:9",
+  theme="katana-crimson",
+  fps=60,
+  bgm="hyper-katana-drive",
+  bgmVolume=0.38,
+  postFx={ bloom: 0.45, grain: 0.14, vignette: 0.4, letterbox: true },
+  scenes=[s1, s2]
+)
+s1 = Scene(duration=0.35s, transition="flash-slam", sfx="sub-drop", children=[
+  Camera(motion="whip-zoom", intensity=0.8, shakeAt=0.1s, shakeIntensity=0.7),
+  KineticText("KATANA", variant="poster-slam", enter="stretch-x", viewfinder=true, bloom=true)
+])
+s2 = Scene(duration=2.4s, transition="whip-left", transitionDuration=240ms, sfx="whoosh-tech", children=[
+  CompareSplit(leftLabel="Before", rightLabel="After", left=[Badge("v2")], right=[Badge("v2.5")])
+])`
+
+	dirs := ExtractOuiDirectives(src)
+	if dirs.BGM != "hyper-katana-drive" {
+		t.Fatalf("expected bgm hyper-katana-drive, got %q", dirs.BGM)
+	}
+	if !dirs.HasBGMVolume || dirs.BGMVolume != 0.38 {
+		t.Fatalf("expected bgmVolume 0.38, got %v", dirs.BGMVolume)
+	}
+
+	overridden := ApplyOuiOverrides(src, "9:16", 30)
+	if !strings.Contains(overridden, `aspect="9:16"`) || !strings.Contains(overridden, `fps=30`) {
+		t.Fatalf("v2.5 overrides not applied: %s", overridden)
+	}
+}
+
 func TestBuildAudioFilterArgs(t *testing.T) {
 	// Empty audio -> -an
 	anArgs := BuildAudioFilterArgs(AudioMixSpec{DurationSec: 5})
