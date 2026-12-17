@@ -26,140 +26,91 @@ export const PRESETS: PresetDefinition[] = [
     defaultAspect: "9:16",
     description:
       "Pinterest-grade editorial reel with kinetic serif typography, Rough.js hand-drawn accents, polaroid cutout, and karaoke captions.",
-    source: `root = Video(
-  aspect="9:16",
-  theme="editorial-light",
-  fps=30,
-  title="Editorial Cutout",
-  bgm="warm-analog-pulse",
-  subtitles=subs,
-  scenes=[s1, s2, s3]
+    source: `root = Video("9:16", "editorial-light", [s1, s2, s3], {
+  fps: 30,
+  title: "Editorial Cutout",
+  bgm: "warm-analog-pulse",
+  subtitles: subs
+})
+
+subs = SubtitleTrack([
+  { text: "Stop building motion timelines by hand.", start: 0.2, end: 3.1, highlight: "by hand" },
+  { text: "Write semantic scenes once and reflow everywhere.", start: 3.3, end: 6.4, highlight: "reflow" },
+  { text: "Pure time functions at sixty frames per second.", start: 6.6, end: 9.6, highlight: "Pure time" }
+], "karaoke", { position: "bottom" })
+
+s1 = Scene(3.5, [
+  Camera("push-in", 0.45),
+  Backdrop("paper-grain", { vignette: false }),
+  CenterStack([
+    issueBadge,
+    SketchAnnotate("underline", [heroTitle], { color: "#D97757", delay: 0.35 }),
+    heroSubtitle
+  ], { gap: "md" })
+], { transition: "cut", sfx: "paper-whoosh" })
+
+issueBadge = Badge("ISSUE 04 · MOTION SYSTEMS", "neutral", { enter: "spring-scale", delay: 0.05 })
+heroTitle = KineticText("Craft motion that feels human.", "hero", {
+  highlight: "feels human",
+  highlightStyle: "marker",
+  enter: "mask-rise",
+  delay: 0.15
+})
+heroSubtitle = KineticText(
+  "Zero keyframe math. Auto-responsive from widescreen to vertical.",
+  "subtitle",
+  { enter: "fade-blur", delay: 0.45 }
 )
 
-subs = SubtitleTrack(
-  style="karaoke",
-  position="bottom",
-  cues=[
-    { text: "Stop building motion timelines by hand.", start: 0.2s, end: 3.1s, highlight: "by hand" },
-    { text: "Write semantic scenes once and reflow everywhere.", start: 3.3s, end: 6.4s, highlight: "reflow" },
-    { text: "Pure time functions at sixty frames per second.", start: 6.6s, end: 9.6s, highlight: "Pure time" }
-  ]
-)
+s2 = Scene(3.8, [
+  Camera("ken-burns", 0.35),
+  Backdrop("swiss-grid", { vignette: false }),
+  Split(
+    [studioPolaroid],
+    [
+      CenterStack([
+        cqBadge,
+        splitTitle,
+        SketchAnnotate("circle", [detMetric], { label: "Auto-reflow", delay: 0.55 })
+      ], { gap: "sm", align: "start" })
+    ],
+    { ratio: "50-50", direction: "auto", gap: "md" }
+  )
+], { transition: "wipe-up", transitionDuration: 0.42, sfx: "shutter-soft" })
 
-s1 = Scene(
-  duration=3.5s,
-  transition="cut",
-  sfx="paper-whoosh",
-  children=[
-    Camera(motion="push-in", intensity=0.45),
-    Backdrop(variant="paper-grain", vignette=false),
-    CenterStack(
-      gap="md",
-      children=[
-        Badge("ISSUE 04 · MOTION SYSTEMS", tone="neutral", enter="spring-scale", delay=0.05s),
-        SketchAnnotate(
-          shape="underline",
-          color="#D97757",
-          delay=0.35s,
-          children=[
-            KineticText(
-              "Craft motion that feels human.",
-              variant="hero",
-              highlight="feels human",
-              highlightStyle="marker",
-              enter="mask-rise",
-              delay=0.15s
-            )
-          ]
-        ),
-        KineticText(
-          "Zero keyframe math. Auto-responsive from widescreen to vertical.",
-          variant="subtitle",
-          enter="fade-blur",
-          delay=0.45s
-        )
-      ]
-    )
-  ]
-)
+studioPolaroid = MediaCutout("minimalist ceramic studio travertine desk", "polaroid", {
+  src: "/src/assets/images/editorial_cutout_studio_1797432696738.jpg",
+  alt: "Studio ceramic vessel and linen notebook",
+  caption: "Tactile Still Life · 35mm",
+  tilt: -2.5,
+  kenBurns: true,
+  enter: "pop-tilt",
+  delay: 0.15,
+  sfx: "polaroid-snap"
+})
+cqBadge = Badge("CONTAINER QUERIES", "accent", { enter: "spring-scale", delay: 0.2 })
+splitTitle = KineticText("One script. Every aspect ratio.", "title", {
+  align: "left",
+  enter: "spring-up",
+  delay: 0.3
+})
+detMetric = MetricCounter(100, "Deterministic f(t)", { from: 0, suffix: "%", delay: 0.4 })
 
-s2 = Scene(
-  duration=3.8s,
-  transition="wipe-up",
-  transitionDuration=500ms,
-  sfx="shutter-soft",
-  children=[
-    Camera(motion="ken-burns", intensity=0.35),
-    Backdrop(variant="swiss-grid", vignette=false),
-    Split(
-      ratio="50-50",
-      direction="auto",
-      gap="md",
-      left=[
-        MediaCutout(
-          query="minimalist ceramic studio travertine desk",
-          src="/src/assets/images/editorial_cutout_studio_1797432696738.jpg",
-          alt="Studio ceramic vessel and linen notebook",
-          shape="polaroid",
-          caption="Tactile Still Life · 35mm",
-          tilt=-2.5,
-          kenBurns=true,
-          enter="pop-tilt",
-          delay=0.15s,
-          sfx="polaroid-snap"
-        )
-      ],
-      right=[
-        CenterStack(
-          gap="sm",
-          align="start",
-          children=[
-            Badge("CONTAINER QUERIES", tone="accent", enter="spring-scale", delay=0.2s),
-            KineticText(
-              "One script. Every aspect ratio.",
-              variant="title",
-              align="left",
-              enter="spring-up",
-              delay=0.3s
-            ),
-            SketchAnnotate(
-              shape="circle",
-              label="Auto-reflow",
-              delay=0.55s,
-              children=[
-                MetricCounter(from=0, to=100, suffix="%", label="Deterministic f(t)", delay=0.4s)
-              ]
-            )
-          ]
-        )
-      ]
-    )
-  ]
-)
+s3 = Scene(3.4, [
+  Backdrop("paper-grain"),
+  CenterStack([
+    outroTitle,
+    SketchAnnotate("squiggle", [outroSub], { delay: 0.35 }),
+    outroTicker
+  ], { gap: "md" })
+], { transition: "morph-blur", transitionDuration: 0.42, sfx: "chime-warm" })
 
-s3 = Scene(
-  duration=3.4s,
-  transition="morph-blur",
-  transitionDuration=450ms,
-  sfx="chime-warm",
-  children=[
-    Backdrop(variant="paper-grain"),
-    CenterStack(
-      gap="md",
-      children=[
-        KineticText("Kintax v2", variant="hero", enter="spring-scale", delay=0.1s),
-        SketchAnnotate(
-          shape="squiggle",
-          delay=0.35s,
-          children=[
-            KineticText("Editorial motion at code speed.", variant="subtitle", delay=0.25s)
-          ]
-        ),
-        Ticker(items=["16:9 CINEMA", "9:16 REELS", "1:1 SQUARE", "PURE SVG"], speed=1.1, variant="minimal", delay=0.4s)
-      ]
-    )
-  ]
-)`,
+outroTitle = KineticText("Kintax v2", "hero", { enter: "spring-scale", delay: 0.1 })
+outroSub = KineticText("Editorial motion at code speed.", "subtitle", { delay: 0.25 })
+outroTicker = Ticker(["16:9 CINEMA", "9:16 REELS", "1:1 SQUARE", "PURE SVG"], "minimal", {
+  speed: 1.1,
+  delay: 0.4
+})`,
   },
   {
     id: "midnight-saas-launch",
@@ -168,144 +119,88 @@ s3 = Scene(
     defaultAspect: "16:9",
     description:
       "Dark high-contrast SaaS launch reel with glowing revenue metrics, animated cubic-Bezier area chart, BentoGrid KPIs, and CSS 3D terminal.",
-    source: `root = Video(
-  aspect="16:9",
-  theme="midnight-saas",
-  fps=30,
-  title="Midnight SaaS Launch",
-  bgm="deep-synth-pulse",
-  subtitles=subs,
-  scenes=[s1, s2, s3]
-)
+    source: `root = Video("16:9", "midnight-saas", [s1, s2, s3], {
+  fps: 30,
+  title: "Midnight SaaS Launch",
+  bgm: "deep-synth-pulse",
+  subtitles: subs
+})
 
-subs = SubtitleTrack(
-  style="pill",
-  position="bottom",
-  cues=[
-    { text: "Meet deterministic telemetry for modern teams.", start: 0.3s, end: 3.2s, highlight: "deterministic" },
-    { text: "Track revenue velocity with zero frame drops.", start: 3.5s, end: 6.7s, highlight: "revenue velocity" },
-    { text: "Deploy your render pipeline in one command.", start: 7.0s, end: 9.8s, highlight: "one command" }
-  ]
-)
+subs = SubtitleTrack([
+  { text: "Meet deterministic telemetry for modern teams.", start: 0.3, end: 3.2, highlight: "deterministic" },
+  { text: "Track revenue velocity with zero frame drops.", start: 3.5, end: 6.7, highlight: "revenue velocity" },
+  { text: "Deploy your render pipeline in one command.", start: 7.0, end: 9.8, highlight: "one command" }
+], "pill", { position: "bottom" })
 
-s1 = Scene(
-  duration=3.6s,
-  transition="cut",
-  sfx="sub-drop",
-  children=[
-    Camera(motion="push-in", intensity=0.35, rackBlurFrom=5, rackBlurTo=0),
-    Backdrop(variant="mesh-glow", patternOpacity=0.4),
-    GlowOrb(color="#22D3EE", secondaryColor="#10B981", size="lg", placement="center", intensity=0.55),
-    CenterStack(
-      gap="md",
-      children=[
-        Badge("RELEASE 2.4 · LIVE ENGINE", tone="accent", pulse=true, enter="spring-scale", delay=0.05s),
-        KineticText(
-          "Ship revenue intelligence at 60fps.",
-          variant="hero",
-          highlight="60fps",
-          highlightStyle="glow",
-          enter="fade-blur",
-          delay=0.15s
-        ),
-        MetricCounter(
-          from=0,
-          to=15240,
-          prefix="$",
-          delta="+142% MRR",
-          trendTone="up",
-          label="Monthly Recurring Revenue",
-          delay=0.35s,
-          duration=1.2s,
-          sfx="counter-tick"
-        )
-      ]
-    )
-  ]
-)
+s1 = Scene(3.6, [
+  Camera("push-in", 0.35, { rackBlurFrom: 5, rackBlurTo: 0 }),
+  Backdrop("mesh-glow", { patternOpacity: 0.4 }),
+  GlowOrb("#22D3EE", "center", { secondaryColor: "#10B981", size: "lg", intensity: 0.55 }),
+  CenterStack([releaseBadge, saasHero, mrrMetric], { gap: "md" })
+], { transition: "cut", sfx: "sub-drop" })
 
-s2 = Scene(
-  duration=4.0s,
-  transition="zoom-punch",
-  transitionDuration=450ms,
-  sfx="whoosh-tech",
-  children=[
-    Backdrop(variant="swiss-grid", vignette=true),
-    GlowOrb(color="#10B981", size="md", placement="top-right", intensity=0.35),
-    BentoGrid(
-      columns=2,
-      gap="md",
-      stagger=0.18s,
-      children=[
-        Chart(
-          type="area",
-          title="Revenue Velocity (Q1 - Q4)",
-          data=[
-            { label: "Q1", value: 28 },
-            { label: "Q2", value: 54 },
-            { label: "Q3", value: 89 },
-            { label: "Q4", value: 142 }
-          ],
-          duration=1.2s
-        ),
-        Chart(
-          type="ring",
-          title="SLA Uptime",
-          data=[{ label: "Reliability", value: 99 }],
-          duration=1.1s
-        )
-      ]
-    )
-  ]
-)
+releaseBadge = Badge("RELEASE 2.4 · LIVE ENGINE", "accent", {
+  pulse: true,
+  enter: "spring-scale",
+  delay: 0.05
+})
+saasHero = KineticText("Ship revenue intelligence at 60fps.", "hero", {
+  highlight: "60fps",
+  highlightStyle: "glow",
+  enter: "fade-blur",
+  delay: 0.15
+})
+mrrMetric = MetricCounter(15240, "Monthly Recurring Revenue", {
+  from: 0,
+  prefix: "$",
+  trend: "+142% MRR",
+  trendTone: "up",
+  delay: 0.35,
+  duration: 1.2,
+  sfx: "counter-tick"
+})
 
-s3 = Scene(
-  duration=3.6s,
-  transition="iris",
-  transitionDuration=500ms,
-  sfx="click-confirm",
-  children=[
-    Backdrop(variant="radial-spot"),
-    Split(
-      ratio="40-60",
-      direction="auto",
-      gap="md",
-      left=[
-        CenterStack(
-          gap="sm",
-          align="start",
-          children=[
-            Badge("ZERO CONFIG CLI", tone="success", delay=0.1s),
-            KineticText(
-              "One script. Pixel-exact MP4.",
-              variant="title",
-              align="left",
-              enter="spring-up",
-              delay=0.2s
-            )
-          ]
-        )
-      ],
-      right=[
-        DeviceFrame(
-          device="browser",
-          title="kintax.studio/launch",
-          theme="dark",
-          delay=0.25s,
-          children=[
-            CodeBlock(
-              "const timeline = compileOpenUI(script);\nawait renderHeadless(timeline, { fps: 60 });",
-              language="ts",
-              filename="render.ts",
-              highlightLines=[2],
-              typing=true,
-              duration=1.4s
-            )
-          ]
-        )
-      ]
-    )
-  ]
+s2 = Scene(4.0, [
+  Backdrop("swiss-grid", { vignette: true }),
+  GlowOrb("#10B981", "top-right", { size: "md", intensity: 0.35 }),
+  BentoGrid([velocityChart, slaChart], 2, { gap: "md", stagger: 0.18 })
+], { transition: "zoom-punch", transitionDuration: 0.42, sfx: "whoosh-tech" })
+
+velocityChart = Chart("area", [
+  { label: "Q1", value: 28 },
+  { label: "Q2", value: 54 },
+  { label: "Q3", value: 89 },
+  { label: "Q4", value: 142 }
+], { title: "Revenue Velocity (Q1 - Q4)", duration: 1.2 })
+slaChart = Chart("ring", [{ label: "Reliability", value: 99 }], {
+  title: "SLA Uptime",
+  duration: 1.1
+})
+
+s3 = Scene(3.6, [
+  Backdrop("radial-spot"),
+  Split(
+    [CenterStack([cliBadge, cliTitle], { gap: "sm", align: "start" })],
+    [launchBrowser],
+    { ratio: "30-70", direction: "auto", gap: "md" }
+  )
+], { transition: "iris", transitionDuration: 0.42, sfx: "click-confirm" })
+
+cliBadge = Badge("ZERO CONFIG CLI", "success", { delay: 0.1 })
+cliTitle = KineticText("One script. Pixel-exact MP4.", "title", {
+  align: "left",
+  enter: "spring-up",
+  delay: 0.2
+})
+launchBrowser = DeviceFrame("browser", [renderCode], {
+  title: "kintax.studio/launch",
+  theme: "dark",
+  delay: 0.25
+})
+renderCode = CodeBlock(
+  "const timeline = compileOpenUI(script);\nawait renderHeadless(timeline, { fps: 60 });",
+  "ts",
+  { filename: "render.ts", highlightLines: [2], typing: true, duration: 1.4 }
 )`,
   },
   {
@@ -315,125 +210,72 @@ s3 = Scene(
     defaultAspect: "1:1",
     description:
       "Swiss/Nothing dot-matrix hardware spec reel with dual-track Ticker ribbons, PosterGrid hardware macro shots, and scramble typography.",
-    source: `root = Video(
-  aspect="1:1",
-  theme="nothing-mono",
-  fps=30,
-  title="KOTO-01 Spec Sheet",
-  bgm="modular-clock-120",
-  scenes=[s1, s2, s3]
-)
+    source: `root = Video("1:1", "nothing-mono", [s1, s2, s3], {
+  fps: 30,
+  title: "KOTO-01 Spec Sheet",
+  bgm: "modular-clock-120"
+})
 
-s1 = Scene(
-  duration=3.5s,
-  transition="cut",
-  sfx="relay-click",
-  children=[
-    Camera(motion="pull-out", intensity=0.4),
-    Backdrop(variant="dot-grid"),
-    CenterStack(
-      gap="md",
-      children=[
-        Ticker(
-          items=["KOTO-01", "ANODIZED 6061", "96KHZ DAC", "SIGNAL RED"],
-          variant="ribbon",
-          speed=1.3
-        ),
-        KineticText(
-          "KOTO-01",
-          variant="hero",
-          enter="scramble",
-          duration=1.0s,
-          delay=0.15s
-        ),
-        KineticText(
-          "PRECISION TACTILE AUDIO INTERFACE",
-          variant="eyebrow",
-          enter="fade-blur",
-          delay=0.35s
-        ),
-        Badge("BATCH 01 · SERIALIZED", tone="outline", pulse=true, delay=0.5s)
-      ]
-    )
-  ]
-)
+s1 = Scene(3.5, [
+  Camera("pull-out", 0.4),
+  Backdrop("dot-grid"),
+  CenterStack([specRibbon, kotoHero, kotoEyebrow, batchBadge], { gap: "md" })
+], { transition: "cut", sfx: "relay-click" })
 
-s2 = Scene(
-  duration=3.8s,
-  transition="iris",
-  transitionDuration=500ms,
-  sfx="servo-whir",
-  children=[
-    Backdrop(variant="dot-grid"),
-    PosterGrid(
-      columns=2,
-      gap="md",
-      tilt=2,
-      stagger=0.18s,
-      children=[
-        MediaCutout(
-          query="minimalist industrial audio controller hardware",
-          src="/src/assets/images/koto_hardware_device_1797432696458.jpg",
-          alt="KOTO-01 top-down studio chassis",
-          shape="card",
-          frame="border",
-          kenBurns=true,
-          sfx="tap-crisp"
-        ),
-        MediaCutout(
-          query="brushed titanium mechanical dial acoustic grille",
-          src="/src/assets/images/koto_poster_detail_1797432696352.jpg",
-          alt="Brushed titanium rotary encoder detail",
-          shape="card",
-          frame="border",
-          kenBurns=true,
-          sfx="tap-crisp"
-        )
-      ]
-    )
-  ]
-)
+specRibbon = Ticker(["KOTO-01", "ANODIZED 6061", "96KHZ DAC", "SIGNAL RED"], "ribbon", {
+  speed: 1.3
+})
+kotoHero = KineticText("KOTO-01", "hero", {
+  enter: "scramble",
+  duration: 1.0,
+  delay: 0.15
+})
+kotoEyebrow = KineticText("PRECISION TACTILE AUDIO INTERFACE", "eyebrow", {
+  enter: "fade-blur",
+  delay: 0.35
+})
+batchBadge = Badge("BATCH 01 · SERIALIZED", "outline", { pulse: true, delay: 0.5 })
 
-s3 = Scene(
-  duration=3.5s,
-  transition="wipe-up",
-  transitionDuration=450ms,
-  sfx="bell-mono",
-  children=[
-    Backdrop(variant="scanlines"),
-    CenterStack(
-      gap="md",
-      children=[
-        Split(
-          ratio="50-50",
-          direction="auto",
-          gap="md",
-          left=[
-            MetricCounter(from=0, to=96, suffix="kHz", label="24-Bit Studio DAC", delay=0.15s)
-          ],
-          right=[
-            MetricCounter(from=0, to=0.4, decimals=1, suffix="ms", label="Roundtrip Latency", delay=0.25s)
-          ]
-        ),
-        SketchAnnotate(
-          shape="box",
-          color="#FF3B30",
-          delay=0.45s,
-          children=[
-            KineticText("Engineered in pure aluminum.", variant="title", enter="mask-rise", delay=0.25s)
-          ]
-        ),
-        Ticker(
-          items=["SHIPPING Q2", "LIMITED RUN", "KOTO LABS"],
-          variant="bar",
-          direction="right",
-          speed=1.0,
-          delay=0.4s
-        )
-      ]
-    )
-  ]
-)`,
+s2 = Scene(3.8, [
+  Backdrop("dot-grid"),
+  PosterGrid([chassisPhoto, encoderPhoto], 2, { gap: "md", tilt: 2, stagger: 0.18 })
+], { transition: "iris", transitionDuration: 0.42, sfx: "servo-whir" })
+
+chassisPhoto = MediaCutout("minimalist industrial audio controller hardware", "card", {
+  src: "/src/assets/images/koto_hardware_device_1797432696458.jpg",
+  alt: "KOTO-01 top-down studio chassis",
+  frame: "border",
+  kenBurns: true,
+  sfx: "tap-crisp"
+})
+encoderPhoto = MediaCutout("brushed titanium mechanical dial acoustic grille", "card", {
+  src: "/src/assets/images/koto_poster_detail_1797432696352.jpg",
+  alt: "Brushed titanium rotary encoder detail",
+  frame: "border",
+  kenBurns: true,
+  sfx: "tap-crisp"
+})
+
+s3 = Scene(3.5, [
+  Backdrop("scanlines"),
+  CenterStack([
+    Split([dacMetric], [latencyMetric], { ratio: "50-50", direction: "auto", gap: "md" }),
+    SketchAnnotate("box", [kotoOutro], { color: "#FF3B30", delay: 0.45 }),
+    footerTicker
+  ], { gap: "md" })
+], { transition: "wipe-up", transitionDuration: 0.42, sfx: "bell-mono" })
+
+dacMetric = MetricCounter(96, "24-Bit Studio DAC", { from: 0, suffix: "kHz", delay: 0.15 })
+latencyMetric = MetricCounter(0.4, "Roundtrip Latency", { from: 0, decimals: 1, suffix: "ms", delay: 0.25 })
+kotoOutro = KineticText("Engineered in pure aluminum.", "title", {
+  enter: "mask-rise",
+  delay: 0.25
+})
+footerTicker = Ticker(["SHIPPING Q2", "LIMITED RUN", "KOTO LABS"], "bar", {
+  direction: "right",
+  speed: 1.0,
+  delay: 0.4
+})`,
   },
   {
     id: "katana-kinetic-hype",
@@ -442,180 +284,98 @@ s3 = Scene(
     defaultAspect: "16:9",
     description:
       "High-velocity brutalist crimson reel with whip directional blur cuts, flash-slam impact shakes, perspective grids, NodeFlow, TimelineUI, and VectorStage.",
-    source: `root = Video(
-  aspect="16:9",
-  theme="katana-crimson",
-  fps=60,
-  title="Katana Kinetic Hype",
-  bgm="hyper-katana-drive",
-  postFx={ bloom: 0.45, grain: 0.14, vignette: 0.4, letterbox: true },
-  scenes=[s1, s2, s3, s4, s5, s6]
-)
+    source: `root = Video("16:9", "katana-crimson", [s1, s2, s3, s4, s5, s6], {
+  fps: 60,
+  title: "Katana Kinetic Hype",
+  bgm: "hyper-katana-drive",
+  postFx: { bloom: 0.45, grain: 0.14, vignette: 0.4, letterbox: true }
+})
 
-s1 = Scene(
-  duration=1.1s,
-  transition="cut",
-  sfx="sub-drop",
-  children=[
-    Camera(motion="whip-zoom", intensity=0.75, shakeAt=0.18s, shakeIntensity=0.6, shakeDuration=0.28s),
-    Backdrop(variant="perspective-grid"),
-    CenterStack(
-      gap="sm",
-      children=[
-        Badge("KINTAX V2.5 · KINETIC ENGINE", tone="accent", pulse=true, delay=0.04s),
-        KineticText(
-          "KATANA VELOCITY",
-          variant="poster-slam",
-          enter="stretch-x",
-          viewfinder=true,
-          bloom=true,
-          delay=0.08s
-        )
-      ]
-    )
-  ]
-)
+s1 = Scene(1.1, [
+  Camera("whip-zoom", 0.75, { shakeAt: 0.18, shakeIntensity: 0.6, shakeDuration: 0.28 }),
+  Backdrop("perspective-grid"),
+  CenterStack([engineBadge, katanaTitle], { gap: "sm" })
+], { transition: "cut", sfx: "sub-drop" })
 
-s2 = Scene(
-  duration=1.8s,
-  transition="flash-slam",
-  transitionDuration=220ms,
-  flashColor="#FF2A3B",
-  sfx="riser-hit",
-  children=[
-    Camera(motion="push-in", intensity=0.5, shakeAt=0.12s, shakeIntensity=0.55, shakeDuration=0.22s),
-    Backdrop(variant="bokeh-particles"),
-    CenterStack(
-      gap="md",
-      children=[
-        ChatBubble(
-          prompt="One prompt.",
-          reply="Directing 6 scenes at 60fps.",
-          sender="Director",
-          assistant="Kintax v2.5",
-          typing=true,
-          bubbleTheme="dark",
-          delay=0.08s
-        )
-      ]
-    )
-  ]
-)
+engineBadge = Badge("KINTAX V2.5 · KINETIC ENGINE", "accent", { pulse: true, delay: 0.04 })
+katanaTitle = KineticText("KATANA VELOCITY", "poster-slam", {
+  enter: "stretch-x",
+  viewfinder: true,
+  bloom: true,
+  delay: 0.08
+})
 
-s3 = Scene(
-  duration=2.0s,
-  transition="whip-left",
-  transitionDuration=240ms,
-  sfx="whoosh-tech",
-  children=[
-    Backdrop(variant="spotlight-sweep"),
-    CenterStack(
-      gap="md",
-      children=[
-        KineticText(
-          "ZERO KEYFRAMES",
-          variant="outline-stroke",
-          enter="slam-blur",
-          bloom=true,
-          delay=0.05s
-        ),
-        NodeFlow(
-          nodes=[
-            { label: "Agent", sublabel: "Prompt", icon: "spark" },
-            { label: "MCP", sublabel: "Validate", icon: "zap" },
-            { label: "OpenUI", sublabel: ".oui AST", icon: "code" },
-            { label: "FFmpeg", sublabel: "1080p MP4", icon: "layers" }
-          ],
-          beamStyle="pulse",
-          delay=0.15s
-        )
-      ]
-    )
-  ]
-)
+s2 = Scene(1.8, [
+  Camera("push-in", 0.5, { shakeAt: 0.12, shakeIntensity: 0.55, shakeDuration: 0.22 }),
+  Backdrop("bokeh-particles"),
+  CenterStack([directorChat], { gap: "md" })
+], { transition: "flash-slam", transitionDuration: 0.26, flashColor: "#FF2A3B", sfx: "riser-hit" })
 
-s4 = Scene(
-  duration=2.1s,
-  transition="whip-up",
-  transitionDuration=240ms,
-  sfx="click-confirm",
-  children=[
-    Backdrop(variant="perspective-grid"),
-    CenterStack(
-      gap="md",
-      children=[
-        TimelineUI(
-          title="KATANA MASTER BUS",
-          playheadSpeed=1.4,
-          tracks=[
-            { label: "Camera Shake", start: 0.05, end: 0.85, keyframes: [0.15, 0.45, 0.78] },
-            { label: "Whip Motion", start: 0.2, end: 0.95, keyframes: [0.25, 0.65] }
-          ],
-          delay=0.08s
-        )
-      ]
-    ),
-    CursorClick(
-      from="bottom-right",
-      to="center",
-      clickAt=0.75s,
-      style="crosshair",
-      label="Lock Beat",
-      delay=0.1s,
-      sfx="pop-crisp"
-    )
-  ]
-)
+directorChat = ChatBubble("One prompt.", "Directing 6 scenes at 60fps.", {
+  sender: "Director",
+  assistant: "Kintax v2.5",
+  typing: true,
+  theme: "dark",
+  delay: 0.08
+})
 
-s5 = Scene(
-  duration=1.9s,
-  transition="shutter-slice",
-  transitionDuration=280ms,
-  sfx="servo-whir",
-  children=[
-    Backdrop(variant="bokeh-particles"),
-    BentoGrid(
-      columns=2,
-      gap="md",
-      stagger=0.1s,
-      children=[
-        VectorStage(preset="bezier-editor", speed=1.4, label="EASING CURVE", enter="flip-3d"),
-        VectorStage(preset="starburst", speed=1.3, label="IMPACT CORE", enter="spring-scale")
-      ]
-    )
-  ]
-)
+s3 = Scene(2.0, [
+  Backdrop("spotlight-sweep"),
+  CenterStack([zeroHeading, pipelineFlow], { gap: "md" })
+], { transition: "whip-left", transitionDuration: 0.26, sfx: "whoosh-tech" })
 
-s6 = Scene(
-  duration=1.4s,
-  transition="flash-slam",
-  transitionDuration=220ms,
-  flashColor="#FF2A3B",
-  sfx="bass-drop",
-  children=[
-    Camera(motion="pull-out", intensity=0.6, shakeAt=0.12s, shakeIntensity=0.6, shakeDuration=0.25s),
-    Backdrop(variant="flash-strobe"),
-    CenterStack(
-      gap="sm",
-      children=[
-        KineticText(
-          "SHIP FASTER",
-          variant="poster-slam",
-          enter="slam-blur",
-          viewfinder=true,
-          bloom=true,
-          delay=0.05s
-        ),
-        Ticker(
-          items=["60FPS", "DETERMINISTIC", "ZERO DISK", "OPENUI V2.5"],
-          variant="ribbon",
-          speed=1.5,
-          delay=0.15s
-        )
-      ]
-    )
-  ]
-)`,
+zeroHeading = KineticText("ZERO KEYFRAMES", "outline-stroke", {
+  enter: "slam-blur",
+  bloom: true,
+  delay: 0.05
+})
+pipelineFlow = NodeFlow([
+  { label: "Agent", sublabel: "Prompt", icon: "spark" },
+  { label: "MCP", sublabel: "Validate", icon: "zap" },
+  { label: "OpenUI", sublabel: ".oui AST", icon: "code" },
+  { label: "FFmpeg", sublabel: "1080p MP4", icon: "layers" }
+], { beamStyle: "pulse", delay: 0.15 })
+
+s4 = Scene(2.1, [
+  Backdrop("perspective-grid"),
+  CenterStack([masterBus], { gap: "md" }),
+  lockCursor
+], { transition: "whip-up", transitionDuration: 0.26, sfx: "click-confirm" })
+
+masterBus = TimelineUI([
+  { label: "Camera Shake", start: 0.05, end: 0.85, keyframes: [0.15, 0.45, 0.78] },
+  { label: "Whip Motion", start: 0.2, end: 0.95, keyframes: [0.25, 0.65] }
+], "KATANA MASTER BUS", { playheadSpeed: 1.4, delay: 0.08 })
+lockCursor = CursorClick("masterBus", 1.5, "Lock Beat", {
+  from: "bottom-right",
+  style: "crosshair",
+  sfx: "pop-crisp"
+})
+
+s5 = Scene(1.9, [
+  Backdrop("bokeh-particles"),
+  BentoGrid([bezierStage, starburstStage], 2, { gap: "md", stagger: 0.1 })
+], { transition: "shutter-slice", transitionDuration: 0.28, sfx: "servo-whir" })
+
+bezierStage = VectorStage("bezier-editor", "EASING CURVE", { speed: 1.4, enter: "flip-3d" })
+starburstStage = VectorStage("starburst", "IMPACT CORE", { speed: 1.3, enter: "spring-scale" })
+
+s6 = Scene(1.4, [
+  Camera("pull-out", 0.6, { shakeAt: 0.12, shakeIntensity: 0.6, shakeDuration: 0.25 }),
+  Backdrop("flash-strobe"),
+  CenterStack([shipTitle, finalRibbon], { gap: "sm" })
+], { transition: "flash-slam", transitionDuration: 0.26, flashColor: "#FF2A3B", sfx: "bass-drop" })
+
+shipTitle = KineticText("SHIP FASTER", "poster-slam", {
+  enter: "slam-blur",
+  viewfinder: true,
+  bloom: true,
+  delay: 0.05
+})
+finalRibbon = Ticker(["60FPS", "DETERMINISTIC", "ZERO DISK", "OPENUI V2.5"], "ribbon", {
+  speed: 1.5,
+  delay: 0.15
+})`,
   },
   {
     id: "ai-product-keynote",
@@ -624,175 +384,180 @@ s6 = Scene(
     defaultAspect: "16:9",
     description:
       "Precision titanium Apple Keynote showcase with CompareSplit reveal, CSS 3D wireframe-cube, oscilloscope AudioWave, DeviceFrame, and rack-focus optics.",
-    source: `root = Video(
-  aspect="16:9",
-  theme="apple-keynote",
-  fps=30,
-  title="AI Product Keynote",
-  bgm="titanium-keynote-pad",
-  postFx={ bloom: 0.25, vignette: 0.25, grain: 0.02 },
-  scenes=[s1, s2, s3, s4, s5]
+    source: `root = Video("16:9", "apple-keynote", [s1, s2, s3, s4, s5], {
+  fps: 30,
+  title: "AI Product Keynote",
+  bgm: "titanium-keynote-pad",
+  postFx: { bloom: 0.25, vignette: 0.25, grain: 0.02 }
+})
+
+s1 = Scene(2.8, [
+  Camera("push-in", 0.35, { rackBlurFrom: 6, rackBlurTo: 0 }),
+  Backdrop("radial-spot"),
+  GlowOrb("#0A84FF", "center", { secondaryColor: "#BF5AF2", size: "lg", intensity: 0.45 }),
+  CenterStack([keynoteBadge, keynoteHero, keynoteSub], { gap: "md" })
+], { transition: "cut", sfx: "chime-warm" })
+
+keynoteBadge = Badge("KEYNOTE · PRO ENGINE", "accent", { delay: 0.05 })
+keynoteHero = KineticText("Intelligence in every frame.", "hero", {
+  highlight: "every frame",
+  highlightStyle: "glow",
+  enter: "mask-rise",
+  delay: 0.15
+})
+keynoteSub = KineticText(
+  "Pure titanium precision powered by deterministic f(t).",
+  "subtitle",
+  { enter: "fade-blur", delay: 0.4 }
 )
 
-s1 = Scene(
-  duration=2.8s,
-  transition="cut",
-  sfx="chime-warm",
-  children=[
-    Camera(motion="push-in", intensity=0.35, rackBlurFrom=6, rackBlurTo=0),
-    Backdrop(variant="radial-spot"),
-    GlowOrb(color="#0A84FF", secondaryColor="#BF5AF2", size="lg", placement="center", intensity=0.45),
-    CenterStack(
-      gap="md",
-      children=[
-        Badge("KEYNOTE · PRO ENGINE", tone="accent", delay=0.05s),
-        KineticText(
-          "Intelligence in every frame.",
-          variant="hero",
-          highlight="every frame",
-          highlightStyle="glow",
-          enter="mask-rise",
-          delay=0.15s
-        ),
-        KineticText(
-          "Pure titanium precision powered by deterministic f(t).",
-          variant="subtitle",
-          enter="fade-blur",
-          delay=0.4s
-        )
-      ]
-    )
-  ]
-)
+s2 = Scene(3.2, [
+  Camera("static", 0.5, { rackBlurFrom: 4, rackBlurTo: 0 }),
+  Backdrop("mesh-glow", { patternOpacity: 0.3 }),
+  CenterStack([compareBadge, workflowCompare], { gap: "sm" })
+], { transition: "split-curtain", transitionDuration: 0.45, sfx: "whoosh-soft" })
 
-s2 = Scene(
-  duration=3.2s,
-  transition="split-curtain",
-  transitionDuration=450ms,
-  sfx="whoosh-soft",
-  children=[
-    Camera(motion="static", rackBlurFrom=4, rackBlurTo=0),
-    Backdrop(variant="mesh-glow", patternOpacity=0.3),
-    CenterStack(
-      gap="sm",
-      children=[
-        Badge("WORKFLOW COMPARISON", tone="neutral", delay=0.05s),
-        CompareSplit(
-          leftLabel="Manual Keyframes",
-          rightLabel="OpenUI Lang",
-          sweepFrom=0.22,
-          sweepTo=0.82,
-          left=[
-            MetricCounter(from=0, to=420, suffix=" lines", label="Fragile Timing Math")
-          ],
-          right=[
-            MetricCounter(from=0, to=18, suffix=" lines", label="Semantic Motion Script")
-          ]
-        )
-      ]
-    )
-  ]
+compareBadge = Badge("WORKFLOW COMPARISON", "neutral", { delay: 0.05 })
+workflowCompare = CompareSplit(
+  [legacyMetric],
+  [openuiMetric],
+  { leftLabel: "Manual Keyframes", rightLabel: "OpenUI Lang", sweepFrom: 0.22, sweepTo: 0.82 }
 )
+legacyMetric = MetricCounter(420, "Fragile Timing Math", { from: 0, suffix: " lines" })
+openuiMetric = MetricCounter(18, "Semantic Motion Script", { from: 0, suffix: " lines" })
 
-s3 = Scene(
-  duration=3.0s,
-  transition="morph-blur",
-  transitionDuration=450ms,
-  sfx="whoosh-tech",
-  children=[
-    Camera(motion="ken-burns", intensity=0.3, rackBlurFrom=3, rackBlurTo=0),
-    Backdrop(variant="bokeh-particles", patternOpacity=0.35),
-    Split(
-      ratio="50-50",
-      direction="auto",
-      gap="md",
-      left=[
-        VectorStage(preset="wireframe-cube", speed=1.1, label="CSS 3D GEOMETRY", enter="spring-scale", delay=0.1s)
-      ],
-      right=[
-        CenterStack(
-          gap="sm",
-          align="start",
-          children=[
-            Badge("ZERO WEBGL", tone="accent", delay=0.15s),
-            KineticText(
-              "Hardware-crisp at any scale.",
-              variant="title",
-              align="left",
-              enter="spring-up",
-              delay=0.25s
-            ),
-            AudioWave(
-              style="oscilloscope",
-              bars=24,
-              intensity=0.8,
-              label="ACOUSTIC SYNC ENGINE",
-              delay=0.35s
-            )
-          ]
-        )
-      ]
-    )
-  ]
+s3 = Scene(3.0, [
+  Camera("ken-burns", 0.3, { rackBlurFrom: 3, rackBlurTo: 0 }),
+  Backdrop("bokeh-particles", { patternOpacity: 0.35 }),
+  Split(
+    [cubeStage],
+    [CenterStack([webglBadge, scaleHeading, syncWave], { gap: "sm", align: "start" })],
+    { ratio: "50-50", direction: "auto", gap: "md" }
+  )
+], { transition: "morph-blur", transitionDuration: 0.45, sfx: "whoosh-tech" })
+
+cubeStage = VectorStage("wireframe-cube", "CSS 3D GEOMETRY", {
+  speed: 1.1,
+  enter: "spring-scale",
+  delay: 0.1
+})
+webglBadge = Badge("ZERO WEBGL", "accent", { delay: 0.15 })
+scaleHeading = KineticText("Hardware-crisp at any scale.", "title", {
+  align: "left",
+  enter: "spring-up",
+  delay: 0.25
+})
+syncWave = AudioWave("oscilloscope", "ACOUSTIC SYNC ENGINE", {
+  bars: 24,
+  intensity: 0.8,
+  delay: 0.35
+})
+
+s4 = Scene(3.2, [
+  Camera("push-in", 0.25, { rackBlurFrom: 4, rackBlurTo: 0 }),
+  Backdrop("swiss-grid", { patternOpacity: 0.22 }),
+  keynoteBrowser,
+  exportCursor
+], { transition: "iris", transitionDuration: 0.45, sfx: "click-confirm" })
+
+keynoteBrowser = DeviceFrame("browser", [keynoteCode], {
+  title: "kintax.studio/render",
+  theme: "dark",
+  delay: 0.12
+})
+keynoteCode = CodeBlock(
+  'root = Video("16:9", "apple-keynote", [s1])\ns1 = Scene(3, [...], { transition: "split-curtain" })',
+  "ts",
+  { filename: "keynote.oui", highlightLines: [1, 2], typing: true, duration: 1.4 }
 )
+exportCursor = CursorClick("keynoteBrowser", 1.5, "Export 60fps", {
+  from: "bottom-right",
+  style: "pointer",
+  sfx: "pop-crisp"
+})
 
-s4 = Scene(
-  duration=3.2s,
-  transition="iris",
-  transitionDuration=450ms,
-  sfx="click-confirm",
-  children=[
-    Camera(motion="push-in", intensity=0.25, rackBlurFrom=4, rackBlurTo=0),
-    Backdrop(variant="swiss-grid", patternOpacity=0.22),
-    DeviceFrame(
-      device="browser",
-      title="kintax.studio/render",
-      theme="dark",
-      delay=0.12s,
-      children=[
-        CodeBlock(
-          'root = Video(aspect="16:9", theme="apple-keynote")\ns1 = Scene(duration=3s, transition="split-curtain")',
-          language="ts",
-          filename="keynote.oui",
-          highlightLines=[1, 2],
-          typing=true,
-          duration=1.4s
-        )
-      ]
-    ),
-    CursorClick(
-      from="bottom-right",
-      to="center-right",
-      clickAt=1.1s,
-      style="pointer",
-      label="Export 60fps",
-      delay=0.2s,
-      sfx="pop-crisp"
-    )
-  ]
-)
+s5 = Scene(2.6, [
+  Backdrop("radial-spot"),
+  CenterStack([outroHero, outroWave], { gap: "md" })
+], { transition: "fade", transitionDuration: 0.4, sfx: "chime-warm" })
 
-s5 = Scene(
-  duration=2.6s,
-  transition="fade",
-  transitionDuration=400ms,
-  sfx="chime-warm",
-  children=[
-    Backdrop(variant="radial-spot"),
-    CenterStack(
-      gap="md",
-      children=[
-        KineticText("Kintax v2.5", variant="hero", enter="spring-scale", delay=0.1s),
-        AudioWave(
-          style="radial",
-          bars=28,
-          intensity=0.75,
-          label="READY FOR PRODUCTION",
-          delay=0.25s
-        )
-      ]
-    )
-  ]
-)`,
+outroHero = KineticText("Kintax v2.5", "hero", { enter: "spring-scale", delay: 0.1 })
+outroWave = AudioWave("radial", "READY FOR PRODUCTION", {
+  bars: 28,
+  intensity: 0.75,
+  delay: 0.25
+})`,
+  },
+  {
+    id: "agent-live-workflow",
+    name: "Live Agent Workflow",
+    theme: "cyber-terminal",
+    defaultAspect: "16:9",
+    description:
+      "Dark cyber-terminal workflow showcasing ChatBubble prompt-to-reply, CompareSplit code comparison, 5-stage NodeFlow pipeline, and interactive terminal install Copy click.",
+    source: `root = Video("16:9", "cyber-terminal", [s1, s2, s3, s4], {
+  fps: 30,
+  title: "Live Agent Workflow",
+  bgm: "deep-synth-pulse",
+  postFx: { bloom: 0.22, vignette: 0.25, grain: 0.03 }
+})
+
+s1 = Scene(3.1, [
+  Camera("push-in", 0.3),
+  Backdrop("dot-grid"),
+  GlowOrb("#10FF88", "center", { size: "lg", intensity: 0.32 }),
+  CenterStack([s1Badge, agentChat], { gap: "md" })
+], { transition: "cut", sfx: "sub-drop" })
+
+s1Badge = Badge("AGENT WORKFLOW · @openuidev/lang-core", "accent", { enter: "spring-scale", delay: 0.05 })
+agentChat = ChatBubble("Ship a dark 12s launch reel.", "Compiling 4 deterministic scenes.", {
+  sender: "Developer",
+  assistant: "Kintax Agent",
+  typing: true,
+  theme: "dark",
+  delay: 0.1
+})
+
+s2 = Scene(3.4, [
+  Backdrop("swiss-grid", { vignette: true }),
+  CenterStack([cmpBadge, codeCompare, linesMetric], { gap: "sm" })
+], { transition: "wipe-up", transitionDuration: 0.4, sfx: "whoosh-tech" })
+
+cmpBadge = Badge("KEYFRAMES VS OPENUI LANG", "neutral", { enter: "spring-scale", delay: 0.05 })
+codeCompare = CompareSplit([keyframeCode], [openuiCode], {
+  leftLabel: "Keyframes",
+  rightLabel: "OpenUI Lang",
+  sweepFrom: 0.2,
+  sweepTo: 0.78,
+  delay: 0.12
+})
+keyframeCode = CodeBlock("@keyframes rise {\\n  0% { opacity: 0; }\\n  100% { opacity: 1; }\\n}", "css", { filename: "motion.css", typing: false })
+openuiCode = CodeBlock("s1 = Scene(3.1, [\\n  ChatBubble(...)\\n])", "ts", { filename: "reel.oui", typing: false })
+linesMetric = MetricCounter(64, "Lines for This 4-Scene Video", { from: 0, suffix: " lines", delay: 0.25 })
+
+s3 = Scene(3.2, [
+  Backdrop("perspective-grid"),
+  CenterStack([pipeBadge, renderPipe], { gap: "md" })
+], { transition: "morph-blur", transitionDuration: 0.4, sfx: "servo-whir" })
+
+pipeBadge = Badge("ZERO-DISK RENDER PIPELINE", "accent", { enter: "spring-scale", delay: 0.05 })
+renderPipe = NodeFlow([
+  { label: "OpenUI Lang", sublabel: ".oui AST", icon: "code" },
+  { label: "Kintax", sublabel: "f(t) Stage", icon: "spark" },
+  { label: "Chromium", sublabel: "CDP Seek", icon: "zap" },
+  { label: "FFmpeg", sublabel: "image2pipe", icon: "layers" },
+  { label: "MP4", sublabel: "1080p", icon: "layers" }
+], { beamStyle: "pulse", delay: 0.12 })
+
+s4 = Scene(3.5, [
+  Backdrop("scanlines"),
+  CenterStack([installTerm], { gap: "md" }),
+  copyCursor
+], { transition: "iris", transitionDuration: 0.4, sfx: "click-confirm" })
+
+installTerm = DeviceFrame("terminal", [installCode, copyBtn], { title: "zsh — install", theme: "dark", delay: 0.1 })
+installCode = CodeBlock("curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh | sh", "bash", { typing: false, showLineNumbers: false })
+copyBtn = Badge("Copy", "accent", { enter: "spring-scale", delay: 0.2 })
+copyCursor = CursorClick("copyBtn", 1.5, "Copied!", { from: "bottom-right", style: "pointer", sfx: "pop-crisp" })`,
   },
 ];

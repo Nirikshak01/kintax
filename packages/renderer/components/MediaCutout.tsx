@@ -109,10 +109,10 @@ const EditorialFallbackArtwork: React.FC<{
 export const MediaCutoutView: React.FC<{ node: MediaCutoutNode }> = ({
   node,
 }) => {
-  const { localT, parentDelay, sceneDuration, assets, aspect } = useSceneTime();
-  const effectiveDelay = parentDelay + node.delay;
+  const { localT, parentDelay, sceneDuration, assets, aspect, inGrid } = useSceneTime();
+  const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterStyle = getEnterStyle(
-    node.enter,
+    inGrid ? "none" : node.enter,
     localT,
     effectiveDelay,
     node.duration
@@ -204,7 +204,7 @@ export const MediaCutoutView: React.FC<{ node: MediaCutoutNode }> = ({
             ? "min(64cqw, 100%)"
             : "min(36cqw, 100%)"
           : isPortrait
-            ? "min(82cqw, 100%)"
+            ? "min(78cqw, 100%)"
             : "min(44cqw, 100%)",
         aspectRatio:
           node.shape === "circle"
@@ -258,6 +258,7 @@ export const MediaCutoutView: React.FC<{ node: MediaCutoutNode }> = ({
       data-component="MediaCutout"
       data-shape={node.shape}
       data-asset-id={node.assetId}
+      data-audit-ignore={isFullBleed ? "true" : undefined}
       style={outerStyle}
     >
       <div style={innerFrameStyle}>

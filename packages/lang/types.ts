@@ -272,6 +272,7 @@ export interface AstCallExpr {
   kind: "call";
   callee: string;
   args: AstArgument[];
+  statementId?: string;
   span: SourceSpan;
 }
 
@@ -303,6 +304,9 @@ export interface ParsedProgram {
   diagnostics: ParseDiagnostic[];
   isStreamingPartial: boolean;
   droppedTrailingFragment?: string;
+  unresolved?: string[];
+  orphaned?: string[];
+  hasRoot?: boolean;
 }
 
 /* ============================================================================
@@ -596,6 +600,7 @@ export interface VideoClipNode extends BaseComponentProps {
 
 export interface CursorClickNode extends BaseComponentProps {
   kind: "CursorClick";
+  target?: string;
   from: SemanticPoint;
   to: SemanticPoint;
   clickAt: number;
@@ -738,6 +743,7 @@ export interface CompiledScene {
   sfxVolume?: number;
   subtitles?: SubtitleTrackNode;
   children: ComponentNode[];
+  isPlaceholder?: boolean;
 }
 
 export interface AudioCue {
@@ -753,6 +759,20 @@ export interface ImageAssetRef {
   query?: string;
   src?: string;
   sceneId?: string;
+}
+
+export interface VideoClipRef {
+  id: string;
+  src: string;
+  trimStart: number;
+  muted: boolean;
+  fit: "cover" | "contain";
+  blur: number;
+  dim: number;
+  rounded: boolean;
+  sceneId: string;
+  startTime: number;
+  duration: number;
 }
 
 export interface CompilerDiagnostic {
@@ -777,7 +797,12 @@ export interface CompiledTimeline {
   subtitles?: SubtitleTrackNode;
   audioCues: AudioCue[];
   imageAssets: ImageAssetRef[];
+  videoClips: VideoClipRef[];
   warnings: CompilerDiagnostic[];
   errors: CompilerDiagnostic[];
+  unresolved: string[];
+  orphaned: string[];
+  hasRoot: boolean;
+  valid: boolean;
   isStreamingPartial: boolean;
 }

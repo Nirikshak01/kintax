@@ -1,6 +1,11 @@
 import React from "react";
 import type { CSSProperties } from "react";
-import type { CompiledScene, TransitionType } from "../../lang/types";
+import type {
+  CompiledScene,
+  ComponentNode,
+  CursorClickNode,
+  TransitionType,
+} from "../../lang/types";
 import {
   clamp,
   easeInOutQuint,
@@ -12,7 +17,12 @@ import {
 import { BackdropRenderer } from "./Backdrop";
 import { CameraRig } from "./Camera";
 import { ComponentListRenderer } from "./ComponentRenderer";
-import { SceneContext } from "./context";
+import {
+  ClickTargetsContext,
+  SceneContext,
+  type ClickTargetTiming,
+} from "./context";
+import { CursorClickView } from "./CursorClick";
 import { SubtitleTrackView } from "./SubtitleTrack";
 import { VideoClipView } from "./VideoClip";
 
@@ -83,7 +93,7 @@ export function getTransitionStyles(
     switch (transition) {
       case "fade":
         return {
-          opacity: Number(lerp(1, 0.35, easeOutCubic(clampedP)).toFixed(4)),
+          opacity: Number(lerp(1, 0.85, easeOutCubic(clampedP)).toFixed(4)),
           transform: "none",
           filter: "none",
           clipPath: "none",
@@ -94,7 +104,7 @@ export function getTransitionStyles(
         const e = easeOutCubic(clampedP);
         const blur = lerp(0, 12, clampedP);
         return {
-          opacity: Number((1 - e).toFixed(4)),
+          opacity: Number(lerp(1, 0.85, e).toFixed(4)),
           transform: `scale(${lerp(1, 1.18, e).toFixed(4)})`,
           filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
           clipPath: "none",
@@ -106,7 +116,7 @@ export function getTransitionStyles(
         const e = easeInOutQuint(clampedP);
         const blur = lerp(0, 22, e);
         return {
-          opacity: Number((1 - e).toFixed(4)),
+          opacity: Number(lerp(1, 0.85, e).toFixed(4)),
           transform: `scale(${lerp(1, 1.05, e).toFixed(4)})`,
           filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
           clipPath: "none",
@@ -153,7 +163,7 @@ export function getTransitionStyles(
       case "flash-slam": {
         const e = easeOutExpo(clampedP);
         return {
-          opacity: Number((1 - e).toFixed(4)),
+          opacity: Number(lerp(1, 0.82, e).toFixed(4)),
           transform: `scale(${lerp(1, 0.94, e).toFixed(4)})`,
           filter: "none",
           clipPath: "none",
@@ -251,7 +261,7 @@ export function getTransitionStyles(
       const e = easeOutExpo(clampedP);
       const blur = lerp(10, 0, e);
       return {
-        opacity: Number(clamp(clampedP * 2.4, 0, 1).toFixed(4)),
+        opacity: Number(clamp(0.15 + clampedP * 2.8, 0, 1).toFixed(4)),
         transform: `scale(${lerp(1.22, 1, e).toFixed(4)})`,
         filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
         clipPath: "none",
@@ -315,7 +325,7 @@ export function getTransitionStyles(
     case "flash-slam": {
       const e = easeOutExpo(clampedP);
       return {
-        opacity: Number(clamp(clampedP * 3.2, 0, 1).toFixed(4)),
+        opacity: Number(clamp(0.2 + clampedP * 3.0, 0, 1).toFixed(4)),
         transform: `scale(${lerp(1.18, 1, e).toFixed(4)})`,
         filter: "none",
         clipPath: "none",
@@ -360,6 +370,7 @@ export interface SceneViewProps {
   transitionProgress: number;
   transitionType: TransitionType;
   hasGlobalSubtitles?: boolean;
+  hasLetterbox?: boolean;
   zIndex?: number;
 }
 
@@ -369,6 +380,7 @@ export const SceneView: React.FC<SceneViewProps> = ({
   transitionProgress,
   transitionType,
   hasGlobalSubtitles = false,
+  hasLetterbox = false,
   zIndex = 1,
 }) => {
   const hasSubtitles =
@@ -402,18 +414,74 @@ export const SceneView: React.FC<SceneViewProps> = ({
     WebkitMaskImage: transStyle.WebkitMaskImage,
   };
 
-  const padVar = `var(--kx-pad-${scene.padding})`;
+  const basePadY =
+    scene.padding === "none"
+      ? "0px"
+      : scene.padding === "lg"
+        ? "9cqh"
+        : scene.padding === "sm"
+          ? "6.2cqh"
+          : "6.5cqh";
+  const basePadX =
+    scene.padding === "none"
+      ? "0px"
+      : scene.padding === "lg"
+        ? "8cqw"
+        : scene.padding === "sm"
+          ? "6.2cqw"
+          : "6.5cqw";
+  const safeTop = hasLetterbox ? `max(9.5cqh, ${basePadY})` : basePadY;
+  const safeBottomBase = hasLetterbox ? `max(9.5cqh, ${basePadY})` : basePadY;
+  const safeBottom = hasSubtitles
+    ? `max(14.5cqh, ${safeBottomBase})`
+    : safeBottomBase;
+
   const contentStyle: CSSProperties = {
-    paddingTop: padVar,
-    paddingLeft: padVar,
-    paddingRight: padVar,
-    paddingBottom: hasSubtitles
-      ? "max(clamp(6px, 10cqh, 124px), var(--kx-pad-md))"
-      : padVar,
+    paddingTop: safeTop,
+    paddingLeft: basePadX,
+    paddingRight: basePadX,
+    paddingBottom: safeBottom,
+  };
+
+  const collectSceneCursors = (
+    nodes: ComponentNode[],
+    parentDelay = 0
+  ): Array<{ node: CursorClickNode; parentDelay: number }> => {
+    const out: Array<{ node: CursorClickNode; parentDelay: number }> = [];
+    for (const n of nodes) {
+      if (n.kind === "Camera" || n.kind === "Backdrop") continue;
+      const effDelay = parentDelay + (n.delay ?? 0);
+      if (n.kind === "CursorClick") {
+        out.push({ node: n, parentDelay });
+      } else if (n.kind === "BentoGrid" || n.kind === "PosterGrid") {
+        n.children.forEach((child, idx) => {
+          out.push(...collectSceneCursors([child], effDelay + idx * n.stagger));
+        });
+      } else if (
+        n.kind === "CenterStack" ||
+        n.kind === "Split" ||
+        n.kind === "CompareSplit" ||
+        n.kind === "DeviceFrame" ||
+        n.kind === "SketchAnnotate"
+      ) {
+        out.push(...collectSceneCursors(n.children, effDelay));
+      }
+    }
+    return out;
   };
 
   const backgroundClips = scene.children.filter((c) => c.kind === "VideoClip");
-  const foregroundChildren = scene.children.filter((c) => c.kind !== "VideoClip");
+  const foregroundChildren = scene.children.filter(
+    (c) => c.kind !== "VideoClip" && c.kind !== "CursorClick"
+  );
+  const sceneCursors = collectSceneCursors(scene.children, 0);
+  const clickTargets: ClickTargetTiming[] = sceneCursors
+    .filter((c) => Boolean(c.node.target))
+    .map((c) => ({
+      targetId: c.node.target!,
+      clickAt: c.parentDelay + c.node.clickAt,
+      label: c.node.label,
+    }));
   const hasOverlayContent = foregroundChildren.length > 0;
 
   const innerContent = (
@@ -434,46 +502,80 @@ export const SceneView: React.FC<SceneViewProps> = ({
   );
 
   return (
-    <SceneContext.Provider
-      value={{
-        sceneId: scene.id,
-        sceneStartTime: scene.startTime,
-        sceneDuration: scene.duration,
-        hasSubtitles,
-        parentDelay: 0,
-      }}
-    >
-      <div
-        className="kx-scene-layer"
-        data-scene-id={scene.id}
-        data-scene-role={role}
-        style={layerStyle}
+    <ClickTargetsContext.Provider value={clickTargets}>
+      <SceneContext.Provider
+        value={{
+          sceneId: scene.id,
+          sceneStartTime: scene.startTime,
+          sceneDuration: scene.duration,
+          hasSubtitles,
+          parentDelay: 0,
+          hideTreeCursor: true,
+        }}
       >
-        <BackdropRenderer node={scene.backdrop} />
-        {scene.camera ? (
-          <CameraRig node={scene.camera}>{innerContent}</CameraRig>
-        ) : (
-          innerContent
-        )}
-        {scene.subtitles && (
-          <SubtitleTrackView node={scene.subtitles} useGlobalClock={false} />
-        )}
-        {showFlashSlamOverlay && (
-          <div
-            data-flash-overlay="true"
-            aria-hidden="true"
-            style={{
-              position: "absolute",
-              inset: 0,
-              zIndex: 36,
-              pointerEvents: "none",
-              backgroundColor: scene.flashColor ?? "var(--kx-accent)",
-              opacity: flashOverlayAlpha,
-              mixBlendMode: "screen",
-            }}
-          />
-        )}
-      </div>
-    </SceneContext.Provider>
+        <div
+          className="kx-scene-layer"
+          data-scene-id={scene.id}
+          data-scene-role={role}
+          data-scene-has-captions={hasSubtitles ? "true" : "false"}
+          data-audit-ignore={role !== "sole" ? "true" : undefined}
+          style={layerStyle}
+        >
+          <BackdropRenderer node={scene.backdrop} />
+          {scene.camera ? (
+            <CameraRig node={scene.camera}>{innerContent}</CameraRig>
+          ) : (
+            innerContent
+          )}
+          {sceneCursors.length > 0 && (
+            <div
+              data-cursor-overlay="true"
+              data-audit-ignore="true"
+              style={{
+                position: "absolute",
+                inset: 0,
+                zIndex: 35,
+                pointerEvents: "none",
+              }}
+            >
+              {sceneCursors.map(({ node: curNode, parentDelay }) => (
+                <SceneContext.Provider
+                  key={curNode.id}
+                  value={{
+                    sceneId: scene.id,
+                    sceneStartTime: scene.startTime,
+                    sceneDuration: scene.duration,
+                    hasSubtitles,
+                    parentDelay,
+                    hideTreeCursor: false,
+                  }}
+                >
+                  <CursorClickView node={curNode} />
+                </SceneContext.Provider>
+              ))}
+            </div>
+          )}
+          {scene.subtitles && (
+            <SubtitleTrackView node={scene.subtitles} useGlobalClock={false} />
+          )}
+          {showFlashSlamOverlay && (
+            <div
+              data-flash-overlay="true"
+              data-audit-ignore="true"
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                inset: 0,
+                zIndex: 36,
+                pointerEvents: "none",
+                backgroundColor: scene.flashColor ?? "var(--kx-accent)",
+                opacity: flashOverlayAlpha,
+                mixBlendMode: "screen",
+              }}
+            />
+          )}
+        </div>
+      </SceneContext.Provider>
+    </ClickTargetsContext.Provider>
   );
 };

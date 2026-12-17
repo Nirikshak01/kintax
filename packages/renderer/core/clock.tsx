@@ -15,9 +15,11 @@ import type {
   CompilerDiagnostic,
   ImageAssetRef,
   ThemeName,
+  VideoClipRef,
 } from "../../lang/types";
 import { clamp } from "./physics";
 import { ensureThemeFonts, getTheme, type ThemeTokens } from "./themes";
+import { runKintaxAudit, type KintaxAuditResult } from "./audit";
 
 export interface KintaxStageMeta {
   duration: number;
@@ -26,7 +28,17 @@ export interface KintaxStageMeta {
   height: number;
   audioCues: AudioCue[];
   imageAssets: ImageAssetRef[];
+  videoClips: VideoClipRef[];
+  bgm?: string;
+  bgmVolume: number;
   sceneCount: number;
+  unresolved: string[];
+  valid: boolean;
+}
+
+export interface KintaxLoadOverrides {
+  aspect?: AspectRatio;
+  fps?: number;
 }
 
 export interface KintaxLoadResult extends KintaxStageMeta {
@@ -54,10 +66,12 @@ declare global {
   interface Window {
     __KINTAX_LOAD__?: (
       ouiSource: string,
-      assetMap?: Record<string, string>
+      assetMap?: Record<string, string>,
+      overrides?: KintaxLoadOverrides
     ) => KintaxLoadResult;
     __KINTAX_SEEK__?: (timeInSeconds: number) => Promise<number>;
     __KINTAX_META__?: () => KintaxStageMeta;
+    __KINTAX_AUDIT__?: () => KintaxAuditResult;
   }
 }
 
@@ -283,7 +297,12 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
     height,
     audioCues: activeTimeline?.audioCues ?? [],
     imageAssets: activeTimeline?.imageAssets ?? [],
+    videoClips: activeTimeline?.videoClips ?? [],
+    bgm: activeTimeline?.bgm,
+    bgmVolume: activeTimeline?.bgmVolume ?? 0.35,
     sceneCount: activeTimeline?.scenes.length ?? 0,
+    unresolved: activeTimeline?.unresolved ?? [],
+    valid: activeTimeline?.valid ?? false,
   });
 
   metaRef.current = {
@@ -293,7 +312,12 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
     height,
     audioCues: activeTimeline?.audioCues ?? [],
     imageAssets: activeTimeline?.imageAssets ?? [],
+    videoClips: activeTimeline?.videoClips ?? [],
+    bgm: activeTimeline?.bgm,
+    bgmVolume: activeTimeline?.bgmVolume ?? 0.35,
     sceneCount: activeTimeline?.scenes.length ?? 0,
+    unresolved: activeTimeline?.unresolved ?? [],
+    valid: activeTimeline?.valid ?? false,
   };
 
   const callbacksRef = useRef({ onCdpLoad, onCdpSeek });
@@ -304,39 +328,67 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
 
     window.__KINTAX_LOAD__ = (
       ouiSource: string,
-      assetMap?: Record<string, string>
+      assetMap?: Record<string, string>,
+      overrides?: KintaxLoadOverrides
     ): KintaxLoadResult => {
       const compiled = compileOpenUI(ouiSource);
-      const dims = getAspectDimensions(compiled.aspect);
-      const nextTheme = getTheme(compiled.theme);
+      const effectiveAspect: AspectRatio =
+        overrides?.aspect === "16:9" ||
+        overrides?.aspect === "9:16" ||
+        overrides?.aspect === "1:1"
+          ? overrides.aspect
+          : compiled.aspect;
+      const effectiveFps =
+        typeof overrides?.fps === "number" &&
+        Number.isFinite(overrides.fps) &&
+        overrides.fps > 0
+          ? Math.round(overrides.fps)
+          : compiled.fps;
+
+      const effectiveTimeline: CompiledTimeline =
+        effectiveAspect !== compiled.aspect || effectiveFps !== compiled.fps
+          ? {
+              ...compiled,
+              aspect: effectiveAspect,
+              fps: effectiveFps,
+            }
+          : compiled;
+
+      const dims = getAspectDimensions(effectiveAspect);
+      const nextTheme = getTheme(effectiveTimeline.theme);
       ensureThemeFonts(nextTheme);
 
       const nextMeta: KintaxStageMeta = {
-        duration: compiled.duration,
-        fps: compiled.fps,
+        duration: effectiveTimeline.duration,
+        fps: effectiveFps,
         width: dims.width,
         height: dims.height,
-        audioCues: compiled.audioCues,
-        imageAssets: compiled.imageAssets,
-        sceneCount: compiled.scenes.length,
+        audioCues: effectiveTimeline.audioCues,
+        imageAssets: effectiveTimeline.imageAssets,
+        videoClips: effectiveTimeline.videoClips,
+        bgm: effectiveTimeline.bgm,
+        bgmVolume: effectiveTimeline.bgmVolume,
+        sceneCount: effectiveTimeline.scenes.length,
+        unresolved: effectiveTimeline.unresolved,
+        valid: effectiveTimeline.valid,
       };
       metaRef.current = nextMeta;
 
       flushSync(() => {
-        setBridgeTimeline(compiled);
+        setBridgeTimeline(effectiveTimeline);
         if (assetMap) {
           setBridgeAssets(assetMap);
         }
         setBridgeT(0);
-        callbacksRef.current.onCdpLoad?.(ouiSource, compiled, assetMap);
+        callbacksRef.current.onCdpLoad?.(ouiSource, effectiveTimeline, assetMap);
       });
 
       return {
         ...nextMeta,
-        aspect: compiled.aspect,
-        theme: compiled.theme,
-        warnings: compiled.warnings,
-        errors: compiled.errors,
+        aspect: effectiveAspect,
+        theme: effectiveTimeline.theme,
+        warnings: effectiveTimeline.warnings,
+        errors: effectiveTimeline.errors,
       };
     };
 
@@ -355,6 +407,17 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
       });
 
       await waitForStageMediaReady();
+      if (typeof requestAnimationFrame === "function") {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 60);
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              clearTimeout(timer);
+              resolve();
+            });
+          });
+        });
+      }
       return targetT;
     };
 
@@ -362,10 +425,15 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
       return { ...metaRef.current };
     };
 
+    window.__KINTAX_AUDIT__ = (): KintaxAuditResult => {
+      return runKintaxAudit();
+    };
+
     return () => {
       delete window.__KINTAX_LOAD__;
       delete window.__KINTAX_SEEK__;
       delete window.__KINTAX_META__;
+      delete window.__KINTAX_AUDIT__;
     };
   }, [registerCdpBridge]);
 

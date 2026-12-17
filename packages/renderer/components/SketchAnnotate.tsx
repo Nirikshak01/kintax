@@ -227,11 +227,12 @@ export const SketchAnnotateView: React.FC<{ node: SketchAnnotateNode }> = ({
     sceneStartTime,
     sceneDuration,
     hasSubtitles,
+    inGrid,
   } = useSceneTime();
 
-  const effectiveDelay = parentDelay + node.delay;
+  const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
-    getEnterStyle(node.enter, localT, effectiveDelay, Math.min(node.duration, 0.5))
+    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, Math.min(node.duration, 0.5))
   );
 
   // Progressive hand-drawn reveal over 0.45s using easeOutCubic
@@ -257,7 +258,7 @@ export const SketchAnnotateView: React.FC<{ node: SketchAnnotateNode }> = ({
     flexDirection: "column",
     alignItems: "center",
     justifyContent: "center",
-    maxWidth: "90cqw",
+    maxWidth: "min(80cqw, 100%)",
     padding:
       node.shape === "circle" || node.shape === "box" || node.shape === "bracket"
         ? "clamp(2px, 1.4cqmin, 20px) clamp(4px, 2.6cqmin, 36px)"
@@ -282,6 +283,7 @@ export const SketchAnnotateView: React.FC<{ node: SketchAnnotateNode }> = ({
             sceneDuration,
             hasSubtitles,
             parentDelay: effectiveDelay,
+            inGrid,
           }}
         >
           <ComponentListRenderer nodes={node.children} />
@@ -289,6 +291,7 @@ export const SketchAnnotateView: React.FC<{ node: SketchAnnotateNode }> = ({
       </div>
 
       <svg
+        data-audit-ignore="true"
         viewBox={sketch.viewBox}
         preserveAspectRatio="none"
         aria-hidden="true"

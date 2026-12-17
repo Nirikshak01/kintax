@@ -90,17 +90,23 @@ const RADAR_BLIPS = Array.from({ length: 5 }, (_, i) => {
 export const VectorStageView: React.FC<{ node: VectorStageNode }> = ({
   node,
 }) => {
-  const { localT, parentDelay, aspect } = useSceneTime();
-  const effectiveDelay = parentDelay + node.delay;
+  const { localT, parentDelay, aspect, inGrid } = useSceneTime();
+  const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
-    getEnterStyle(node.enter, localT, effectiveDelay, node.duration)
+    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration)
   );
 
   const isPortrait = aspect === "9:16";
   const primary = node.color ?? "var(--kx-accent)";
   const secondary = node.secondaryColor ?? "var(--kx-secondary)";
-  const metrics = computeVectorStageMetrics(node, localT, parentDelay);
-  const stageSize = isPortrait ? "min(70cqw, 36cqh)" : "min(52cqw, 48cqh)";
+  const metrics = computeVectorStageMetrics(node, localT, inGrid ? parentDelay : parentDelay);
+  const stageSize = inGrid
+    ? isPortrait
+      ? "min(34cqw, 28cqh)"
+      : "min(30cqw, 40cqh)"
+    : isPortrait
+      ? "min(68cqw, 34cqh)"
+      : "min(52cqw, 48cqh)";
 
   const wrapStyle: CSSProperties = {
     display: "flex",
@@ -108,6 +114,9 @@ export const VectorStageView: React.FC<{ node: VectorStageNode }> = ({
     alignItems: "center",
     justifyContent: "center",
     gap: "1.4cqmin",
+    width: "100%",
+    maxWidth: isPortrait ? "min(80cqw, 100%)" : "min(76cqw, 100%)",
+    margin: "0 auto",
     ...enterCss,
   };
 
@@ -384,7 +393,7 @@ export const VectorStageView: React.FC<{ node: VectorStageNode }> = ({
           <svg
             viewBox="0 0 240 140"
             style={{
-              width: isPortrait ? "84cqw" : "68cqw",
+              width: isPortrait ? "min(80cqw, 100%)" : "min(68cqw, 100%)",
               height: isPortrait ? "26cqh" : "36cqh",
               overflow: "visible",
             }}

@@ -87,108 +87,68 @@ args = ["mcp", "--manifest", "~/.kintax/audio-manifest.json"]`,
 const COMPONENT_REF = [
   {
     name: "Video",
-    props: "aspect, theme, fps, title, bgm, bgmVolume, postFx, subtitles, scenes",
-    role: "Root timeline container declaring aspect ratio, 7 curated themes, audio bed, PostFX (bloom, chromatic, grain, vignette, letterbox), and Scene list.",
+    props: "Video(aspect?, theme?, scenes, opts?)",
+    role: "Root timeline container supporting 7 themes, 16:9 / 9:16 / 1:1 aspects, fps, bgm, postFx { bloom, chromatic, grain, vignette, letterbox }, and global subtitles.",
   },
   {
     name: "Scene",
-    props: "duration, transition, transitionDuration, padding, flashColor, sfx, children",
-    role: "Time-bounded scene block (min 0.35s) supporting 14 deterministic transitions (whip-left/right/up, flash-slam, split-curtain, shutter-slice, iris, zoom-punch, morph-blur, etc.).",
+    props: "Scene(duration, children, opts?)",
+    role: "Time-bounded scene block supporting 14 deterministic transitions (cut, fade, wipe-up/left, iris, blinds, zoom-punch, morph-blur, whip-left/right/up, flash-slam, split-curtain, shutter-slice).",
   },
   {
-    name: "Camera",
-    props: "motion, intensity, rackBlurFrom, rackBlurTo, shakeAt, shakeIntensity, shakeDuration",
-    role: "Virtual cinema camera (push-in, whip-zoom, ken-burns, handheld, etc.), focus rack blur, and deterministic impact micro-shake.",
-  },
-  {
-    name: "Backdrop",
-    props: "variant, vignette",
-    role: "13 deterministic canvas layers including paper-grain, swiss-grid, perspective-grid, bokeh-particles, spotlight-sweep, and flash-strobe.",
-  },
-  {
-    name: "VideoClip",
-    props: "src, trimStart, fit, muted, blur, dim, rounded",
-    role: "Deterministic raw footage layer (currentTime = trimStart + localT) for hooks, overlays, and captions.",
-  },
-  {
-    name: "KineticText",
-    props: "text, variant, align, highlight, highlightStyle, stagger, viewfinder, bloom",
-    role: "Word/char staggered typography (hero, poster-slam, outline-stroke) with 14 enters (stretch-x, slam-blur, flip-3d, glitch-cut, mask-rise, scramble).",
-  },
-  {
-    name: "SketchAnnotate",
-    props: "shape, label, color, strokeWidth, roughness, children",
-    role: "Fixed-seed Rough.js hand-drawn underlines, circles, boxes, arrows, and squiggles synced to t.",
+    name: "Camera / Backdrop",
+    props: "Camera(motion?, intensity?, opts?) · Backdrop(variant?, opts?)",
+    role: "Scene optics with rack-focus blur & impact shake (shakeAt, shakeIntensity) plus 19 Backdrop variants (paper-grain, swiss-grid, perspective-grid, bokeh-particles, flash-strobe, etc.).",
   },
   {
     name: "CenterStack / Split",
-    props: "gap, align, ratio, direction, reverseOnPortrait, left, right",
-    role: "Container-query layouts that auto-reflow side-by-side 16:9 panels into clean 9:16 stacks.",
+    props: "CenterStack(children, opts?) · Split(left, right, opts?)",
+    role: "Container-query layouts that auto-reflow side-by-side 16:9 panels into clean 9:16 vertical stacks.",
   },
   {
     name: "BentoGrid / PosterGrid",
-    props: "columns, gap, tilt, stagger, children",
-    role: "Responsive multi-card grids with staggered spring entrances and editorial framing.",
+    props: "BentoGrid(children, columns?, opts?) · PosterGrid(children, columns?, opts?)",
+    role: "Responsive multi-card grids with synchronized card + content entrance and optional poster tilt.",
   },
   {
-    name: "CompareSplit",
-    props: "leftLabel, rightLabel, sweepFrom, sweepTo, left, right",
-    role: "Sweeping before/after comparison card with animated clipPath reveal, handle bar, and labels.",
+    name: "CompareSplit / DeviceFrame",
+    props: "CompareSplit(left, right, opts?) · DeviceFrame(device, children?, opts?)",
+    role: "Animated before/after reveal split (sweepFrom..sweepTo) and CSS 3D phone, browser, terminal, laptop, tablet, or watch bezels.",
   },
   {
-    name: "CursorClick",
-    props: "from, to, clickAt, label, style",
-    role: "Curved quadratic Bezier pointer (pointer, crosshair, dot), click dip, dual concentric ripples, and tooltip badge.",
+    name: "KineticText / Badge / Ticker",
+    props: "KineticText(text, variant?, opts?) · Badge(text, tone?, opts?) · Ticker(items, variant?, opts?)",
+    role: "12 typography variants (incl. poster-slam, outline-stroke) with 14 enter animations, interactive target badges, and dual-track marquees.",
   },
   {
-    name: "NodeFlow",
-    props: "nodes, direction, beamStyle, activeIndex",
-    role: "2–5 framed pipeline nodes (16:9 horizontal / auto-vertical on 9:16) with SVG strokeDashoffset connectors and pulse dots.",
+    name: "SketchAnnotate / GlowOrb",
+    props: "SketchAnnotate(shape, children, opts?) · GlowOrb(color?, placement?, opts?)",
+    role: "Fixed-seed Rough.js hand-drawn accents (underline, circle, box, arrow, squiggle, highlight, bracket, strike) and radial glows.",
   },
   {
-    name: "TimelineUI",
-    props: "tracks, playheadSpeed, title",
-    role: "Keyframe track timeline editor UI with timecode ruler, staggered layer bars, diamond keyframes, and deterministic playhead.",
+    name: "MetricCounter / Chart / CodeBlock",
+    props: "MetricCounter(to, label?, opts?) · Chart(type, data, opts?) · CodeBlock(code, language?, opts?)",
+    role: "Tabular-num spring counters (<= 0.8s count + hold), inline SVG bar/line/area/donut/ring/spark charts, and aspect-aware code cards.",
   },
   {
-    name: "VectorStage",
-    props: "preset, speed, label",
-    role: "6 zero-WebGL vector/CSS 3D geometry presets (starburst, radar, bezier-editor, wireframe-cube, orbit-rings, wave-ribbon).",
+    name: "MediaCutout / VideoClip",
+    props: "MediaCutout(query?, shape?, opts?) · VideoClip(src, opts?)",
+    role: "Polaroid, arch, sticker cutout photography with Ken Burns motion and deterministic trimmed <video> layers.",
   },
   {
-    name: "AudioWave",
-    props: "style, bars, intensity, label",
-    role: "Deterministic multi-frequency harmonic waveform visualizer (bars, oscilloscope, radial).",
+    name: "CursorClick / NodeFlow",
+    props: "CursorClick(target?, clickAt?, label?, opts?) · NodeFlow(nodes, opts?)",
+    role: "Bezier pointer travel onto a named statement ID (triggering Badge state updates) and directional pipeline cards with SVG pulse beams & arrowheads.",
   },
   {
-    name: "ChatBubble",
-    props: "prompt, reply, sender, typing, bubbleTheme",
-    role: "Typewriter prompt reveal, 3-dot thinking indicator, and spring-up assistant reply (dark or light card theme).",
+    name: "TimelineUI / VectorStage",
+    props: "TimelineUI(tracks, title?, opts?) · VectorStage(preset, label?, opts?)",
+    role: "Multi-track keyframe timeline UI with scrubbing playhead and pure SVG/CSS-3D centerpieces (bezier-editor, wireframe-cube, starburst, radar, orbit-rings, wave-ribbon).",
   },
   {
-    name: "MediaCutout",
-    props: "query, src, alt, shape, frame, tilt, float, kenBurns, caption",
-    role: "Unsplash/cutout photo slots supporting polaroid, cutout drop-shadow, arch, and Ken Burns motion.",
-  },
-  {
-    name: "Chart / MetricCounter",
-    props: "type, title, data / from, to, prefix, suffix, decimals, delta",
-    role: "Pure inline SVG bar, cubic-Bezier area/line, and ring charts plus tabular-num spring counters.",
-  },
-  {
-    name: "DeviceFrame / CodeBlock",
-    props: "device, title, url, scrollSpeed / code, language, highlightLines, typing",
-    role: "CSS 3D phone/browser/terminal mockups with typed, syntax-highlighted code overlays.",
-  },
-  {
-    name: "SubtitleTrack",
-    props: "style, position, cues=[{ text, start, end, highlight }]",
-    role: "Word-timed karaoke, editorial, minimal, and pill captions in a non-colliding safe zone.",
-  },
-  {
-    name: "Ticker / Badge / GlowOrb",
-    props: "items, speed, direction / tone, pulse / color, size, placement",
-    role: "Seamless dual-track marquees, pulsing status badges, and ambient atmospheric radial glows.",
+    name: "AudioWave / ChatBubble / SubtitleTrack",
+    props: "AudioWave(style?, label?, opts?) · ChatBubble(prompt, reply?, opts?) · SubtitleTrack(cues, style?, opts?)",
+    role: "Deterministic equalizers/oscilloscopes, prompt-to-reply cards, and time-synced karaoke/editorial/minimal/pill captions in the bottom 14% safe zone.",
   },
 ];
 
@@ -204,7 +164,6 @@ export const DocsView: React.FC<DocsViewProps> = ({
   onNavigate,
 }) => {
   const [activeAgent, setActiveAgent] = useState<AgentTabId>("agy");
-  const [installPlatform, setInstallPlatform] = useState<"unix" | "windows">("unix");
 
   useEffect(() => {
     if (!initialSection) return;
@@ -214,21 +173,55 @@ export const DocsView: React.FC<DocsViewProps> = ({
     }
   }, [initialSection]);
 
-  const unixInstallSnippet = `curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh | sh
+  const installSnippet = `curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh | sh
 kintax --version`;
 
-  const windowsInstallSnippet = `irm https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.ps1 | iex
-kintax --version`;
-
-  const activeInstallSnippet =
-    installPlatform === "unix" ? unixInstallSnippet : windowsInstallSnippet;
-
-  const skillLoadSnippet = `# Load SKILL.md + compact OpenUI prompt into any agent session:
+  const skillLoadSnippet = `# Load SKILL.md + compact OpenUI v2.5.1 prompt into any agent session:
 kintax schema --sfx-summary
 
-# Or import programmatically in TypeScript:
-import { getOpenUISystemPrompt, compileOpenUI } from "./packages/lang";
-const prompt = getOpenUISystemPrompt("whoosh-soft, pop-crisp, marker-draw, sub-drop");`;
+# Programmatic streaming parse & compile via @openuidev/lang-core:
+import {
+  kintaxLibrary,
+  createStreamingParser,
+  adaptCoreParseResult,
+  compileAst,
+} from "./packages/lang";
+
+const parser = createStreamingParser(kintaxLibrary.toJSONSchema(), "Video");
+const coreResult = parser.set(partialScript, false);
+const timeline = compileAst(adaptCoreParseResult(partialScript, coreResult, true));`;
+
+  const openuiExampleSnippet = `root = Video("16:9", "cyber-terminal", [s1, s2], {
+  fps: 30,
+  title: "Agent Workflow",
+  postFx: { bloom: 0.22, vignette: 0.25 },
+  subtitles: subs
+})
+
+subs = SubtitleTrack([
+  { text: "Write semantic scenes once.", start: 0.2, end: 2.8, highlight: "semantic" }
+], "karaoke", { position: "bottom" })
+
+s1 = Scene(3.2, [
+  Camera("push-in", 0.35, { shakeAt: 1.5, shakeIntensity: 0.35 }),
+  Backdrop("dot-grid"),
+  CenterStack([installTerm], { gap: "md" }),
+  copyCursor
+], { transition: "whip-left", transitionDuration: 0.35, sfx: "whoosh-tech" })
+
+installTerm = DeviceFrame("terminal", [installCode, copyBtn], { title: "zsh", theme: "dark" })
+installCode = CodeBlock("npx kintax inspect reel.oui", "bash", { typing: false })
+copyBtn = Badge("Copy", "accent")
+copyCursor = CursorClick("copyBtn", 1.5, "Copied!", { style: "pointer" })
+
+s2 = Scene(3.2, [
+  Backdrop("perspective-grid"),
+  CenterStack([pipeFlow], { gap: "md" })
+], { transition: "flash-slam", transitionDuration: 0.3 })
+
+pipeFlow = NodeFlow(["OpenUI Lang", "Kintax", "Chromium", "FFmpeg", "MP4"], {
+  beamStyle: "pulse"
+})`;
 
   const renderCmdSnippet = `# 1. Visually inspect an 8-frame 4x2 contact sheet first:
 kintax inspect reel.oui -o qa-sheet.jpg --aspect 9:16
@@ -302,7 +295,7 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
             {/* Header */}
             <div className="border-b border-[#141413]/10 pb-8">
               <span className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#D97757]">
-                Kintax v2.5 Documentation
+                Kintax v2.5.1 Documentation
               </span>
               <h1
                 className="mt-2 text-4xl sm:text-5xl tracking-[-0.025em] text-[#141413]"
@@ -326,52 +319,17 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
                 1. Quick Install
               </h2>
               <p className="text-sm leading-relaxed text-[#6B6860]">
-                Install the Kintax CLI and MCP server on macOS, Linux, or Windows,
-                then confirm your installation:
+                Install the Kintax CLI and MCP server on macOS or Linux, then
+                confirm your installation:
               </p>
-
-              <div
-                role="tablist"
-                aria-label="Install platform"
-                className="inline-flex w-fit flex-wrap gap-1.5 rounded-xl border border-[#141413]/10 bg-[#EFECE4] p-1.5"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={installPlatform === "unix"}
-                  onClick={() => setInstallPlatform("unix")}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                    installPlatform === "unix"
-                      ? "bg-[#141413] text-[#F7F5F0]"
-                      : "text-[#6B6860] hover:text-[#141413]"
-                  }`}
-                >
-                  Linux / macOS / Git Bash
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={installPlatform === "windows"}
-                  onClick={() => setInstallPlatform("windows")}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                    installPlatform === "windows"
-                      ? "bg-[#141413] text-[#F7F5F0]"
-                      : "text-[#6B6860] hover:text-[#141413]"
-                  }`}
-                >
-                  Windows (PowerShell)
-                </button>
-              </div>
 
               <div className="overflow-hidden rounded-2xl border border-[#141413]/15 bg-[#141413] text-[#F7F5F0]">
                 <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
-                  <span className="font-mono text-xs text-[#A8A39A]">
-                    {installPlatform === "unix" ? "shell" : "powershell"}
-                  </span>
-                  <CopyButton text={activeInstallSnippet} tone="dark" />
+                  <span className="font-mono text-xs text-[#A8A39A]">shell</span>
+                  <CopyButton text={installSnippet} tone="dark" />
                 </div>
                 <pre className="overflow-x-auto p-4 font-mono text-xs sm:text-[13px] leading-relaxed">
-                  <code>{activeInstallSnippet}</code>
+                  <code>{installSnippet}</code>
                 </pre>
               </div>
             </section>
@@ -389,9 +347,8 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
                 <code className="font-mono text-xs text-[#141413]">kintax mcp</code>{" "}
                 configuration. Pair it with{" "}
                 <code className="font-mono text-xs text-[#141413]">SKILL.md</code>{" "}
-                so your agent selects Profile A (Editorial/Keynote, 2.2s–4.0s) or
-                Profile B (Hyper-Kinetic, 0.5s–1.8s) and self-inspects an
-                8-frame contact sheet before final export.
+                so your agent enforces tight 2.2s–4.0s pacing and self-inspects
+                an 8-frame contact sheet before final export.
               </p>
 
               {/* Agent Selector Tabs */}
@@ -410,7 +367,7 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
                       role="tab"
                       aria-selected={active}
                       onClick={() => setActiveAgent(id)}
-                      className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                         active
                           ? "bg-[#141413] text-[#F7F5F0]"
                           : "text-[#6B6860] hover:text-[#141413]"
@@ -420,11 +377,10 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
                         <img
                           src={logo.logoSrc}
                           alt=""
-                          aria-hidden="true"
-                          className="w-4 h-4 object-contain rounded-[3px] shrink-0"
+                          className="h-3.5 w-3.5 rounded-sm object-contain"
                         />
                       )}
-                      <span>{AGENT_MCP_CONFIGS[id].label}</span>
+                      {AGENT_MCP_CONFIGS[id].label}
                     </button>
                   );
                 })}
@@ -469,46 +425,35 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
                 className="text-3xl tracking-[-0.02em] text-[#141413]"
                 style={{ fontFamily: '"Instrument Serif", Georgia, serif' }}
               >
-                3. OpenUI Lang v2.5 Reference (27 Components)
+                3. OpenUI Lang v2.5.1 Reference
               </h2>
               <p className="text-sm leading-relaxed text-[#6B6860]">
-                OpenUI Lang v2.5 is a declarative, streaming-safe scene graph with{" "}
-                <strong className="text-[#141413]">zero pixel coordinates</strong>.
-                All sizing and alignment resolve via CSS Container Queries (
-                <code className="font-mono text-xs text-[#141413]">cqw</code> /{" "}
-                <code className="font-mono text-xs text-[#141413]">cqh</code>) so
-                a single script works across{" "}
+                OpenUI Lang v2.5.1 uses official{" "}
+                <code className="font-mono text-xs text-[#141413]">
+                  @openuidev/lang-core
+                </code>{" "}
+                positional signatures (<code className="font-mono text-xs text-[#141413]">Component(pos1, pos2, {"{ ...opts }"})</code>)
+                with <strong className="text-[#141413]">zero pixel coordinates</strong>.
+                All 27 components, 7 themes, 14 transitions, and 14 enter animations
+                resolve via CSS Container Queries (<code className="font-mono text-xs text-[#141413]">cqw</code> /{" "}
+                <code className="font-mono text-xs text-[#141413]">cqmin</code>) so
+                one script works across{" "}
                 <code className="font-mono text-xs text-[#141413]">16:9</code>,{" "}
                 <code className="font-mono text-xs text-[#141413]">9:16</code>,
                 and{" "}
                 <code className="font-mono text-xs text-[#141413]">1:1</code>.
               </p>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-xl border border-[#141413]/10 bg-white p-3.5">
-                  <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#D97757]">
-                    7 Curated Themes
-                  </div>
-                  <p className="mt-1 font-mono text-[11px] leading-relaxed text-[#6B6860]">
-                    editorial-light · apple-keynote · midnight-saas · katana-crimson · nothing-mono · poster-pop · cyber-terminal
-                  </p>
+              <div className="overflow-hidden rounded-2xl border border-[#141413]/15 bg-[#141413] text-[#F7F5F0]">
+                <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
+                  <span className="font-mono text-xs text-[#D97757]">
+                    workflow.oui · v2.5.1 positional syntax
+                  </span>
+                  <CopyButton text={openuiExampleSnippet} tone="dark" />
                 </div>
-                <div className="rounded-xl border border-[#141413]/10 bg-white p-3.5">
-                  <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#D97757]">
-                    14 Transitions
-                  </div>
-                  <p className="mt-1 font-mono text-[11px] leading-relaxed text-[#6B6860]">
-                    cut · fade · wipe-up · wipe-left · iris · blinds · zoom-punch · morph-blur · whip-left/right/up · flash-slam · split-curtain · shutter-slice
-                  </p>
-                </div>
-                <div className="rounded-xl border border-[#141413]/10 bg-white p-3.5">
-                  <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#D97757]">
-                    PostFX &amp; Camera Shake
-                  </div>
-                  <p className="mt-1 font-mono text-[11px] leading-relaxed text-[#6B6860]">
-                    Video(postFx=&#123;bloom, chromatic, grain, vignette, letterbox&#125;) + Camera(whip-zoom, shakeAt, shakeIntensity)
-                  </p>
-                </div>
+                <pre className="overflow-x-auto p-4 font-mono text-xs sm:text-[13px] leading-relaxed">
+                  <code>{openuiExampleSnippet}</code>
+                </pre>
               </div>
 
               <div className="overflow-hidden rounded-2xl border border-[#141413]/10 bg-white">
@@ -517,7 +462,7 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
                     <thead>
                       <tr className="border-b border-[#141413]/10 bg-[#EFECE4]/70 font-mono text-[11px] uppercase tracking-[0.08em] text-[#6B6860]">
                         <th className="px-4 py-3">Component</th>
-                        <th className="px-4 py-3">Key Props</th>
+                        <th className="px-4 py-3">Positional Signature</th>
                         <th className="px-4 py-3">Behavior</th>
                       </tr>
                     </thead>
@@ -555,7 +500,11 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
                 <code className="font-mono text-xs text-[#141413]">
                   window.__KINTAX_LOAD__
                 </code>{" "}
-                and steps frame-by-frame with{" "}
+                , verifies layout &amp; typography invariants with{" "}
+                <code className="font-mono text-xs text-[#141413]">
+                  window.__KINTAX_AUDIT__()
+                </code>
+                , and steps frame-by-frame with{" "}
                 <code className="font-mono text-xs text-[#141413]">
                   window.__KINTAX_SEEK__(i / fps)
                 </code>{" "}
@@ -587,7 +536,7 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
                     synthesizes narration audio and emits exact word-level
                     timestamps mapped directly into{" "}
                     <code className="font-mono text-[#141413]">
-                      SubtitleTrack(style=&quot;karaoke&quot;, cues=[...])
+                      SubtitleTrack([...], &quot;karaoke&quot;, {"{ position: \"bottom\" }"})
                     </code>
                     .
                   </p>

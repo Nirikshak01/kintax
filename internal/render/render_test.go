@@ -6,105 +6,182 @@ import (
 	"image/color"
 	"image/jpeg"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
 
-func TestExtractOuiDirectivesAndOverrides(t *testing.T) {
-	src := `root = Video(
-  aspect="16:9",
-  theme="midnight-saas",
-  fps=30,
-  bgm="digital_lemonade",
-  bgmVolume=0.42,
-  scenes=[s1]
-)
-s1 = Scene(duration=3s, children=[
-  VideoClip(src="./demo.mp4", muted=true),
-  VideoClip("./second.mp4")
-])`
-
-	dirs := ExtractOuiDirectives(src)
-	if dirs.BGM != "digital_lemonade" {
-		t.Fatalf("expected bgm digital_lemonade, got %q", dirs.BGM)
-	}
-	if !dirs.HasBGMVolume || dirs.BGMVolume != 0.42 {
-		t.Fatalf("expected bgmVolume 0.42, got %v (has=%v)", dirs.BGMVolume, dirs.HasBGMVolume)
-	}
-	if len(dirs.VideoClips) != 2 || dirs.VideoClips[0] != "./demo.mp4" || dirs.VideoClips[1] != "./second.mp4" {
-		t.Fatalf("unexpected VideoClips: %+v", dirs.VideoClips)
-	}
-
-	overridden := ApplyOuiOverrides(src, "9:16", 60)
-	if !strings.Contains(overridden, `aspect="9:16"`) || !strings.Contains(overridden, `fps=60`) {
-		t.Fatalf("overrides not applied: %s", overridden)
-	}
-}
-
-func TestExtractOuiDirectivesV25KineticAndCompareSplit(t *testing.T) {
-	src := `root = Video(
-  aspect="16:9",
-  theme="katana-crimson",
-  fps=60,
-  bgm="hyper-katana-drive",
-  bgmVolume=0.38,
-  postFx={ bloom: 0.45, grain: 0.14, vignette: 0.4, letterbox: true },
-  scenes=[s1, s2]
-)
-s1 = Scene(duration=0.35s, transition="flash-slam", sfx="sub-drop", children=[
-  Camera(motion="whip-zoom", intensity=0.8, shakeAt=0.1s, shakeIntensity=0.7),
-  KineticText("KATANA", variant="poster-slam", enter="stretch-x", viewfinder=true, bloom=true)
-])
-s2 = Scene(duration=2.4s, transition="whip-left", transitionDuration=240ms, sfx="whoosh-tech", children=[
-  CompareSplit(leftLabel="Before", rightLabel="After", left=[Badge("v2")], right=[Badge("v2.5")])
-])`
-
-	dirs := ExtractOuiDirectives(src)
-	if dirs.BGM != "hyper-katana-drive" {
-		t.Fatalf("expected bgm hyper-katana-drive, got %q", dirs.BGM)
-	}
-	if !dirs.HasBGMVolume || dirs.BGMVolume != 0.38 {
-		t.Fatalf("expected bgmVolume 0.38, got %v", dirs.BGMVolume)
-	}
-
-	overridden := ApplyOuiOverrides(src, "9:16", 30)
-	if !strings.Contains(overridden, `aspect="9:16"`) || !strings.Contains(overridden, `fps=30`) {
-		t.Fatalf("v2.5 overrides not applied: %s", overridden)
-	}
-}
-
 func TestBuildAudioFilterArgs(t *testing.T) {
-	// Empty audio -> -an
+	// 1. Empty audio -> -an
 	anArgs := BuildAudioFilterArgs(AudioMixSpec{DurationSec: 5})
 	if len(anArgs) != 1 || anArgs[0] != "-an" {
 		t.Fatalf("expected [-an], got %+v", anArgs)
 	}
 
-	// BGM + Voiceover + 2 SFX cues -> ducked BGM + adelay + amix + alimiter
-	args := BuildAudioFilterArgs(AudioMixSpec{
-		DurationSec:   6.0,
+	// 2. BGM + SFX (no VO -> default BGM 0.20, default SFX 0.50)
+	bgmSfx := strings.Join(BuildAudioFilterArgs(AudioMixSpec{
+		DurationSec: 6.0,
+		BGMPath:     "/tmp/bgm.mp3",
+		Cues:        []ResolvedAudioCue{{Time: 1.0, FilePath: "/tmp/sfx1.wav"}},
+	}), " ")
+	for _, want := range []string{
+		"volume=0.2000",
+		"adelay=1000|1000,volume=0.50",
+		"amix=inputs=2",
+		"apad=whole_dur=6.000,atrim=0:6.000,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[aout]",
+	} {
+		if !strings.Contains(bgmSfx, want) {
+			t.Fatalf("BGM+SFX expected %q in args: %s", want, bgmSfx)
+		}
+	}
+
+	// 3. VO + BGM + SFX -> min(bgm*0.25, 0.08), apad before asplit=2, sidechaincompress, loudnorm
+	voBgmSfx := strings.Join(BuildAudioFilterArgs(AudioMixSpec{
+		DurationSec:   10.0,
 		BGMPath:       "/tmp/bgm.mp3",
 		BGMVolume:     0.35,
 		VoiceoverPath: "/tmp/vo.wav",
 		Cues: []ResolvedAudioCue{
 			{Time: 0.25, FilePath: "/tmp/sfx1.wav", Volume: 0.9},
-			{Time: 3.1, FilePath: "/tmp/sfx2.wav", Volume: 0.8},
+			{Time: 3.1, FilePath: "/tmp/sfx2.wav"},
 		},
-	})
-	joined := strings.Join(args, " ")
+	}), " ")
 	for _, want := range []string{
 		"-stream_loop -1 -i /tmp/bgm.mp3",
 		"-i /tmp/vo.wav",
-		"adelay=250|250",
-		"adelay=3100|3100",
+		"apad=whole_dur=10.000,asplit=2[vo_mix][vo_sc]",
+		"volume=0.0800",
+		"[bgm_raw][vo_sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300[bgm]",
+		"adelay=250|250,volume=0.90",
+		"adelay=3100|3100,volume=0.50",
 		"amix=inputs=4",
-		"alimiter=limit=0.95",
+		"apad=whole_dur=10.000,atrim=0:10.000,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[aout]",
 		"-c:a aac -b:a 192k",
 	} {
-		if !strings.Contains(joined, want) {
-			t.Fatalf("expected %q in ffmpeg args: %s", want, joined)
+		if !strings.Contains(voBgmSfx, want) {
+			t.Fatalf("VO+BGM+SFX expected %q in args: %s", want, voBgmSfx)
 		}
+	}
+
+	// 4. VO only -> apad without asplit=2, loudnorm
+	voOnly := strings.Join(BuildAudioFilterArgs(AudioMixSpec{
+		DurationSec:   8.0,
+		VoiceoverPath: "/tmp/vo.wav",
+	}), " ")
+	if strings.Contains(voOnly, "asplit=2") || strings.Contains(voOnly, "sidechaincompress") {
+		t.Fatalf("VO-only should not use asplit or sidechaincompress: %s", voOnly)
+	}
+	for _, want := range []string{
+		"apad=whole_dur=8.000[vo]",
+		"[vo]apad=whole_dur=8.000,atrim=0:8.000,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[aout]",
+	} {
+		if !strings.Contains(voOnly, want) {
+			t.Fatalf("VO-only expected %q in args: %s", want, voOnly)
+		}
+	}
+
+	// 5. SFX only -> default volume 0.50, loudnorm
+	sfxOnly := strings.Join(BuildAudioFilterArgs(AudioMixSpec{
+		DurationSec: 4.0,
+		Cues:        []ResolvedAudioCue{{Time: 0.5, FilePath: "/tmp/sfx.wav"}},
+	}), " ")
+	for _, want := range []string{
+		"adelay=500|500,volume=0.50[sfx0]",
+		"[sfx0]apad=whole_dur=4.000,atrim=0:4.000,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[aout]",
+	} {
+		if !strings.Contains(sfxOnly, want) {
+			t.Fatalf("SFX-only expected %q in args: %s", want, sfxOnly)
+		}
+	}
+}
+
+func TestRealFFmpegAudioMixDurationAndLoudness(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	if _, err := exec.LookPath("ffprobe"); err != nil {
+		t.Skip("ffprobe not installed")
+	}
+
+	tmpDir := t.TempDir()
+	voWav := filepath.Join(tmpDir, "vo_4s.wav")
+	bgmWav := filepath.Join(tmpDir, "bgm_3s.wav")
+	sfxWav := filepath.Join(tmpDir, "sfx.wav")
+	outMP4 := filepath.Join(tmpDir, "out_10s.mp4")
+
+	// Generate 4s voiceover (440Hz sine), 3s BGM (220Hz sine), 0.3s SFX (880Hz sine)
+	genWav := func(path string, freq int, durSec float64) {
+		cmd := exec.Command("ffmpeg", "-y", "-f", "lavfi",
+			"-i", "sine=frequency="+strconv.Itoa(freq)+":sample_rate=44100:duration="+strconv.FormatFloat(durSec, 'f', 2, 64),
+			path)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("generate %s: %v\n%s", path, err, string(out))
+		}
+	}
+	genWav(voWav, 440, 4.0)
+	genWav(bgmWav, 220, 3.0)
+	genWav(sfxWav, 880, 0.3)
+
+	// Encode a 10s video (10 frames at 1 fps) with a 4s voiceover + BGM + SFX
+	pipe, err := StartFFmpegPipe(1, outMP4, AudioMixSpec{
+		DurationSec:   10.0,
+		BGMPath:       bgmWav,
+		BGMVolume:     0.35,
+		VoiceoverPath: voWav,
+		Cues:          []ResolvedAudioCue{{Time: 1.5, FilePath: sfxWav}},
+	})
+	if err != nil {
+		t.Fatalf("StartFFmpegPipe: %v", err)
+	}
+
+	img := image.NewRGBA(image.Rect(0, 0, 160, 90))
+	var frameBuf bytes.Buffer
+	if err := jpeg.Encode(&frameBuf, img, &jpeg.Options{Quality: 75}); err != nil {
+		t.Fatalf("jpeg encode: %v", err)
+	}
+	frameBytes := frameBuf.Bytes()
+	for i := 0; i < 10; i++ {
+		if err := pipe.WriteFrame(frameBytes); err != nil {
+			t.Fatalf("WriteFrame %d: %v", i, err)
+		}
+	}
+	if err := pipe.Finish(); err != nil {
+		t.Fatalf("FFmpegPipe Finish: %v", err)
+	}
+
+	// Verify output duration is 10s (not truncated to 4s voiceover)
+	probeOut, err := exec.Command("ffprobe", "-v", "error", "-show_entries", "format=duration",
+		"-of", "default=noprint_wrappers=1:nokey=1", outMP4).CombinedOutput()
+	if err != nil {
+		t.Fatalf("ffprobe duration: %v\n%s", err, string(probeOut))
+	}
+	dur, err := strconv.ParseFloat(strings.TrimSpace(string(probeOut)), 64)
+	if err != nil {
+		t.Fatalf("parse duration %q: %v", string(probeOut), err)
+	}
+	if dur < 9.8 || dur > 10.2 {
+		t.Fatalf("expected 10.0s video with 4s voiceover, got %.3fs", dur)
+	}
+
+	// Verify integrated loudness is within -14 ±1 LUFS via ebur128=peak=true
+	eburOut, err := exec.Command("ffmpeg", "-i", outMP4, "-af", "ebur128=peak=true", "-f", "null", "-").CombinedOutput()
+	if err != nil {
+		t.Fatalf("ffmpeg ebur128: %v\n%s", err, string(eburOut))
+	}
+	reLUFS := regexp.MustCompile(`Summary:[\s\S]*?I:\s*(-?[0-9]+(?:\.[0-9]+)?)\s*LUFS`)
+	m := reLUFS.FindStringSubmatch(string(eburOut))
+	if len(m) < 2 {
+		t.Fatalf("could not parse integrated loudness from ebur128 output:\n%s", string(eburOut))
+	}
+	lufs, err := strconv.ParseFloat(m[1], 64)
+	if err != nil {
+		t.Fatalf("parse LUFS %q: %v", m[1], err)
+	}
+	if lufs < -15.0 || lufs > -13.0 {
+		t.Fatalf("expected integrated loudness within -14 ±1 LUFS, got %.2f LUFS", lufs)
 	}
 }
 

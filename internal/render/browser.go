@@ -161,8 +161,8 @@ func (b *Browser) waitForBridgeReady(ctx context.Context) error {
 }
 
 // Load compiles and mounts ouiSource + assetMap inside the headless stage via window.__KINTAX_LOAD__,
-// and resizes the CDP viewport to match the compiled aspect dimensions.
-func (b *Browser) Load(ouiSource string, assetMap map[string]string) (*LoadResult, error) {
+// optionally passing CLI aspect/fps overrides, and resizes the CDP viewport to match the compiled aspect dimensions.
+func (b *Browser) Load(ouiSource string, assetMap map[string]string, overrides ...LoadOverrides) (*LoadResult, error) {
 	if assetMap == nil {
 		assetMap = map[string]string{}
 	}
@@ -175,7 +175,16 @@ func (b *Browser) Load(ouiSource string, assetMap map[string]string) (*LoadResul
 		return nil, fmt.Errorf("marshal asset map: %w", err)
 	}
 
-	expr := fmt.Sprintf(`window.__KINTAX_LOAD__(%s, %s)`, string(srcJSON), string(assetsJSON))
+	var expr string
+	if len(overrides) > 0 && (overrides[0].Aspect != "" || overrides[0].FPS > 0) {
+		ovJSON, err := json.Marshal(overrides[0])
+		if err != nil {
+			return nil, fmt.Errorf("marshal load overrides: %w", err)
+		}
+		expr = fmt.Sprintf(`window.__KINTAX_LOAD__(%s, %s, %s)`, string(srcJSON), string(assetsJSON), string(ovJSON))
+	} else {
+		expr = fmt.Sprintf(`window.__KINTAX_LOAD__(%s, %s)`, string(srcJSON), string(assetsJSON))
+	}
 	callCtx, cancel := context.WithTimeout(b.tabCtx, 15*time.Second)
 	defer cancel()
 
@@ -246,4 +255,17 @@ func (b *Browser) CaptureJPEG(quality int) ([]byte, error) {
 		return nil, fmt.Errorf("Page.captureScreenshot failed: %w", err)
 	}
 	return res.Data, nil
+}
+
+// Audit runs window.__KINTAX_AUDIT__() on the currently seeked frame.
+func (b *Browser) Audit() (*AuditResult, error) {
+	ctx, cancel := context.WithTimeout(b.tabCtx, 15*time.Second)
+	defer cancel()
+
+	expr := `typeof window.__KINTAX_AUDIT__ === "function" ? window.__KINTAX_AUDIT__() : { sceneId: "", issues: [] }`
+	res, err := chromedp.Run(ctx, chromedp.Evaluate[AuditResult](expr))
+	if err != nil {
+		return nil, fmt.Errorf("__KINTAX_AUDIT__ failed: %w", err)
+	}
+	return &res, nil
 }

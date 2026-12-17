@@ -1,5 +1,7 @@
+import { kintaxLibrary } from "./library";
+
 /**
- * Kintax v2.5 — Compact OpenUI Lang System Prompt Generator (~750-950 tokens)
+ * Kintax v2.5.1 — Library-Generated OpenUI Lang System Prompt
  */
 
 export interface OpenUIPromptOptions {
@@ -10,9 +12,29 @@ export interface OpenUIPromptOptions {
 const DEFAULT_SFX_SUMMARY =
   "whoosh-soft, whoosh-tech, shutter-click, pop-crisp, marker-draw, riser-hit, sub-drop, bass-drop, click-confirm, chime-warm | bgm: warm-analog-pulse, hyper-katana-drive, titanium-keynote-pad";
 
+const CANONICAL_EXAMPLE = `root = Video("9:16", "editorial-light", [s1, s2], { fps: 30, title: "Launch Cut", bgm: "warm-analog-pulse" })
+s1 = Scene(2.8, [
+  Camera("push-in", 0.4),
+  Backdrop("paper-grain", { vignette: true }),
+  CenterStack([
+    eyebrow,
+    SketchAnnotate("underline", [heroTitle])
+  ])
+], { sfx: "whoosh-soft" })
+eyebrow = Badge("01", "accent", { enter: "spring-scale", sfx: "pop-crisp" })
+heroTitle = KineticText("Ship fast.", "hero", { highlight: "fast", enter: "mask-rise", delay: 0.15 })
+s2 = Scene(3.0, [
+  Backdrop("swiss-grid"),
+  Split(
+    [MediaCutout("studio desk", "polaroid", { frame: "shadow", delay: 0.1 })],
+    [MetricCounter(60, "Sync Rate", { suffix: "fps", delay: 0.25 })],
+    { ratio: "50-50", direction: "auto" }
+  )
+], { transition: "wipe-up", transitionDuration: 0.4, sfx: "shutter-click" })`;
+
 /**
- * Builds a compact (~750-950 tokens) OpenUI Lang v2.5 specification and
- * component cheat-sheet for LLM motion-director agents.
+ * Builds the official OpenUI Lang system prompt directly from `kintaxLibrary`
+ * plus Kintax motion-direction rules and SFX catalog context.
  */
 export function getOpenUISystemPrompt(
   sfxCatalogSummary?: string | readonly string[] | OpenUIPromptOptions
@@ -40,40 +62,25 @@ export function getOpenUISystemPrompt(
     resolvedSfx = DEFAULT_SFX_SUMMARY;
   }
 
-  return `Output ONLY OpenUI Lang v2.5 (.oui) for Kintax.
-RULES:\`root=Video(...,scenes=[s1,...])\`+\`s1=Scene(...)\`. Durations:\`3.2s\`,\`450ms\`(min \`0.35s\`). NO x,y,width,height,top,bottom,left,right(except Split/CompareSplit left/right).
-ENUMS: aspect:16:9|9:16|1:1; theme:editorial-light|nothing-mono|midnight-saas|poster-pop|katana-crimson|apple-keynote|cyber-terminal; transition:cut|fade|wipe-up|wipe-left|iris|blinds|zoom-punch|morph-blur|whip-left|whip-right|whip-up|flash-slam|split-curtain|shutter-slice; enter:none|spring-up|spring-scale|fade-blur|mask-rise|slide-left|slide-right|pop-tilt|typewriter|scramble|stretch-x|slam-blur|flip-3d|glitch-cut.
-27 COMPONENTS(base:delay,duration,enter,sfx,sfxVolume,sfxAt):
-Video(aspect,theme,fps,title,bgm,bgmVolume,postFx={bloom,chromatic,grain,vignette,letterbox},subtitles,scenes)
-Scene(duration,transition,transitionDuration,padding,flashColor,sfx,children)
-SubtitleTrack(style=karaoke|minimal|pill|editorial,position,cues=[{text,start,end,highlight}])
-Camera(motion=static|push-in|pull-out|pan-left|pan-right|handheld|ken-burns|tilt-drift|whip-zoom,intensity,rackBlurFrom,rackBlurTo,shakeAt,shakeIntensity,shakeDuration)
-Backdrop(variant=solid|swiss-grid|dot-grid|paper-grain|mesh-glow|radial-spot|halftone|scanlines|gradient|perspective-grid|bokeh-particles|spotlight-sweep|flash-strobe,vignette)
-GlowOrb(color,size,placement=center|top-left|top-right|bottom-left|bottom-right,intensity)
-CenterStack(gap,align,maxWidth,children)
-Split(ratio=50-50|60-40|40-60|70-30|30-70,direction=auto|horizontal|vertical,gap,left,right)
-BentoGrid(columns,gap,stagger,children)
-PosterGrid(columns,gap,tilt,stagger,children)
-KineticText(text,variant=hero|title|subtitle|body|eyebrow|quote|mono|poster-slam|outline-stroke,highlight,highlightStyle=marker|underline|pill|accent|glow,viewfinder,bloom)
-Badge(text,tone=accent|neutral|success|warning|danger|outline,pulse)
-Ticker(items,speed,direction,variant=bar|ribbon|minimal)
-SketchAnnotate(shape=underline|circle|box|arrow|squiggle|highlight|bracket|strike,children)
-MediaCutout(query,src,shape=cutout|polaroid|card|rounded|circle|arch|full-bleed,frame=shadow|border|glass|sticker,tilt,float,kenBurns)
-VideoClip(src,trimStart,fit,muted,blur,dim,rounded)
-MetricCounter(from,to,prefix,suffix,decimals,trend,label)
-Chart(type=bar|line|area|donut|ring|spark,title,data=[{label,value}])
-DeviceFrame(device=phone|browser|terminal|laptop|tablet|watch,title,url,query,src,theme,children)
-CodeBlock(code,language,filename,highlightLines,typing)
-CursorClick(from,to,clickAt,label,style=pointer|crosshair|dot)
-NodeFlow(nodes=[{label,sublabel,icon}],direction,beamStyle=solid|dashed|pulse,activeIndex)
-TimelineUI(tracks=[{label,start,end,keyframes}],playheadSpeed,title)
-VectorStage(preset=starburst|radar|bezier-editor|wireframe-cube|orbit-rings|wave-ribbon,speed,label)
-AudioWave(style=bars|oscilloscope|radial,bars,intensity,label)
-ChatBubble(prompt,reply,sender,typing,bubbleTheme=dark|light)
-CompareSplit(leftLabel,rightLabel,sweepFrom,sweepTo,left,right)
-PROFILES: Editorial/Keynote=2.2-4s scenes,wipe-up/morph-blur/split-curtain,<=8w/hero; Hyper-Kinetic=0.5-1.8s cuts,katana-crimson,whip-left/flash-slam,poster-slam+stretch-x+Camera(shakeAt). anchor<=0.25s; sfx(${resolvedSfx}).
-EXAMPLE:
-root=Video("9:16","editorial-light",scenes=[s1,s2])
-s1=Scene(3s,children=[Camera("push-in"),Backdrop("paper-grain"),CenterStack([Badge("01"),SketchAnnotate("underline",[KineticText("Ship fast.",variant="hero",highlight="fast",enter="mask-rise")])])])
-s2=Scene(3.2s,transition="wipe-up",transitionDuration=400ms,sfx="shutter-click",children=[Backdrop("swiss-grid"),Split(left=[MediaCutout("studio desk",shape="polaroid")],right=[MetricCounter(60,suffix="fps",label="Sync")])])`;
+  return kintaxLibrary.prompt({
+    toolCalls: false,
+    bindings: false,
+    builtinFunctions: false,
+    preamble:
+      "You are the Kintax Motion Director. Output ONLY valid OpenUI Lang (.oui) programs rooted at `root = Video(...)`. No markdown fences or prose.",
+    additionalRules: [
+      "All arguments are POSITIONAL according to the signatures below, with optional extra properties inside a single trailing `opts` object literal `{ key: value }`. Never write `prop=value` inside parentheses.",
+      "Durations, delays, and timestamps are plain numbers in seconds (e.g. `2.8`, `0.45`, minimum scene duration `0.35`). Never write `2.8s` or `450ms` suffixes.",
+      "Element IDs come ONLY from top-level statement assignments (`copyBtn = Badge(\"Copy\")`, referenced by `[copyBtn]`). Never pass an `id` property or write `=` inside `[...]`.",
+      "For `CursorClick(target, clickAt, label, opts)`: pass the statement name of a sibling component in the same scene as `target`, keep `clickAt` at least `0.6`s after that target finishes entering, and put `from`/`to` only as fallbacks in `opts`.",
+      "NEVER pass raw pixel/layout props (`x`, `y`, `width`, `height`, `top`, `bottom`, `left`, `right`) inside `opts`.",
+      "Motion direction profiles: Editorial/Keynote uses 2.2-4.0s scenes, `wipe-up`/`morph-blur`/`split-curtain`, max 6-8 words per hero; Hyper-Kinetic (`katana-crimson`) uses 0.5-1.8s cuts, `whip-left`/`flash-slam`, `poster-slam` + `stretch-x` + `Camera(..., { shakeAt })`.",
+      "Transitions & Pacing: keep non-cut `transitionDuration` in `0.25-0.45`s, grid card entrances within `0.7`s total, `MetricCounter` counting <= `0.8`s, and an anchor visual visible by `0.25`s.",
+      "Safe Area & Scale: keep main content `60-80%` width inside a `6%` safe area, reserve the bottom `14%` strictly for captions when active, and keep all body/label/code text legible (>= `2.6cqmin`).",
+      `Available SFX & BGM tags: ${resolvedSfx}.`,
+    ],
+    examples: [CANONICAL_EXAMPLE],
+  });
 }
+
+export const CANONICAL_PROMPT_EXAMPLE = CANONICAL_EXAMPLE;

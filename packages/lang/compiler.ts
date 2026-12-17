@@ -50,6 +50,7 @@ import {
   VALID_TRANSITIONS,
   VectorStageNode,
   VideoClipNode,
+  VideoClipRef,
 } from "./types";
 
 interface CompilerContext {
@@ -59,6 +60,7 @@ interface CompilerContext {
   isStreamingPartial: boolean;
   audioCues: AudioCue[];
   imageAssets: ImageAssetRef[];
+  videoClips: VideoClipRef[];
   nodeCounter: number;
   assetCounter: number;
 }
@@ -377,8 +379,7 @@ function compileBaseProps(
   defaultEnter: EnterAnim = "spring-up",
   defaultDuration = 0.6
 ) {
-  const explicitId = asString(getArg(ctx, call, "id", undefined, visited));
-  const id = explicitId ?? nextId(ctx, prefix);
+  const id = call.statementId ?? nextId(ctx, prefix);
   const delayRaw = asDuration(getArg(ctx, call, "delay", undefined, visited));
   const delay = delayRaw !== undefined ? Math.max(0, delayRaw) : 0;
   if (delayRaw !== undefined && delayRaw < 0) {
@@ -435,9 +436,7 @@ function compileComponent(
     }
 
     case "Camera": {
-      const id =
-        asString(getArg(ctx, call, "id", undefined, visited)) ??
-        nextId(ctx, "cam");
+      const id = call.statementId ?? nextId(ctx, "cam");
       const motion = asEnum(
         ctx,
         getArg(ctx, call, "motion", 0, visited),
@@ -513,9 +512,7 @@ function compileComponent(
     }
 
     case "Backdrop": {
-      const id =
-        asString(getArg(ctx, call, "id", undefined, visited)) ??
-        nextId(ctx, "bg");
+      const id = call.statementId ?? nextId(ctx, "bg");
       const variant = asEnum(
         ctx,
         getArg(ctx, call, "variant", 0, visited),
@@ -1438,6 +1435,13 @@ function compileComponent(
 
     case "CursorClick": {
       const base = compileBaseProps(ctx, call, "cursor", visited, "none", 0.7);
+      const targetRaw = asString(getArg(ctx, call, "target", 0, visited));
+      const target = targetRaw?.trim() ? targetRaw.trim() : undefined;
+      const clickAt = Math.max(
+        0,
+        asDuration(getArg(ctx, call, "clickAt", 1, visited)) ?? 0.85
+      );
+      const label = asString(getArg(ctx, call, "label", 2, visited));
       const from = asEnum(
         ctx,
         getArg(ctx, call, "from", undefined, visited),
@@ -1452,11 +1456,6 @@ function compileComponent(
         "center",
         "to"
       );
-      const clickAt = Math.max(
-        0,
-        asDuration(getArg(ctx, call, "clickAt", undefined, visited)) ?? 0.45
-      );
-      const label = asString(getArg(ctx, call, "label", undefined, visited));
       const style = asEnum(
         ctx,
         getArg(ctx, call, "style", undefined, visited),
@@ -1470,6 +1469,7 @@ function compileComponent(
       const node: CursorClickNode = {
         kind: "CursorClick",
         ...base,
+        target,
         from,
         to,
         clickAt,
@@ -1832,10 +1832,11 @@ function collectAudioCuesFromComponent(
 
   const effectiveDelay = parentDelay + (node.delay ?? 0);
   if (node.sfx) {
-    const cueTime = Math.max(
-      0,
-      Number((sceneStartTime + effectiveDelay + (node.sfxAt ?? 0)).toFixed(4))
-    );
+    const cueOffset =
+      node.kind === "CursorClick" && node.sfxAt === undefined
+        ? parentDelay + node.clickAt
+        : effectiveDelay + (node.sfxAt ?? 0);
+    const cueTime = Math.max(0, Number((sceneStartTime + cueOffset).toFixed(4)));
     ctx.audioCues.push({
       time: cueTime,
       sfx: node.sfx,
@@ -1888,6 +1889,89 @@ function collectAudioCuesFromComponent(
   }
 }
 
+function collectVideoClipsFromComponent(
+  ctx: CompilerContext,
+  node: ComponentNode,
+  sceneId: string,
+  startTime: number,
+  duration: number
+): void {
+  if (node.kind === "VideoClip") {
+    ctx.videoClips.push({
+      id: node.id,
+      src: node.src,
+      trimStart: node.trimStart,
+      muted: node.muted,
+      fit: node.fit,
+      blur: node.blur,
+      dim: node.dim,
+      rounded: node.rounded,
+      sceneId,
+      startTime,
+      duration,
+    });
+    return;
+  }
+
+  if (
+    node.kind === "BentoGrid" ||
+    node.kind === "PosterGrid" ||
+    node.kind === "CenterStack" ||
+    node.kind === "DeviceFrame" ||
+    node.kind === "SketchAnnotate" ||
+    node.kind === "Split" ||
+    node.kind === "CompareSplit"
+  ) {
+    for (const child of node.children) {
+      collectVideoClipsFromComponent(ctx, child, sceneId, startTime, duration);
+    }
+  }
+}
+
+interface SceneTargetEntry {
+  node: ComponentNode;
+  effectiveDelay: number;
+  enterEnd: number;
+}
+
+function indexSceneNodes(
+  nodes: ComponentNode[],
+  parentDelay: number,
+  targets: Map<string, SceneTargetEntry>,
+  cursors: Array<{ node: CursorClickNode; parentDelay: number }>
+): void {
+  for (const node of nodes) {
+    if (node.kind === "Camera" || node.kind === "Backdrop") continue;
+    const effectiveDelay = parentDelay + (node.delay ?? 0);
+    if (node.kind === "CursorClick") {
+      cursors.push({ node, parentDelay });
+    } else {
+      const enterEnd =
+        effectiveDelay + (node.enter === "none" ? 0 : node.duration);
+      targets.set(node.id, { node, effectiveDelay, enterEnd });
+    }
+
+    if (node.kind === "BentoGrid" || node.kind === "PosterGrid") {
+      node.children.forEach((child, idx) => {
+        indexSceneNodes(
+          [child],
+          effectiveDelay + idx * node.stagger,
+          targets,
+          cursors
+        );
+      });
+    } else if (
+      node.kind === "CenterStack" ||
+      node.kind === "Split" ||
+      node.kind === "CompareSplit" ||
+      node.kind === "DeviceFrame" ||
+      node.kind === "SketchAnnotate"
+    ) {
+      indexSceneNodes(node.children, effectiveDelay, targets, cursors);
+    }
+  }
+}
+
 function compileSceneCall(
   ctx: CompilerContext,
   call: AstCallExpr,
@@ -1897,8 +1981,7 @@ function compileSceneCall(
 ): Omit<CompiledScene, "startTime" | "endTime"> {
   checkForbiddenProps(ctx, call);
 
-  const explicitId = asString(getArg(ctx, call, "id", undefined, visited));
-  const id = explicitId ?? declaredId ?? `scene_${index + 1}`;
+  const id = declaredId ?? call.statementId ?? `scene_${index + 1}`;
 
   const rawDuration = asDuration(getArg(ctx, call, "duration", 0, visited));
   let duration = rawDuration ?? 4;
@@ -1938,7 +2021,7 @@ function compileSceneCall(
       ? Math.max(0, rawTransDuration)
       : transition === "cut"
         ? 0
-        : 0.5;
+        : 0.35;
   if (transition === "cut" && rawTransDuration === undefined) {
     transitionDuration = 0;
   }
@@ -2010,6 +2093,40 @@ function compileSceneCall(
     if (bgNode?.kind === "Backdrop") backdrop = bgNode;
   }
 
+  const isPlaceholder =
+    asBoolean(getArg(ctx, call, "__isPlaceholder", undefined, visited)) ?? false;
+
+  if (!isPlaceholder && !ctx.isStreamingPartial) {
+    const targets = new Map<string, SceneTargetEntry>();
+    const cursors: Array<{ node: CursorClickNode; parentDelay: number }> = [];
+    indexSceneNodes(children, 0, targets, cursors);
+    for (const { node: cur, parentDelay } of cursors) {
+      if (!cur.target) continue;
+      const targetEntry = targets.get(cur.target);
+      if (!targetEntry) {
+        addWarning(
+          ctx,
+          "CURSOR_TARGET_NOT_FOUND",
+          `CursorClick '${cur.id}' target '${cur.target}' was not found in scene '${id}'. Falling back to semantic point '${cur.to}'.`,
+          call,
+          id
+        );
+        continue;
+      }
+      const effectiveClickAt = parentDelay + cur.clickAt;
+      const minClickAt = Number((targetEntry.enterEnd + 0.6).toFixed(4));
+      if (effectiveClickAt + 1e-4 < minClickAt) {
+        addWarning(
+          ctx,
+          "CURSOR_CLICK_TOO_EARLY",
+          `CursorClick '${cur.id}' clicks target '${cur.target}' at ${effectiveClickAt}s (< 0.6s after '${cur.target}' entered at ${targetEntry.enterEnd.toFixed(2)}s). Use clickAt >= ${minClickAt.toFixed(2)}.`,
+          call,
+          id
+        );
+      }
+    }
+  }
+
   // Stash sfxDelay temporarily if needed via closure/return; handled when computing scene startTime
   const sceneBase = {
     id,
@@ -2025,6 +2142,7 @@ function compileSceneCall(
     sfxVolume,
     subtitles,
     children,
+    ...(isPlaceholder ? { isPlaceholder: true } : {}),
     _sfxDelay: sfxDelay,
   };
 
@@ -2044,6 +2162,7 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
     isStreamingPartial: program.isStreamingPartial,
     audioCues: [],
     imageAssets: [],
+    videoClips: [],
     nodeCounter: 0,
     assetCounter: 0,
   };
@@ -2354,7 +2473,7 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
       });
     }
 
-    // Collect Child Component SFX recursively
+    // Collect Child Component SFX & VideoClips recursively
     for (const child of compiledScene.children) {
       collectAudioCuesFromComponent(
         ctx,
@@ -2362,6 +2481,13 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
         compiledScene.id,
         startTime,
         0
+      );
+      collectVideoClipsFromComponent(
+        ctx,
+        child,
+        compiledScene.id,
+        startTime,
+        compiledScene.duration
       );
     }
   }
@@ -2371,6 +2497,14 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
 
   const duration =
     scenes.length > 0 ? scenes[scenes.length - 1].endTime : 0;
+
+  const unresolved = program.unresolved ?? [];
+  const orphaned = program.orphaned ?? [];
+  const hasRoot = program.hasRoot ?? Boolean(videoCall);
+  const valid =
+    hasRoot &&
+    ctx.errors.filter((e) => e.severity === "error").length === 0 &&
+    unresolved.length === 0;
 
   return {
     duration,
@@ -2385,8 +2519,13 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
     subtitles,
     audioCues: ctx.audioCues,
     imageAssets: ctx.imageAssets,
+    videoClips: ctx.videoClips,
     warnings: ctx.warnings,
     errors: ctx.errors,
+    unresolved,
+    orphaned,
+    hasRoot,
+    valid,
     isStreamingPartial: program.isStreamingPartial,
   };
 }

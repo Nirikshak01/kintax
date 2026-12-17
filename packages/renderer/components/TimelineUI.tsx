@@ -25,10 +25,10 @@ const TRACK_PALETTE = [
 ];
 
 export const TimelineUIView: React.FC<{ node: TimelineUINode }> = ({ node }) => {
-  const { localT, parentDelay, aspect } = useSceneTime();
-  const effectiveDelay = parentDelay + node.delay;
+  const { localT, parentDelay, aspect, inGrid } = useSceneTime();
+  const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
-    getEnterStyle(node.enter, localT, effectiveDelay, node.duration)
+    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, Math.min(node.duration, 0.45))
   );
 
   const isPortrait = aspect === "9:16";
@@ -39,11 +39,15 @@ export const TimelineUIView: React.FC<{ node: TimelineUINode }> = ({ node }) => 
   );
   const playheadPct = (playheadRatio * 100).toFixed(2);
   const timecodeSec = (playheadRatio * 8).toFixed(2).padStart(5, "0");
-  const ticks = ["00:00", "00:02", "00:04", "00:06", "00:08"];
+  const ticks = isPortrait
+    ? ["00:00", "00:04", "00:08"]
+    : ["00:00", "00:02", "00:04", "00:06", "00:08"];
+  const labelColWidth = isPortrait ? "26cqw" : "20cqw";
 
   const panelStyle: CSSProperties = {
     width: "100%",
-    maxWidth: isPortrait ? "92cqw" : "82cqw",
+    maxWidth: isPortrait ? "80cqw" : "78cqw",
+    margin: "0 auto",
     backgroundColor: "var(--kx-bg-elevated)",
     border: "1px solid var(--kx-surface-border)",
     borderRadius: "var(--kx-radius-card)",
@@ -64,19 +68,20 @@ export const TimelineUIView: React.FC<{ node: TimelineUINode }> = ({ node }) => 
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          padding: "1.1cqmin 1.8cqmin",
+          padding: "1.2cqmin 1.8cqmin",
           borderBottom: "1px solid var(--kx-surface-border)",
           backgroundColor: "var(--kx-surface)",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "0.9cqmin" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.9cqmin", minWidth: 0 }}>
           <span
             style={{
-              width: "0.9cqmin",
-              height: "0.9cqmin",
+              width: "1cqmin",
+              height: "1cqmin",
               borderRadius: "999px",
               backgroundColor: "var(--kx-accent)",
               boxShadow: "0 0 0.8cqmin var(--kx-accent)",
+              flexShrink: 0,
             }}
           />
           <span
@@ -84,9 +89,12 @@ export const TimelineUIView: React.FC<{ node: TimelineUINode }> = ({ node }) => 
               fontFamily: "var(--kx-font-mono)",
               fontSize: "var(--kx-text-caption)",
               fontWeight: 700,
-              letterSpacing: "0.08em",
+              letterSpacing: "0.06em",
               textTransform: "uppercase",
               color: "var(--kx-ink)",
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
             }}
           >
             {node.title ?? "KEYFRAME TIMELINE"}
@@ -100,6 +108,7 @@ export const TimelineUIView: React.FC<{ node: TimelineUINode }> = ({ node }) => 
             fontVariantNumeric: "tabular-nums",
             color: "var(--kx-accent)",
             fontWeight: 700,
+            flexShrink: 0,
           }}
         >
           00:{timecodeSec}
@@ -112,17 +121,19 @@ export const TimelineUIView: React.FC<{ node: TimelineUINode }> = ({ node }) => 
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: isPortrait ? "24cqw 1fr" : "18cqw 1fr",
+            gridTemplateColumns: `${labelColWidth} 1fr`,
             alignItems: "center",
+            gap: "1cqmin",
             marginBottom: "1.1cqmin",
           }}
         >
           <span
             style={{
               fontFamily: "var(--kx-font-mono)",
-              fontSize: "clamp(2px, 1.15cqmin, 14px)",
+              fontSize: "var(--kx-text-caption)",
               color: "var(--kx-muted)",
               textTransform: "uppercase",
+              textAlign: "left",
             }}
           >
             LAYERS
@@ -132,7 +143,7 @@ export const TimelineUIView: React.FC<{ node: TimelineUINode }> = ({ node }) => 
               display: "flex",
               justifyContent: "space-between",
               fontFamily: "var(--kx-font-mono)",
-              fontSize: "clamp(2px, 1.15cqmin, 14px)",
+              fontSize: "var(--kx-text-caption)",
               color: "var(--kx-muted)",
               borderBottom: "1px solid var(--kx-surface-border)",
               paddingBottom: "0.45cqmin",
@@ -150,13 +161,13 @@ export const TimelineUIView: React.FC<{ node: TimelineUINode }> = ({ node }) => 
             position: "relative",
             display: "flex",
             flexDirection: "column",
-            gap: "0.95cqmin",
+            gap: "1.1cqmin",
           }}
         >
           {node.tracks.map((track, idx) => {
-            const trackDelay = effectiveDelay + 0.08 + idx * 0.08;
+            const trackDelay = effectiveDelay + 0.06 + idx * 0.07;
             const slideCss = enterStyleToCss(
-              getEnterStyle("slide-right", localT, trackDelay, 0.42)
+              getEnterStyle("slide-right", localT, trackDelay, 0.38)
             );
             const barColor =
               track.color ?? TRACK_PALETTE[idx % TRACK_PALETTE.length];
@@ -168,8 +179,9 @@ export const TimelineUIView: React.FC<{ node: TimelineUINode }> = ({ node }) => 
                 key={`${track.label}-${idx}`}
                 style={{
                   display: "grid",
-                  gridTemplateColumns: isPortrait ? "24cqw 1fr" : "18cqw 1fr",
+                  gridTemplateColumns: `${labelColWidth} 1fr`,
                   alignItems: "center",
+                  gap: "1cqmin",
                   ...slideCss,
                 }}
               >
@@ -179,7 +191,7 @@ export const TimelineUIView: React.FC<{ node: TimelineUINode }> = ({ node }) => 
                     fontSize: "var(--kx-text-caption)",
                     fontWeight: 600,
                     color: "var(--kx-ink)",
-                    paddingRight: "1cqmin",
+                    paddingRight: "0.6cqmin",
                     whiteSpace: "nowrap",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
@@ -193,7 +205,7 @@ export const TimelineUIView: React.FC<{ node: TimelineUINode }> = ({ node }) => 
                 <div
                   style={{
                     position: "relative",
-                    height: "3.4cqmin",
+                    height: "4.0cqmin",
                     borderRadius: "0.65cqmin",
                     backgroundColor: "var(--kx-surface)",
                     border: "1px solid var(--kx-surface-border)",
@@ -224,8 +236,8 @@ export const TimelineUIView: React.FC<{ node: TimelineUINode }> = ({ node }) => 
                           position: "absolute",
                           left: `${(kf * 100).toFixed(2)}%`,
                           top: "50%",
-                          width: "1.05cqmin",
-                          height: "1.05cqmin",
+                          width: "1.15cqmin",
+                          height: "1.15cqmin",
                           backgroundColor: hit ? "#FFFFFF" : barColor,
                           border: `1.5px solid ${barColor}`,
                           boxShadow: hit ? `0 0 0.8cqmin ${barColor}` : "none",
@@ -243,7 +255,7 @@ export const TimelineUIView: React.FC<{ node: TimelineUINode }> = ({ node }) => 
           <div
             style={{
               position: "absolute",
-              left: isPortrait ? "24cqw" : "18cqw",
+              left: `calc(${labelColWidth} + 1cqmin)`,
               right: 0,
               top: "-0.7cqmin",
               bottom: "-0.4cqmin",

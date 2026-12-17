@@ -1,13 +1,37 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compileOpenUI } from "../lang";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { compileAst, isRule5Valid, parseOpenUIWithCore } from "../lang";
 import { PRESETS } from "./presets";
 
-test("all 5 showcase presets compile with zero errors and zero warnings", () => {
-  assert.equal(PRESETS.length, 5);
+test("all 6 showcase presets pass Rule 5 and compile with zero errors and zero warnings", () => {
+  assert.equal(PRESETS.length, 6);
+
+  const examplePath = resolve(process.cwd(), "examples/agent-live-workflow.oui");
+  const exampleSource = readFileSync(examplePath, "utf8").trim();
+  const sixth = PRESETS[5];
+  assert.equal(sixth.id, "agent-live-workflow");
+  assert.equal(sixth.name, "Live Agent Workflow");
+  assert.equal(sixth.source.trim(), exampleSource);
 
   for (const preset of PRESETS) {
-    const tl = compileOpenUI(preset.source);
+    const { coreResult, program } = parseOpenUIWithCore(preset.source);
+    assert.ok(coreResult.root !== null, `Preset ${preset.id} has null root`);
+    assert.deepEqual(
+      coreResult.meta.errors,
+      [],
+      `Preset ${preset.id} had parser errors: ${JSON.stringify(coreResult.meta.errors)}`
+    );
+    assert.deepEqual(
+      coreResult.meta.unresolved,
+      [],
+      `Preset ${preset.id} had unresolved refs: ${JSON.stringify(coreResult.meta.unresolved)}`
+    );
+    assert.equal(isRule5Valid(coreResult), true, `Preset ${preset.id} failed Rule 5`);
+
+    const tl = compileAst(program);
+    assert.equal(tl.valid, true, `Preset ${preset.id} compiled valid=false`);
     assert.deepEqual(
       tl.errors,
       [],
@@ -23,5 +47,6 @@ test("all 5 showcase presets compile with zero errors and zero warnings", () => 
     assert.ok(tl.scenes.length >= 3);
     assert.ok(tl.duration > 8);
     assert.ok(tl.audioCues.length >= 3);
+    assert.ok(tl.bgm);
   }
 });

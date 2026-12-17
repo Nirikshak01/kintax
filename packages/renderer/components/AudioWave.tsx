@@ -45,10 +45,10 @@ export function computeAudioWaveLevels(
 }
 
 export const AudioWaveView: React.FC<{ node: AudioWaveNode }> = ({ node }) => {
-  const { localT, parentDelay, aspect } = useSceneTime();
-  const effectiveDelay = parentDelay + node.delay;
+  const { localT, parentDelay, aspect, inGrid } = useSceneTime();
+  const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
-    getEnterStyle(node.enter, localT, effectiveDelay, node.duration)
+    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration)
   );
 
   const isPortrait = aspect === "9:16";
@@ -67,7 +67,8 @@ export const AudioWaveView: React.FC<{ node: AudioWaveNode }> = ({ node }) => {
     justifyContent: "center",
     gap: "1.4cqmin",
     width: "100%",
-    maxWidth: isPortrait ? "88cqw" : "76cqw",
+    maxWidth: isPortrait ? "min(80cqw, 100%)" : "min(76cqw, 100%)",
+    margin: "0 auto",
     padding: "2cqmin 2.6cqmin",
     borderRadius: "var(--kx-radius-card)",
     backgroundColor: "var(--kx-surface)",

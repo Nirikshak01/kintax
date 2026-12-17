@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -92,12 +93,22 @@ func (e *Engine) Validate(ouiSource string) (*ValidateResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	dirs := ExtractOuiDirectives(ouiSource)
+	seenClips := make(map[string]struct{})
+	var clipSrcs []string
+	for _, clip := range res.VideoClips {
+		if clip.Src != "" {
+			if _, ok := seenClips[clip.Src]; !ok {
+				seenClips[clip.Src] = struct{}{}
+				clipSrcs = append(clipSrcs, clip.Src)
+			}
+		}
+	}
+	valid := res.Valid && len(res.Errors) == 0 && len(res.Unresolved) == 0
 	return &ValidateResult{
-		Valid:         len(res.Errors) == 0,
+		Valid:         valid,
 		LoadResult:    res,
-		BGM:           dirs.BGM,
-		VideoClipSrcs: dirs.VideoClips,
+		BGM:           res.BGM,
+		VideoClipSrcs: clipSrcs,
 	}, nil
 }
 
@@ -121,6 +132,7 @@ type InspectResult struct {
 	SceneCount int                  `json:"sceneCount"`
 	Warnings   []CompilerDiagnostic `json:"warnings"`
 	Errors     []CompilerDiagnostic `json:"errors"`
+	Audits     []AuditResult        `json:"audits,omitempty"`
 }
 
 // Inspect seeks N evenly spaced timestamps and composites a labeled contact sheet JPEG in RAM.
@@ -137,10 +149,10 @@ func (e *Engine) Inspect(opts InspectOptions) (*InspectResult, error) {
 	if frames <= 0 {
 		frames = 8
 	}
-	effectiveSource := ApplyOuiOverrides(opts.OuiSource, opts.Aspect, 0)
+	ov := LoadOverrides{Aspect: opts.Aspect}
 
 	// Pass 1: discover assets & validate
-	preRes, err := b.Load(effectiveSource, opts.AssetMap)
+	preRes, err := b.Load(opts.OuiSource, opts.AssetMap, ov)
 	if err != nil {
 		return nil, err
 	}
@@ -150,9 +162,15 @@ func (e *Engine) Inspect(opts InspectOptions) (*InspectResult, error) {
 			Errors:   preRes.Errors,
 		}, fmt.Errorf("OpenUI compile failed (%s): %s", preRes.Errors[0].Code, preRes.Errors[0].Message)
 	}
+	if len(preRes.Unresolved) > 0 {
+		return &InspectResult{
+			Warnings: preRes.Warnings,
+			Errors:   preRes.Errors,
+		}, fmt.Errorf("OpenUI unresolved references: %s", strings.Join(preRes.Unresolved, ", "))
+	}
 
-	assetMap := e.resolveAssetMap(effectiveSource, preRes.ImageAssets, opts.AssetMap)
-	res, err := b.Load(effectiveSource, assetMap)
+	assetMap := e.resolveAssetMap(preRes.ImageAssets, preRes.VideoClips, opts.AssetMap)
+	res, err := b.Load(opts.OuiSource, assetMap, ov)
 	if err != nil {
 		return nil, err
 	}
@@ -164,6 +182,10 @@ func (e *Engine) Inspect(opts InspectOptions) (*InspectResult, error) {
 
 	captured := make([]ContactFrame, 0, frames)
 	timestamps := make([]float64, 0, frames)
+	auditByScene := make(map[string]*AuditResult)
+	var sceneOrder []string
+	issueSeen := make(map[string]struct{})
+
 	for i := 0; i < frames; i++ {
 		t := ((float64(i) + 0.5) / float64(frames)) * dur
 		if t > dur {
@@ -171,6 +193,21 @@ func (e *Engine) Inspect(opts InspectOptions) (*InspectResult, error) {
 		}
 		if _, err := b.Seek(t); err != nil {
 			return nil, err
+		}
+		if auditRes, auditErr := b.Audit(); auditErr == nil && auditRes != nil && auditRes.SceneID != "" {
+			entry, exists := auditByScene[auditRes.SceneID]
+			if !exists {
+				entry = &AuditResult{SceneID: auditRes.SceneID}
+				auditByScene[auditRes.SceneID] = entry
+				sceneOrder = append(sceneOrder, auditRes.SceneID)
+			}
+			for _, iss := range auditRes.Issues {
+				key := auditRes.SceneID + "|" + iss.Type + "|" + strings.Join(iss.IDs, ",") + "|" + iss.Detail
+				if _, dup := issueSeen[key]; !dup {
+					issueSeen[key] = struct{}{}
+					entry.Issues = append(entry.Issues, iss)
+				}
+			}
 		}
 		jpegBytes, err := b.CaptureJPEG(86)
 		if err != nil {
@@ -182,6 +219,11 @@ func (e *Engine) Inspect(opts InspectOptions) (*InspectResult, error) {
 			JPEG:  jpegBytes,
 		})
 		timestamps = append(timestamps, math.Round(t*1000)/1000)
+	}
+
+	audits := make([]AuditResult, 0, len(sceneOrder))
+	for _, sid := range sceneOrder {
+		audits = append(audits, *auditByScene[sid])
 	}
 
 	sheetJPEG, err := ComposeContactSheet(captured)
@@ -200,6 +242,7 @@ func (e *Engine) Inspect(opts InspectOptions) (*InspectResult, error) {
 		SceneCount: res.SceneCount,
 		Warnings:   res.Warnings,
 		Errors:     res.Errors,
+		Audits:     audits,
 	}, nil
 }
 
@@ -259,22 +302,25 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 		return nil, err
 	}
 
-	effectiveSource := ApplyOuiOverrides(opts.OuiSource, opts.Aspect, opts.FPS)
+	ov := LoadOverrides{Aspect: opts.Aspect, FPS: opts.FPS}
 
 	// 1. Pre-resolve pass
-	preRes, err := b.Load(effectiveSource, opts.AssetMap)
+	preRes, err := b.Load(opts.OuiSource, opts.AssetMap, ov)
 	if err != nil {
 		return nil, err
 	}
 	if len(preRes.Errors) > 0 {
 		return nil, fmt.Errorf("OpenUI compile failed (%s): %s", preRes.Errors[0].Code, preRes.Errors[0].Message)
 	}
+	if len(preRes.Unresolved) > 0 {
+		return nil, fmt.Errorf("OpenUI unresolved references: %s", strings.Join(preRes.Unresolved, ", "))
+	}
 
 	// 2. Resolve imageAssets and VideoClip local files into assetMap
-	assetMap := e.resolveAssetMap(effectiveSource, preRes.ImageAssets, opts.AssetMap)
+	assetMap := e.resolveAssetMap(preRes.ImageAssets, preRes.VideoClips, opts.AssetMap)
 
 	// 3. Authoritative Load with resolved assetMap
-	res, err := b.Load(effectiveSource, assetMap)
+	res, err := b.Load(opts.OuiSource, assetMap, ov)
 	if err != nil {
 		return nil, err
 	}
@@ -283,16 +329,15 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 	}
 
 	// 4. Resolve audio (BGM + SFX cues + optional voiceover)
-	dirs := ExtractOuiDirectives(effectiveSource)
 	audioSpec := AudioMixSpec{
 		DurationSec:     res.Duration,
-		BGMVolume:       dirs.BGMVolume,
+		BGMVolume:       res.BGMVolume,
 		VoiceoverPath:   opts.VoiceoverPath,
 		VoiceoverVolume: 1.0,
 	}
 
-	if dirs.BGM != "" {
-		if bgmPath, err := e.assets.ResolveAudio(dirs.BGM); err == nil && bgmPath != "" {
+	if res.BGM != "" {
+		if bgmPath, err := e.assets.ResolveAudio(res.BGM); err == nil && bgmPath != "" {
 			audioSpec.BGMPath = bgmPath
 		}
 	}
@@ -382,8 +427,8 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 	}, nil
 }
 
-func (e *Engine) resolveAssetMap(ouiSource string, refs []ImageAssetRef, userAssets map[string]string) map[string]string {
-	out := make(map[string]string, len(userAssets)+len(refs))
+func (e *Engine) resolveAssetMap(refs []ImageAssetRef, videoClips []VideoClipRef, userAssets map[string]string) map[string]string {
+	out := make(map[string]string, len(userAssets)+len(refs)+len(videoClips))
 	for k, v := range userAssets {
 		if resolved, err := e.assets.ResolveImage(v); err == nil && resolved != "" {
 			out[k] = resolved
@@ -413,13 +458,15 @@ func (e *Engine) resolveAssetMap(ouiSource string, refs []ImageAssetRef, userAss
 		}
 	}
 
-	dirs := ExtractOuiDirectives(ouiSource)
-	for _, clipSrc := range dirs.VideoClips {
-		if _, already := out[clipSrc]; already {
+	for _, clip := range videoClips {
+		if clip.Src == "" {
 			continue
 		}
-		if resolved, err := e.assets.ResolveImage(clipSrc); err == nil && resolved != "" {
-			out[clipSrc] = resolved
+		if _, already := out[clip.Src]; already {
+			continue
+		}
+		if resolved, err := e.assets.ResolveImage(clip.Src); err == nil && resolved != "" {
+			out[clip.Src] = resolved
 		}
 	}
 

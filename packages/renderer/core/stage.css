@@ -26,16 +26,16 @@
   --kx-text-hero: clamp(4px, min(8.2cqw, 9.2cqh), 160px);
   --kx-text-headline: clamp(3.5px, min(5.6cqw, 6.4cqh), 108px);
   --kx-text-subhead: clamp(3px, min(3.4cqw, 3.8cqh), 64px);
-  --kx-text-body: clamp(2.5px, min(2.3cqw, 2.6cqh), 42px);
-  --kx-text-caption: clamp(2px, min(1.65cqw, 1.9cqh), 28px);
-  --kx-text-mono: clamp(2px, min(1.75cqw, 2.0cqh), 30px);
+  --kx-text-body: clamp(2.8px, 3.0cqmin, 54px);
+  --kx-text-caption: clamp(2.6px, 2.6cqmin, 44px);
+  --kx-text-mono: clamp(2.6px, 2.6cqmin, 44px);
   --kx-text-metric: clamp(4px, min(9.2cqw, 10.5cqh), 180px);
 
   /* Fluid Container-Query Spacing Tokens */
   --kx-pad-none: 0px;
-  --kx-pad-sm: clamp(2px, min(2.8cqw, 2.8cqh), 44px);
-  --kx-pad-md: clamp(3px, min(5.0cqw, 5.0cqh), 78px);
-  --kx-pad-lg: clamp(4px, min(7.5cqw, 7.5cqh), 120px);
+  --kx-pad-sm: clamp(2px, 2.6cqmin, 40px);
+  --kx-pad-md: clamp(3px, 6.0cqmin, 96px);
+  --kx-pad-lg: clamp(4px, 7.8cqmin, 124px);
 
   --kx-gap-none: 0px;
   --kx-gap-xs: clamp(1px, min(1.0cqw, 1.0cqh), 18px);
@@ -114,9 +114,6 @@
 @container kintax-stage (aspect-ratio < 1) {
   .kintax-stage {
     --kx-text-metric: clamp(4px, min(7.6cqw, 5.4cqh), 130px);
-    --kx-text-caption: clamp(2px, min(2.4cqw, 1.6cqh), 26px);
-    --kx-text-body: clamp(2.5px, min(3.0cqw, 2.1cqh), 36px);
-    --kx-pad-md: clamp(2.5px, min(4.5cqw, 3.4cqh), 64px);
     --kx-gap-sm: clamp(1.5px, min(1.8cqw, 1.4cqh), 24px);
     --kx-gap-md: clamp(2px, min(2.8cqw, 2.2cqh), 38px);
   }

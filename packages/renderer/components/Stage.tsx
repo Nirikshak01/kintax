@@ -165,6 +165,7 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
       data-theme={theme}
       data-aspect={aspect}
       data-letterbox={hasLetterbox ? "true" : "false"}
+      data-has-captions={hasGlobalSubtitles ? "true" : "false"}
       className={`kintax-stage ${getAspectClassName(aspect)} ${className}`.trim()}
       style={themeTokens.cssVars}
     >
@@ -172,6 +173,7 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
       <svg
         width="0"
         height="0"
+        data-audit-ignore="true"
         aria-hidden="true"
         style={{ position: "absolute", width: 0, height: 0, pointerEvents: "none" }}
       >
@@ -253,6 +255,7 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
               transitionProgress={entry.transitionProgress}
               transitionType={entry.transitionType}
               hasGlobalSubtitles={hasGlobalSubtitles}
+              hasLetterbox={hasLetterbox}
               zIndex={entry.zIndex}
             />
           ))
@@ -267,6 +270,7 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
       {bloomIntensity > 0 && (
         <div
           data-postfx-bloom="true"
+          data-audit-ignore="true"
           aria-hidden="true"
           style={{
             position: "absolute",
@@ -285,6 +289,7 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
         <div
           className="kx-vignette"
           data-postfx-vignette="true"
+          data-audit-ignore="true"
           aria-hidden="true"
           style={{ zIndex: 39, opacity: vignetteOpacity }}
         />
@@ -292,6 +297,7 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
 
       <div
         className="kx-grain"
+        data-audit-ignore="true"
         aria-hidden="true"
         style={grainOpacity !== undefined ? { opacity: grainOpacity } : undefined}
       />
@@ -301,12 +307,14 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
           <div
             className="kx-letterbox-bar"
             data-postfx-letterbox="top"
+            data-audit-ignore="true"
             aria-hidden="true"
             style={{ top: 0, height: "8cqh" }}
           />
           <div
             className="kx-letterbox-bar"
             data-postfx-letterbox="bottom"
+            data-audit-ignore="true"
             aria-hidden="true"
             style={{ bottom: 0, height: "8cqh" }}
           />

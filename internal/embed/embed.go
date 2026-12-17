@@ -14,6 +14,9 @@ var AssetsManifestJSON []byte
 //go:embed SKILL.md
 var SkillMarkdown []byte
 
+//go:embed webdist/system-prompt.txt
+var SystemPromptTXT []byte
+
 // WebDistFS returns an fs.FS rooted at the embedded Vite dist/ directory.
 func WebDistFS() (fs.FS, error) {
 	return fs.Sub(rawWebDist, "webdist")

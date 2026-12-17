@@ -38,18 +38,18 @@ export const SubtitleTrackView: React.FC<SubtitleTrackViewProps> = ({
 
   const posStyle: CSSProperties =
     node.position === "top"
-      ? { top: "4cqh" }
+      ? { top: "3.5cqh" }
       : node.position === "center"
         ? { top: "50%", transform: "translate(-50%, -50%)" }
-        : { bottom: "4cqh" };
+        : { bottom: "3.0cqh" };
 
   const isDarkTheme = globalClock.themeTokens.isDark;
   const pillBg =
     node.style === "minimal"
       ? "transparent"
       : isDarkTheme
-        ? "rgba(10, 12, 18, 0.78)"
-        : "rgba(20, 20, 19, 0.84)";
+        ? "rgba(10, 12, 18, 0.82)"
+        : "rgba(20, 20, 19, 0.86)";
 
   const containerStyle: CSSProperties = {
     position: "absolute",
@@ -59,7 +59,7 @@ export const SubtitleTrackView: React.FC<SubtitleTrackViewProps> = ({
         ? "translate(-50%, -50%)"
         : "translateX(-50%)",
     zIndex: 30,
-    maxWidth: "88cqw",
+    maxWidth: "80cqw",
     width: "fit-content",
     pointerEvents: "none",
     opacity: Number(opacity.toFixed(3)),
@@ -70,11 +70,11 @@ export const SubtitleTrackView: React.FC<SubtitleTrackViewProps> = ({
     display: "inline-flex",
     flexWrap: "wrap",
     justifyContent: "center",
-    gap: "0.28em",
+    gap: "0.34em",
     padding:
       node.style === "minimal"
         ? "0.2em 0.4em"
-        : "clamp(1.5px, 0.85cqmin, 14px) clamp(4px, 1.8cqmin, 28px)",
+        : "clamp(1.5px, 0.7cqmin, 12px) clamp(4px, 1.8cqmin, 28px)",
     borderRadius:
       node.style === "editorial"
         ? "var(--kx-radius-card)"
@@ -89,9 +89,9 @@ export const SubtitleTrackView: React.FC<SubtitleTrackViewProps> = ({
       node.style === "minimal" ? "none" : "0 1.0cqmin 2.6cqmin rgba(0, 0, 0, 0.25)",
     fontFamily:
       node.style === "editorial" ? "var(--kx-font-display)" : "var(--kx-font-body)",
-    fontSize: "clamp(2.5px, min(3.1cqw, 2.5cqh), 34px)",
+    fontSize: "clamp(2.9px, 2.9cqmin, 46px)",
     fontWeight: 600,
-    lineHeight: 1.3,
+    lineHeight: 1.25,
     textAlign: "center",
     color: "#F8FAFC",
     textShadow:
@@ -99,7 +99,11 @@ export const SubtitleTrackView: React.FC<SubtitleTrackViewProps> = ({
   };
 
   return (
-    <div data-component="SubtitleTrack" style={containerStyle}>
+    <div
+      data-component="SubtitleTrack"
+      data-position={node.position}
+      style={containerStyle}
+    >
       <div style={pillStyle}>
         {words.map((word, idx) => {
           const isExplicitHighlight =
@@ -120,6 +124,7 @@ export const SubtitleTrackView: React.FC<SubtitleTrackViewProps> = ({
                     ? "#FFFFFF"
                     : "rgba(255, 255, 255, 0.72)",
                 transform: isKaraokeActive ? "scale(1.06)" : "scale(1)",
+                margin: isKaraokeActive ? "0 0.04em" : undefined,
                 display: "inline-block",
               }}
             >

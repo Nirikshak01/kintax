@@ -110,6 +110,7 @@ export const BackdropRenderer: React.FC<BackdropRendererProps> = ({ node }) => {
       <div
         className={`kx-backdrop-layer ${patternClass}`.trim()}
         data-backdrop-variant={variant}
+        data-audit-ignore="true"
         style={layerStyle}
       >
         {(variant === "aurora" || variant === "mesh-glow") && (
@@ -277,7 +278,9 @@ export const BackdropRenderer: React.FC<BackdropRendererProps> = ({ node }) => {
         )}
       </div>
 
-      {node?.vignette && <div className="kx-vignette" aria-hidden="true" />}
+      {node?.vignette && (
+        <div className="kx-vignette" data-audit-ignore="true" aria-hidden="true" />
+      )}
     </>
   );
 };

@@ -10,11 +10,13 @@ import { resolveActiveScenes } from "./Stage";
 
 test("resolveActiveScenes renders both outgoing and incoming during transition and eliminates ghost after p===1", () => {
   const tl = compileOpenUI(`
-    root = Video(aspect="9:16", scenes=[s1, s2, s3])
-    s1 = Scene(duration=3s, children=[KineticText("First")])
-    s2 = Scene(duration=4s, transition="wipe-up", transitionDuration=0.5s, children=[KineticText("Second")])
-    s3 = Scene(duration=3s, transition="cut", children=[KineticText("Third")])
+    root = Video("9:16", "editorial-light", [s1, s2, s3])
+    s1 = Scene(3, [KineticText("First")])
+    s2 = Scene(4, [KineticText("Second")], { transition: "wipe-up", transitionDuration: 0.5 })
+    s3 = Scene(3, [KineticText("Third")], { transition: "cut" })
   `);
+
+  assert.equal(tl.valid, true);
 
   // Before transition: only s1
   const at1 = resolveActiveScenes(tl.scenes, 1.0);

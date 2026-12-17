@@ -48,7 +48,7 @@ func TestMCPStdioInitializeToolsSchemaAndAssets(t *testing.T) {
 		t.Fatalf("expected 6 MCP tools, got %d", len(toolsResp.Result.Tools))
 	}
 
-	// Verify kintax://skill contains MCP Tools section
+	// Verify kintax://skill contains Kintax v2.5.1 content
 	var resRead struct {
 		Result struct {
 			Contents []struct {
@@ -59,13 +59,13 @@ func TestMCPStdioInitializeToolsSchemaAndAssets(t *testing.T) {
 	if err := json.Unmarshal([]byte(lines[2]), &resRead); err != nil {
 		t.Fatalf("unmarshal resources/read: %v", err)
 	}
-	if len(resRead.Result.Contents) == 0 || !strings.Contains(resRead.Result.Contents[0].Text, "MCP Tools, Audio Manifest & Cache Hygiene") {
+	if len(resRead.Result.Contents) == 0 || !strings.Contains(resRead.Result.Contents[0].Text, "OpenUI Lang") {
 		t.Fatalf("expected updated SKILL.md content in resources/read")
 	}
 
-	// Verify kintax_schema output
-	if !strings.Contains(lines[3], "27 COMPONENTS") {
-		t.Fatalf("expected OpenUI Lang v2.5 spec in kintax_schema output")
+	// Verify kintax_schema output serves embedded system-prompt.txt
+	if !strings.Contains(lines[3], "Kintax Motion Director") {
+		t.Fatalf("expected embedded system-prompt.txt in kintax_schema output")
 	}
 
 	// Verify kintax_assets output

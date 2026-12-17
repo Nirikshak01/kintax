@@ -58,5 +58,12 @@ export const GlowOrbView: React.FC<{ node: GlowOrbNode }> = ({ node }) => {
     transform: `${placementTranslate}scale(${breathScale.toFixed(4)})`,
   };
 
-  return <div data-component="GlowOrb" aria-hidden="true" style={orbStyle} />;
+  return (
+    <div
+      data-component="GlowOrb"
+      data-audit-ignore="true"
+      aria-hidden="true"
+      style={orbStyle}
+    />
+  );
 };

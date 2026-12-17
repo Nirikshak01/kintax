@@ -13,10 +13,17 @@ import {
   Layers,
   Pause,
   Play,
+  RotateCcw,
   Terminal,
 } from "lucide-react";
-import { compileOpenUI } from "../../lang";
-import type { AspectRatio } from "../../lang/types";
+import {
+  adaptCoreParseResult,
+  compileAst,
+  compileOpenUI,
+  createStreamingParser,
+  kintaxLibrary,
+} from "../../lang";
+import type { AspectRatio, CompiledTimeline } from "../../lang/types";
 import { buildSketchPaths } from "../components/SketchAnnotate";
 import { Stage } from "../components/Stage";
 import { StageClockProvider } from "../core/clock";
@@ -43,7 +50,7 @@ const HOW_IT_WORKS_STEPS = [
     description:
       "Semantic scenes and components with zero (x,y) coordinate math—cutting LLM output by ~70% fewer tokens than raw React/JSX.",
     icon: Code2,
-    tag: "prompt.ts · ~750–950 tokens",
+    tag: "prompt.ts · ~600 tokens",
   },
   {
     step: "02",
@@ -102,13 +109,48 @@ const MCP_TOOLS = [
   },
 ];
 
+const V25_HIGHLIGHTS = [
+  {
+    tag: "Parser",
+    title: "@openuidev/lang-core",
+    detail:
+      "Positional schema grammar with createStreamingParser chunk replay and Rule 5 AST diagnostics.",
+  },
+  {
+    tag: "27 Modules",
+    title: "7 New Interactive Nodes",
+    detail:
+      "CursorClick target tracking, 5-stage NodeFlow, CompareSplit, ChatBubble, TimelineUI, VectorStage & AudioWave.",
+  },
+  {
+    tag: "Optics",
+    title: "14 Transitions & PostFX",
+    detail:
+      "Directional whip blur cuts, flash-slam, split-curtain, shutter-slice, Camera impact shake, bloom & vignette.",
+  },
+  {
+    tag: "Visual QA",
+    title: "__KINTAX_AUDIT__()",
+    detail:
+      "Automated frame assertions for 6% safe area, caption-zone clearance, zero text clipping, and 2.6cqmin floors.",
+  },
+];
+
 export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
-  // Live Hero Showcase uses Preset 1 ("Editorial Cutout") auto-playing deterministically
+  // Interactive Hero Showcase uses Preset 1 ("Editorial Cutout") playing deterministically
   const heroPreset = PRESETS[0];
-  const heroTimeline = useMemo(
+  const baseHeroTimeline = useMemo(
     () => compileOpenUI(heroPreset.source),
     [heroPreset.source]
   );
+
+  const [streamTimeline, setStreamTimeline] = useState<CompiledTimeline | null>(
+    null
+  );
+  const [isReplayingStream, setIsReplayingStream] = useState(false);
+  const [streamProgress, setStreamProgress] = useState(100);
+
+  const heroTimeline = streamTimeline ?? baseHeroTimeline;
   const heroDuration = Math.max(0.1, heroTimeline.duration);
 
   const [heroAspect, setHeroAspect] = useState<AspectRatio>("16:9");
@@ -140,6 +182,53 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
     return () => cancelAnimationFrame(rafId);
   }, [heroPlaying, heroDuration]);
 
+  useEffect(() => {
+    if (!isReplayingStream) return;
+
+    const savedScript = heroPreset.source;
+    const schema = kintaxLibrary.toJSONSchema();
+    const parser = createStreamingParser(schema, "Video");
+    const totalLen = savedScript.length;
+    const chunkSize = Math.max(64, Math.ceil(totalLen / 18));
+    let cursor = chunkSize;
+
+    const feedChunk = (len: number) => {
+      const complete = len >= totalLen;
+      const partial = savedScript.slice(0, Math.min(len, totalLen));
+      const coreResult = parser.set(partial, complete);
+      const program = adaptCoreParseResult(partial, coreResult, !complete);
+      const compiled = compileAst(program);
+      setStreamTimeline(compiled);
+      setStreamProgress(Math.round((Math.min(len, totalLen) / totalLen) * 100));
+      if (complete) {
+        setIsReplayingStream(false);
+      }
+    };
+
+    setHeroT(0);
+    setHeroPlaying(true);
+    feedChunk(cursor);
+
+    const timer = window.setInterval(() => {
+      cursor += chunkSize;
+      feedChunk(cursor);
+      if (cursor >= totalLen) {
+        window.clearInterval(timer);
+      }
+    }, 110);
+
+    return () => window.clearInterval(timer);
+  }, [isReplayingStream, heroPreset.source]);
+
+  const handleReplayStream = () => {
+    setStreamProgress(0);
+    setStreamTimeline(null);
+    setIsReplayingStream(false);
+    requestAnimationFrame(() => {
+      setIsReplayingStream(true);
+    });
+  };
+
   const presetThumbnails = useMemo(
     () =>
       PRESETS.map((preset) => ({
@@ -164,9 +253,9 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
         <section className="mx-auto max-w-6xl px-5 pt-12 pb-16 sm:px-8 sm:pt-16 sm:pb-20">
           <div className="mx-auto flex max-w-4xl flex-col items-center text-center">
             {/* Top Pill Badge */}
-            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#141413]/12 bg-[#EFECE4] px-3 sm:px-3.5 py-1.5 font-mono text-[9.5px] sm:text-[11px] font-semibold uppercase tracking-[0.09em] sm:tracking-[0.12em] whitespace-nowrap text-[#141413]">
+            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#141413]/12 bg-[#EFECE4] px-3 sm:px-3.5 py-1.5 font-mono text-[10px] sm:text-[11px] font-semibold tracking-[0.06em] sm:tracking-[0.08em] whitespace-nowrap text-[#141413]">
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D97757]" aria-hidden="true" />
-              <span>OPENUI LANG · DETERMINISTIC MOTION ENGINE</span>
+              <span>OFFICIAL @openuidev/lang-core • v2.5.1</span>
             </div>
 
             {/* Editorial Serif Headline + Terracotta Rough.js Underline */}
@@ -200,8 +289,8 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
 
             {/* 1-Line Subheadline */}
             <p className="mt-5 max-w-2xl text-base sm:text-lg leading-relaxed text-[#6B6860]">
-              Write 40 lines of OpenUI Lang. Stream live in the browser or render
-              zero-disk 1080p MP4s via MCP.
+              Write positional OpenUI Lang scripts. Replay chunks in the browser
+              or render zero-disk 1080p MP4s via MCP.
             </p>
 
             {/* Agent Logo Strip */}
@@ -210,9 +299,9 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
             </div>
 
             {/* Dark Ink Copyable Install Pill */}
-            <div className="mt-8 flex w-full justify-center">
-              <div className="flex w-fit max-w-full items-center justify-between gap-3 rounded-2xl border border-[#141413]/15 bg-[#141413] px-4 py-2.5 text-[#F7F5F0] shadow-sm">
-                <div className="flex min-w-0 items-center gap-2.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="mt-8 w-full max-w-[780px]">
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#141413]/15 bg-[#141413] px-4 py-2.5 text-[#F7F5F0] shadow-sm">
+                <div className="flex min-w-0 items-center gap-2.5 overflow-x-auto">
                   <Terminal
                     className="h-4 w-4 shrink-0 text-[#D97757]"
                     aria-hidden="true"
@@ -248,7 +337,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
           </div>
 
           {/* ==============================================================
-           * LIVE INTERACTIVE HERO SHOWCASE (Actual Auto-Playing <Stage />)
+           * INTERACTIVE HERO SHOWCASE (Deterministic Stage + Stream Replay)
            * ============================================================ */}
           <div className="mt-12 mx-auto max-w-4xl">
             <div className="overflow-hidden rounded-2xl border border-[#141413]/12 bg-white shadow-[0_24px_60px_rgba(20,20,19,0.09)]">
@@ -264,10 +353,27 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                   <span className="font-mono text-xs text-[#6B6860] tabular-nums">
                     t = {heroT.toFixed(2)}s / {heroDuration.toFixed(2)}s
                   </span>
+                  {isReplayingStream && (
+                    <span className="font-mono text-[11px] font-semibold text-[#D97757] tabular-nums">
+                      Replaying {streamProgress}%
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {/* Live Aspect Reflow Toggle Pills */}
+                  <button
+                    type="button"
+                    onClick={handleReplayStream}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#141413]/15 bg-white px-2.5 py-1 font-mono text-[11px] font-semibold text-[#141413] transition-colors hover:border-[#D97757] hover:text-[#D97757] cursor-pointer"
+                  >
+                    <RotateCcw
+                      className={`h-3 w-3 ${isReplayingStream ? "animate-spin text-[#D97757]" : ""}`}
+                      aria-hidden="true"
+                    />
+                    <span>Replay stream</span>
+                  </button>
+
+                  {/* Aspect Reflow Toggle Pills */}
                   <div
                     role="group"
                     aria-label="Hero stage aspect ratio"
@@ -319,7 +425,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                 </div>
               </div>
 
-              {/* Live Stage Viewport */}
+              {/* Hero Stage Viewport */}
               <div className="flex items-center justify-center bg-[#EFECE4]/55 p-4 sm:p-7">
                 <div
                   className="overflow-hidden rounded-xl border border-[#141413]/10 shadow-md"
@@ -340,6 +446,31 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                   </StageClockProvider>
                 </div>
               </div>
+            </div>
+
+            {/* Compact v2.5.1 Highlights Row */}
+            <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {V25_HIGHLIGHTS.map((item) => (
+                <div
+                  key={item.title}
+                  className="rounded-xl border border-[#141413]/10 bg-white/90 px-4 py-3.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#D97757]">
+                      {item.tag}
+                    </span>
+                    <span className="font-mono text-[10px] text-[#6B6860]">
+                      v2.5.1
+                    </span>
+                  </div>
+                  <h2 className="mt-1 text-sm font-bold tracking-tight text-[#141413]">
+                    {item.title}
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-[#6B6860]">
+                    {item.detail}
+                  </p>
+                </div>
+              ))}
             </div>
           </div>
         </section>
@@ -464,7 +595,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
         </section>
 
         {/* ================================================================
-         * 5 LIVE PRESETS PREVIEW CARDS
+         * 6 PRESETS PREVIEW CARDS (3x2 GRID)
          * ============================================================== */}
         <section
           id="presets"
@@ -480,86 +611,94 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                   className="mt-1.5 text-3xl sm:text-4xl tracking-[-0.02em] text-[#141413]"
                   style={{ fontFamily: '"Instrument Serif", Georgia, serif' }}
                 >
-                  Seven curated themes. Infinite aspect reflow.
+                  Seven curated themes. Six showcase presets.
                 </h2>
               </div>
               <p className="max-w-sm text-sm text-[#6B6860]">
-                Each card renders a live frame from our engine at{" "}
+                Each card renders an engine frame at{" "}
                 <code className="font-mono text-xs text-[#141413]">t=1.2s</code>
                 . Click any preset to edit it in Kintax Studio.
               </p>
             </div>
 
-            <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {presetThumbnails.map(({ preset, timeline }) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => onNavigate("studio", { presetId: preset.id })}
-                  className="group flex flex-col overflow-hidden rounded-2xl border border-[#141413]/10 bg-white text-left transition-all hover:-translate-y-0.5 hover:border-[#D97757]/60 hover:shadow-[0_18px_40px_rgba(20,20,19,0.08)] cursor-pointer"
-                >
-                  {/* Uniform 16:10 Preview Well */}
-                  <div className="flex aspect-[16/10] w-full items-center justify-center bg-[#EFECE4] p-4 border-b border-[#141413]/8">
-                    <div
-                      className="overflow-hidden rounded-lg border border-[#141413]/12 shadow-sm"
-                      style={{
-                        width:
-                          preset.defaultAspect === "9:16"
-                            ? "38%"
-                            : preset.defaultAspect === "1:1"
-                              ? "62%"
-                              : "100%",
-                        aspectRatio:
-                          preset.defaultAspect === "9:16"
-                            ? "9 / 16"
-                            : preset.defaultAspect === "1:1"
-                              ? "1 / 1"
-                              : "16 / 9",
-                      }}
-                    >
-                      <StageClockProvider
-                        timeline={timeline}
-                        t={1.2}
-                        aspectOverride={preset.defaultAspect}
-                        assets={PRESET_ASSET_MAP}
-                        registerCdpBridge={false}
+            <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
+              {presetThumbnails.map(({ preset, timeline }, index) => {
+                const isSixthNew = index === 5 || preset.id === "agent-live-workflow";
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => onNavigate("studio", { presetId: preset.id })}
+                    className="group relative flex flex-col overflow-hidden rounded-2xl border border-[#141413]/10 bg-white text-left transition-all hover:-translate-y-0.5 hover:border-[#D97757]/60 hover:shadow-[0_18px_40px_rgba(20,20,19,0.08)] cursor-pointer"
+                  >
+                    {/* Uniform 16:10 Preview Well */}
+                    <div className="relative flex aspect-[16/10] w-full items-center justify-center bg-[#EFECE4] p-4 border-b border-[#141413]/8">
+                      {isSixthNew && (
+                        <span className="absolute top-3 right-3 z-10 inline-flex items-center rounded-full border border-[#D97757]/40 bg-[#141413] px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.08em] text-[#10FF88] shadow-xs">
+                          NEW IN v2.5.1
+                        </span>
+                      )}
+                      <div
+                        className="overflow-hidden rounded-lg border border-[#141413]/12 shadow-sm"
+                        style={{
+                          width:
+                            preset.defaultAspect === "9:16"
+                              ? "38%"
+                              : preset.defaultAspect === "1:1"
+                                ? "62%"
+                                : "100%",
+                          aspectRatio:
+                            preset.defaultAspect === "9:16"
+                              ? "9 / 16"
+                              : preset.defaultAspect === "1:1"
+                                ? "1 / 1"
+                                : "16 / 9",
+                        }}
                       >
-                        <Stage />
-                      </StageClockProvider>
-                    </div>
-                  </div>
-
-                  {/* Card Footer Metadata */}
-                  <div className="flex flex-1 flex-col justify-between p-5">
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#D97757]">
-                          {preset.theme}
-                        </span>
-                        <span className="font-mono text-[11px] text-[#6B6860]">
-                          {preset.defaultAspect} · {timeline.scenes.length}{" "}
-                          scenes
-                        </span>
+                        <StageClockProvider
+                          timeline={timeline}
+                          t={1.2}
+                          aspectOverride={preset.defaultAspect}
+                          assets={PRESET_ASSET_MAP}
+                          registerCdpBridge={false}
+                        >
+                          <Stage />
+                        </StageClockProvider>
                       </div>
-                      <h3 className="mt-1.5 text-lg font-bold tracking-tight text-[#141413] group-hover:text-[#D97757] transition-colors">
-                        {preset.name}
-                      </h3>
-                      <p className="mt-1.5 text-sm leading-relaxed text-[#6B6860]">
-                        {preset.description}
-                      </p>
                     </div>
 
-                    <div className="mt-4 inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#141413]">
-                      <Layers className="h-3.5 w-3.5 text-[#D97757]" aria-hidden="true" />
-                      <span>Open in Studio</span>
-                      <ArrowRight
-                        className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
-                        aria-hidden="true"
-                      />
+                    {/* Card Footer Metadata */}
+                    <div className="flex flex-1 flex-col justify-between p-5">
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#D97757]">
+                            {preset.theme}
+                          </span>
+                          <span className="font-mono text-[11px] text-[#6B6860]">
+                            {preset.defaultAspect} · {timeline.scenes.length}{" "}
+                            scenes
+                          </span>
+                        </div>
+                        <h3 className="mt-1.5 text-lg font-bold tracking-tight text-[#141413] group-hover:text-[#D97757] transition-colors">
+                          {preset.name}
+                        </h3>
+                        <p className="mt-1.5 text-sm leading-relaxed text-[#6B6860]">
+                          {preset.description}
+                        </p>
+                      </div>
+
+                      <div className="mt-4 inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#141413]">
+                        <Layers className="h-3.5 w-3.5 text-[#D97757]" aria-hidden="true" />
+                        <span>Open in Studio</span>
+                        <ArrowRight
+                          className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
+                          aria-hidden="true"
+                        />
+                      </div>
                     </div>
-                  </div>
-                </button>
-              ))}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -575,7 +714,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                 Ready to direct motion with code?
               </h2>
               <p className="mt-1 text-sm text-[#6B6860]">
-                Try all 5 presets, stream OpenUI Lang live, or wire{" "}
+                Try all 6 presets, replay OpenUI Lang streams, or wire{" "}
                 <code className="font-mono text-xs text-[#141413]">kintax mcp</code>{" "}
                 into your agent.
               </p>

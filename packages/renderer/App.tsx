@@ -14,7 +14,11 @@ import {
   Moon,
   Volume2,
 } from "lucide-react";
-import { compileOpenUI } from "../lang";
+import {
+  compileAst,
+  createOpenUIStreamParser,
+  type OpenUIStreamSession,
+} from "../lang";
 import type { AspectRatio, CompiledTimeline } from "../lang/types";
 import { Stage } from "./components/Stage";
 import { StageClockProvider } from "./core/clock";
@@ -291,7 +295,16 @@ const StudioPlayground: React.FC<StudioPlaygroundProps> = ({
   // Contact sheet timestamps generation key
   const [sheetVersion, setSheetVersion] = useState(1);
 
-  const timeline = useMemo(() => compileOpenUI(source), [source]);
+  // Streaming parser session backed by @openuidev/lang-core
+  const streamSessionRef = useRef<OpenUIStreamSession | null>(null);
+  if (!streamSessionRef.current) {
+    streamSessionRef.current = createOpenUIStreamParser();
+  }
+
+  const timeline = useMemo(() => {
+    const bundle = streamSessionRef.current!.set(source, !isStreaming);
+    return compileAst(bundle.program);
+  }, [source, isStreaming]);
   const duration = Math.max(0.1, timeline.duration);
   const clampedT = Math.min(t, duration);
 
@@ -380,6 +393,7 @@ const StudioPlayground: React.FC<StudioPlaygroundProps> = ({
     }
     const preset =
       PRESETS.find((p) => p.id === selectedPresetId) ?? PRESETS[0];
+    streamSessionRef.current?.reset();
     setIsPlaying(false);
     setActiveTab("stage");
     setStreamTarget(preset.source);
@@ -413,7 +427,12 @@ const StudioPlayground: React.FC<StudioPlaygroundProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [duration, timeline, sheetVersion]);
 
-  const diagCount = timeline.errors.length + timeline.warnings.length;
+  const placeholderCount = timeline.scenes.filter((s) => s.isPlaceholder).length;
+  const diagCount =
+    timeline.errors.length +
+    timeline.warnings.length +
+    timeline.unresolved.length;
+  const isStrictInvalid = !isStreaming && !timeline.valid;
 
   return (
     <div
@@ -615,14 +634,17 @@ const StudioPlayground: React.FC<StudioPlaygroundProps> = ({
                   type="button"
                   onClick={() => setShowDiagnostics((v) => !v)}
                   className={`flex items-center gap-1.5 text-xs font-medium whitespace-nowrap cursor-pointer ${
-                    timeline.errors.length > 0
+                    timeline.errors.length > 0 || isStrictInvalid
                       ? "text-red-500"
-                      : timeline.warnings.length > 0
+                      : timeline.warnings.length > 0 ||
+                          (isStreaming && timeline.unresolved.length > 0)
                         ? "text-amber-500"
                         : "text-emerald-600 dark:text-emerald-400"
                   }`}
                 >
-                  {timeline.errors.length > 0 || timeline.warnings.length > 0 ? (
+                  {timeline.errors.length > 0 ||
+                  isStrictInvalid ||
+                  timeline.warnings.length > 0 ? (
                     <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                   ) : (
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -630,11 +652,17 @@ const StudioPlayground: React.FC<StudioPlaygroundProps> = ({
                   <span>
                     {timeline.errors.length > 0
                       ? `${timeline.errors.length} error${timeline.errors.length > 1 ? "s" : ""}`
-                      : timeline.warnings.length > 0
-                        ? `${timeline.warnings.length} warning${timeline.warnings.length > 1 ? "s" : ""}`
-                        : isStreaming
-                          ? "Streaming"
-                          : "Valid"}
+                      : isStrictInvalid
+                        ? timeline.unresolved.length > 0
+                          ? `${timeline.unresolved.length} unresolved`
+                          : "Invalid"
+                        : timeline.warnings.length > 0
+                          ? `${timeline.warnings.length} warning${timeline.warnings.length > 1 ? "s" : ""}`
+                          : isStreaming
+                            ? placeholderCount > 0
+                              ? `Streaming (${placeholderCount} pending)`
+                              : "Streaming"
+                            : "Valid"}
                   </span>
                 </button>
               </div>
@@ -660,6 +688,11 @@ const StudioPlayground: React.FC<StudioPlaygroundProps> = ({
                     [ERR{e.line ? ` L${e.line}` : ""}] {e.message}
                   </div>
                 ))}
+                {timeline.unresolved.length > 0 && (
+                  <div className="py-0.5 text-amber-500">
+                    [UNRESOLVED] {timeline.unresolved.join(", ")}
+                  </div>
+                )}
                 {timeline.warnings.map((w, i) => (
                   <div key={`warn-${i}`} className="py-0.5 text-amber-500">
                     [WARN{w.line ? ` L${w.line}` : ""}] {w.message}

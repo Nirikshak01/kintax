@@ -28,7 +28,7 @@ type AudioMixSpec struct {
 }
 
 // BuildAudioFilterArgs builds FFmpeg input + filter_complex + AAC encoding arguments
-// matching CLI_MCP_CONTRACT.md (BGM loop/trim/fade + voiceover + adelay SFX + amix + alimiter).
+// (BGM loop/trim/fade + voiceover apad/sidechaincompress + adelay SFX + amix + loudnorm).
 func BuildAudioFilterArgs(spec AudioMixSpec) []string {
 	var inputs []string
 	var filterChains []string
@@ -38,33 +38,9 @@ func BuildAudioFilterArgs(spec AudioMixSpec) []string {
 
 	hasBGM := strings.TrimSpace(spec.BGMPath) != ""
 	hasVO := strings.TrimSpace(spec.VoiceoverPath) != ""
-
-	if hasBGM {
-		bgmIdx := nextIdx
-		nextIdx++
-		inputs = append(inputs, "-stream_loop", "-1", "-i", spec.BGMPath)
-
-		bgmVol := spec.BGMVolume
-		if bgmVol <= 0 {
-			bgmVol = 0.32
-		}
-		if hasVO {
-			// Gentle automatic BGM ducking when voiceover is present.
-			bgmVol = math.Min(bgmVol*0.45, 0.16)
-		}
-
-		dur := spec.DurationSec
-		if dur <= 0 {
-			dur = 0.5
-		}
-		fadeDur := math.Min(0.45, dur*0.25)
-		fadeOutStart := math.Max(0, dur-fadeDur)
-
-		filterChains = append(filterChains, fmt.Sprintf(
-			"[%d:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:%.3f,asetpts=PTS-STARTPTS,volume=%.2f,afade=t=out:st=%.3f:d=%.3f[bgm]",
-			bgmIdx, dur, bgmVol, fadeOutStart, fadeDur,
-		))
-		mixLabels = append(mixLabels, "[bgm]")
+	dur := spec.DurationSec
+	if dur <= 0 {
+		dur = 0.5
 	}
 
 	if hasVO {
@@ -75,11 +51,53 @@ func BuildAudioFilterArgs(spec AudioMixSpec) []string {
 		if voVol <= 0 {
 			voVol = 1.0
 		}
-		filterChains = append(filterChains, fmt.Sprintf(
-			"[%d:a]aresample=44100,aformat=channel_layouts=stereo,volume=%.2f[vo]",
-			voIdx, voVol,
-		))
-		mixLabels = append(mixLabels, "[vo]")
+		if hasBGM {
+			filterChains = append(filterChains, fmt.Sprintf(
+				"[%d:a]aresample=44100,aformat=channel_layouts=stereo,volume=%.2f,apad=whole_dur=%.3f,asplit=2[vo_mix][vo_sc]",
+				voIdx, voVol, dur,
+			))
+			mixLabels = append(mixLabels, "[vo_mix]")
+		} else {
+			filterChains = append(filterChains, fmt.Sprintf(
+				"[%d:a]aresample=44100,aformat=channel_layouts=stereo,volume=%.2f,apad=whole_dur=%.3f[vo]",
+				voIdx, voVol, dur,
+			))
+			mixLabels = append(mixLabels, "[vo]")
+		}
+	}
+
+	if hasBGM {
+		bgmIdx := nextIdx
+		nextIdx++
+		inputs = append(inputs, "-stream_loop", "-1", "-i", spec.BGMPath)
+
+		bgmVol := spec.BGMVolume
+		if bgmVol <= 0 {
+			bgmVol = 0.20
+		}
+		if hasVO {
+			// Duck BGM under voiceover: min(bgm*0.25, 0.08) + sidechaincompress below.
+			bgmVol = math.Min(bgmVol*0.25, 0.08)
+		}
+
+		fadeDur := math.Min(0.45, dur*0.25)
+		fadeOutStart := math.Max(0, dur-fadeDur)
+
+		if hasVO {
+			filterChains = append(filterChains, fmt.Sprintf(
+				"[%d:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:%.3f,asetpts=PTS-STARTPTS,volume=%.4f,afade=t=out:st=%.3f:d=%.3f[bgm_raw]",
+				bgmIdx, dur, bgmVol, fadeOutStart, fadeDur,
+			))
+			filterChains = append(filterChains,
+				"[bgm_raw][vo_sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300[bgm]",
+			)
+		} else {
+			filterChains = append(filterChains, fmt.Sprintf(
+				"[%d:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:%.3f,asetpts=PTS-STARTPTS,volume=%.4f,afade=t=out:st=%.3f:d=%.3f[bgm]",
+				bgmIdx, dur, bgmVol, fadeOutStart, fadeDur,
+			))
+		}
+		mixLabels = append(mixLabels, "[bgm]")
 	}
 
 	for i, cue := range spec.Cues {
@@ -91,7 +109,7 @@ func BuildAudioFilterArgs(spec AudioMixSpec) []string {
 		delayMs := int(math.Max(0, math.Round(cue.Time*1000.0)))
 		vol := cue.Volume
 		if vol <= 0 {
-			vol = 0.85
+			vol = 0.5
 		}
 		inputs = append(inputs, "-i", cue.FilePath)
 		label := fmt.Sprintf("[sfx%d]", i)
@@ -106,16 +124,21 @@ func BuildAudioFilterArgs(spec AudioMixSpec) []string {
 		return []string{"-an"}
 	}
 
+	finalChain := fmt.Sprintf(
+		"apad=whole_dur=%.3f,atrim=0:%.3f,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[aout]",
+		dur, dur,
+	)
+
 	if len(mixLabels) == 1 {
-		filterChains = append(filterChains, fmt.Sprintf("%salimiter=limit=0.95[aout]", mixLabels[0]))
+		filterChains = append(filterChains, fmt.Sprintf("%s%s", mixLabels[0], finalChain))
 	} else {
 		durationMode := "longest"
 		if hasBGM {
 			durationMode = "first"
 		}
 		filterChains = append(filterChains, fmt.Sprintf(
-			"%samix=inputs=%d:duration=%s:dropout_transition=0:normalize=0,alimiter=limit=0.95[aout]",
-			strings.Join(mixLabels, ""), len(mixLabels), durationMode,
+			"%samix=inputs=%d:duration=%s:dropout_transition=0:normalize=0,%s",
+			strings.Join(mixLabels, ""), len(mixLabels), durationMode, finalChain,
 		))
 	}
 

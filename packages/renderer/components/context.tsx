@@ -1,12 +1,20 @@
 import React, { createContext, useContext } from "react";
 import { useClock } from "../core/clock";
 
+export interface ClickTargetTiming {
+  targetId: string;
+  clickAt: number;
+  label?: string;
+}
+
 export interface SceneContextValue {
   sceneId: string;
   sceneStartTime: number;
   sceneDuration: number;
   hasSubtitles: boolean;
   parentDelay: number;
+  hideTreeCursor?: boolean;
+  inGrid?: boolean;
 }
 
 export const SceneContext = createContext<SceneContextValue>({
@@ -15,7 +23,15 @@ export const SceneContext = createContext<SceneContextValue>({
   sceneDuration: 4,
   hasSubtitles: false,
   parentDelay: 0,
+  hideTreeCursor: false,
+  inGrid: false,
 });
+
+export const ClickTargetsContext = createContext<ClickTargetTiming[]>([]);
+
+export function useClickTargets(): ClickTargetTiming[] {
+  return useContext(ClickTargetsContext);
+}
 
 /**
  * Reads global `t` strictly from `useClock()` and returns scene-relative `localT`.

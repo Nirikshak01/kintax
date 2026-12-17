@@ -13,7 +13,7 @@ import (
 	"github.com/Nirikshak01/kintax/internal/voice"
 )
 
-const version = "2.5.0"
+const version = "2.5.1"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -201,6 +201,16 @@ func runInspect(args []string) error {
 
 	fmt.Printf("Wrote %s (%d frames, %dx%d, %.2fs, aspect=%s, theme=%s)\n",
 		*outPath, len(res.Timestamps), res.Width, res.Height, res.Duration, res.Aspect, res.Theme)
+	for _, a := range res.Audits {
+		if len(a.Issues) == 0 {
+			fmt.Printf("  audit [%s]: OK (0 issues)\n", a.SceneID)
+		} else {
+			fmt.Printf("  audit [%s]: %d issue(s)\n", a.SceneID, len(a.Issues))
+			for _, iss := range a.Issues {
+				fmt.Printf("    - %s (%v): %s\n", iss.Type, iss.IDs, iss.Detail)
+			}
+		}
+	}
 	return nil
 }
 

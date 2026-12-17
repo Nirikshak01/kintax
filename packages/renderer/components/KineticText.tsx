@@ -73,8 +73,8 @@ export function getVariantTypography(
     case "subhead":
       return {
         fontSize: isPortrait
-          ? "clamp(3px, min(3.8cqw, 2.7cqh), 52px)"
-          : "clamp(3px, min(2.7cqw, 4.2cqh), 52px)",
+          ? "clamp(3px, max(2.8cqmin, min(3.8cqw, 2.7cqh)), 54px)"
+          : "clamp(3px, max(2.8cqmin, min(2.7cqw, 4.2cqh)), 54px)",
         fontFamily: "var(--kx-font-body)",
         fontWeight: 500,
         lineHeight: 1.28,
@@ -94,20 +94,16 @@ export function getVariantTypography(
     case "eyebrow":
     case "caption":
       return {
-        fontSize: isPortrait
-          ? "clamp(2px, min(2.6cqw, 1.8cqh), 26px)"
-          : "clamp(2px, min(1.45cqw, 2.2cqh), 26px)",
+        fontSize: "clamp(2.6px, 2.6cqmin, 44px)",
         fontFamily: "var(--kx-font-mono)",
         fontWeight: 600,
         lineHeight: 1.3,
-        letterSpacing: "0.09em",
+        letterSpacing: "0.08em",
         textTransform: variant === "eyebrow" ? "uppercase" : undefined,
       };
     case "mono":
       return {
-        fontSize: isPortrait
-          ? "clamp(2px, min(3.0cqw, 2.0cqh), 34px)"
-          : "clamp(2px, min(1.85cqw, 2.8cqh), 34px)",
+        fontSize: "clamp(2.6px, 2.8cqmin, 46px)",
         fontFamily: "var(--kx-font-mono)",
         fontWeight: 500,
         lineHeight: 1.38,
@@ -116,12 +112,10 @@ export function getVariantTypography(
     case "body":
     default:
       return {
-        fontSize: isPortrait
-          ? "clamp(2.5px, min(3.2cqw, 2.2cqh), 38px)"
-          : "clamp(2.5px, min(2.05cqw, 3.2cqh), 38px)",
+        fontSize: "clamp(2.8px, 3.0cqmin, 48px)",
         fontFamily: "var(--kx-font-body)",
         fontWeight: "var(--kx-body-weight)",
-        lineHeight: 1.42,
+        lineHeight: 1.4,
         letterSpacing: "var(--kx-body-tracking)",
       };
   }
@@ -277,8 +271,9 @@ function renderHighlightWrapper(
 export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
   node,
 }) => {
-  const { localT, parentDelay, aspect } = useSceneTime();
-  const effectiveDelay = parentDelay + node.delay;
+  const { localT, parentDelay, aspect, inGrid } = useSceneTime();
+  const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
+  const effectiveEnter = inGrid ? "none" : node.enter;
   const isPortrait = aspect === "9:16";
   const typo = getVariantTypography(node.variant, isPortrait);
   const isOutlineStroke = node.variant === "outline-stroke";
@@ -311,7 +306,7 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
     wordSpacing: "0.05em",
     textAlign: node.align,
     color: node.color ?? "var(--kx-ink)",
-    maxWidth: isPosterSlam || isOutlineStroke ? "92cqw" : "90cqw",
+    maxWidth: isPosterSlam || isOutlineStroke ? "min(80cqw, 100%)" : "min(78cqw, 100%)",
     width: "fit-content",
     margin:
       node.align === "center"
@@ -343,7 +338,7 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
         style={{
           display: "inline-block",
           position: "relative",
-          maxWidth: "94cqw",
+          maxWidth: "min(80cqw, 100%)",
           margin:
             node.align === "center"
               ? "0 auto"
@@ -360,7 +355,7 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
   };
 
   // Special text-content animations: typewriter & scramble
-  if (node.enter === "typewriter") {
+  if (effectiveEnter === "typewriter") {
     const enterCss = enterStyleToCss(
       getEnterStyle("typewriter", localT, effectiveDelay, node.duration)
     );
@@ -412,7 +407,7 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
     );
   }
 
-  if (node.enter === "scramble") {
+  if (effectiveEnter === "scramble") {
     const enterCss = enterStyleToCss(
       getEnterStyle("scramble", localT, effectiveDelay, node.duration)
     );
@@ -454,9 +449,9 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
   }
 
   // Block-level entrance (no stagger)
-  if (node.stagger === "none" || node.enter === "none") {
+  if (node.stagger === "none" || effectiveEnter === "none") {
     const enterCss = enterStyleToCss(
-      getEnterStyle(node.enter, localT, effectiveDelay, node.duration)
+      getEnterStyle(effectiveEnter, localT, effectiveDelay, node.duration)
     );
     const segments = splitTextByHighlight(node.text, node.highlight);
     return wrapWithViewfinder(

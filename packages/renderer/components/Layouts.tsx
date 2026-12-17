@@ -26,19 +26,44 @@ function getSplitColumns(ratio: SplitNode["ratio"]): string {
   }
 }
 
+export function computeGridCardTiming(
+  index: number,
+  total: number,
+  requestedStagger: number,
+  effectiveDelay: number,
+  maxTotalWindow = 0.7
+): { cardDelay: number; cardDuration: number } {
+  const safeCount = Math.max(1, total);
+  const cardDuration = Math.min(0.42, maxTotalWindow);
+  const maxStaggerBudget = Math.max(0, maxTotalWindow - cardDuration);
+  const step =
+    safeCount > 1
+      ? Math.min(Math.max(0, requestedStagger), maxStaggerBudget / (safeCount - 1))
+      : 0;
+  return {
+    cardDelay: Number((effectiveDelay + index * step).toFixed(4)),
+    cardDuration,
+  };
+}
+
 export const CenterStackView: React.FC<{ node: CenterStackNode }> = ({
   node,
 }) => {
   const sceneCtx = useSceneTime();
-  const effectiveDelay = sceneCtx.parentDelay + node.delay;
+  const effectiveDelay = sceneCtx.parentDelay + (sceneCtx.inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
-    getEnterStyle(node.enter, sceneCtx.localT, effectiveDelay, node.duration)
+    getEnterStyle(
+      sceneCtx.inGrid ? "none" : node.enter,
+      sceneCtx.localT,
+      effectiveDelay,
+      Math.min(node.duration, 0.45)
+    )
   );
 
   const maxWidthMap: Record<CenterStackNode["maxWidth"], string> = {
-    sm: "min(56cqw, 92cqw)",
-    md: "min(74cqw, 92cqw)",
-    lg: "min(90cqw, 94cqw)",
+    sm: "min(60cqw, 100%)",
+    md: "min(70cqw, 100%)",
+    lg: "min(80cqw, 100%)",
     full: "100%",
   };
 
@@ -58,6 +83,7 @@ export const CenterStackView: React.FC<{ node: CenterStackNode }> = ({
     maxWidth: maxWidthMap[node.maxWidth],
     minWidth: 0,
     minHeight: 0,
+    margin: "0 auto",
     textAlign:
       node.align === "start" ? "left" : node.align === "end" ? "right" : "center",
     ...enterCss,
@@ -71,6 +97,7 @@ export const CenterStackView: React.FC<{ node: CenterStackNode }> = ({
         sceneDuration: sceneCtx.sceneDuration,
         hasSubtitles: sceneCtx.hasSubtitles,
         parentDelay: effectiveDelay,
+        inGrid: false,
       }}
     >
       <div data-component="CenterStack" style={style}>
@@ -82,9 +109,14 @@ export const CenterStackView: React.FC<{ node: CenterStackNode }> = ({
 
 export const SplitView: React.FC<{ node: SplitNode }> = ({ node }) => {
   const sceneCtx = useSceneTime();
-  const effectiveDelay = sceneCtx.parentDelay + node.delay;
+  const effectiveDelay = sceneCtx.parentDelay + (sceneCtx.inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
-    getEnterStyle(node.enter, sceneCtx.localT, effectiveDelay, node.duration)
+    getEnterStyle(
+      sceneCtx.inGrid ? "none" : node.enter,
+      sceneCtx.localT,
+      effectiveDelay,
+      Math.min(node.duration, 0.45)
+    )
   );
 
   const isPortraitAspect = sceneCtx.aspect === "9:16";
@@ -105,7 +137,8 @@ export const SplitView: React.FC<{ node: SplitNode }> = ({ node }) => {
     ? {
         display: "grid",
         width: "100%",
-        maxWidth: "92cqw",
+        maxWidth: "80cqw",
+        margin: "0 auto",
         gridTemplateColumns: "1fr",
         gridTemplateRows: "auto auto",
         alignContent: "center",
@@ -120,7 +153,8 @@ export const SplitView: React.FC<{ node: SplitNode }> = ({ node }) => {
         "--kx-split-align": alignMap[node.align],
         "--kx-split-gap": gapVar,
         width: "100%",
-        maxWidth: "92cqw",
+        maxWidth: "80cqw",
+        margin: "0 auto",
         minWidth: 0,
         minHeight: 0,
         ...enterCss,
@@ -148,6 +182,7 @@ export const SplitView: React.FC<{ node: SplitNode }> = ({ node }) => {
         sceneDuration: sceneCtx.sceneDuration,
         hasSubtitles: sceneCtx.hasSubtitles,
         parentDelay: effectiveDelay,
+        inGrid: false,
       }}
     >
       <div
@@ -171,7 +206,12 @@ export const BentoGridView: React.FC<{ node: BentoGridNode }> = ({ node }) => {
   const sceneCtx = useSceneTime();
   const effectiveDelay = sceneCtx.parentDelay + node.delay;
   const enterCss = enterStyleToCss(
-    getEnterStyle(node.enter, sceneCtx.localT, effectiveDelay, node.duration)
+    getEnterStyle(
+      node.enter === "none" ? "none" : "fade-blur",
+      sceneCtx.localT,
+      effectiveDelay,
+      Math.min(node.duration, 0.35)
+    )
   );
 
   const isPortrait = sceneCtx.aspect === "9:16";
@@ -181,7 +221,8 @@ export const BentoGridView: React.FC<{ node: BentoGridNode }> = ({ node }) => {
     "--kx-cols": String(node.columns),
     display: "grid",
     width: "100%",
-    maxWidth: "92cqw",
+    maxWidth: "80cqw",
+    margin: "0 auto",
     gridTemplateColumns: `repeat(${effectiveCols}, minmax(0, 1fr))`,
     gap: `var(--kx-gap-${node.gap})`,
     minHeight: 0,
@@ -196,9 +237,15 @@ export const BentoGridView: React.FC<{ node: BentoGridNode }> = ({ node }) => {
       style={gridStyle}
     >
       {node.children.map((child, idx) => {
-        const cardDelay = effectiveDelay + idx * node.stagger;
+        const { cardDelay, cardDuration } = computeGridCardTiming(
+          idx,
+          node.children.length,
+          node.stagger,
+          effectiveDelay,
+          0.7
+        );
         const cardEnter = enterStyleToCss(
-          getEnterStyle("spring-up", sceneCtx.localT, cardDelay, 0.5)
+          getEnterStyle("spring-up", sceneCtx.localT, cardDelay, cardDuration)
         );
         const selfFramed =
           child.kind === "MediaCutout" ||
@@ -219,9 +266,11 @@ export const BentoGridView: React.FC<{ node: BentoGridNode }> = ({ node }) => {
               sceneDuration: sceneCtx.sceneDuration,
               hasSubtitles: sceneCtx.hasSubtitles,
               parentDelay: cardDelay,
+              inGrid: true,
             }}
           >
             <div
+              data-grid-card={idx}
               style={{
                 minHeight: 0,
                 minWidth: 0,
@@ -254,7 +303,12 @@ export const PosterGridView: React.FC<{ node: PosterGridNode }> = ({
   const sceneCtx = useSceneTime();
   const effectiveDelay = sceneCtx.parentDelay + node.delay;
   const enterCss = enterStyleToCss(
-    getEnterStyle(node.enter, sceneCtx.localT, effectiveDelay, node.duration)
+    getEnterStyle(
+      node.enter === "none" ? "none" : "fade-blur",
+      sceneCtx.localT,
+      effectiveDelay,
+      Math.min(node.duration, 0.35)
+    )
   );
 
   const isPortrait = sceneCtx.aspect === "9:16";
@@ -264,7 +318,8 @@ export const PosterGridView: React.FC<{ node: PosterGridNode }> = ({
     "--kx-cols": String(node.columns),
     display: "grid",
     width: "100%",
-    maxWidth: "92cqw",
+    maxWidth: "80cqw",
+    margin: "0 auto",
     gridTemplateColumns: `repeat(${effectiveCols}, minmax(0, 1fr))`,
     gap: `var(--kx-gap-${node.gap})`,
     minHeight: 0,
@@ -279,9 +334,16 @@ export const PosterGridView: React.FC<{ node: PosterGridNode }> = ({
       style={gridStyle}
     >
       {node.children.map((child, idx) => {
-        const panelDelay = effectiveDelay + idx * node.stagger;
+        const { cardDelay: panelDelay, cardDuration: panelDuration } =
+          computeGridCardTiming(
+            idx,
+            node.children.length,
+            node.stagger,
+            effectiveDelay,
+            0.7
+          );
         const panelEnter = enterStyleToCss(
-          getEnterStyle("spring-scale", sceneCtx.localT, panelDelay, 0.55)
+          getEnterStyle("spring-scale", sceneCtx.localT, panelDelay, panelDuration)
         );
         const tiltDeg =
           node.tilt !== 0 ? (idx % 2 === 0 ? -node.tilt : node.tilt) : 0;
@@ -295,9 +357,11 @@ export const PosterGridView: React.FC<{ node: PosterGridNode }> = ({
               sceneDuration: sceneCtx.sceneDuration,
               hasSubtitles: sceneCtx.hasSubtitles,
               parentDelay: panelDelay,
+              inGrid: true,
             }}
           >
             <div
+              data-grid-card={idx}
               style={{
                 minHeight: 0,
                 minWidth: 0,

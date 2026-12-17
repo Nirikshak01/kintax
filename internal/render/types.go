@@ -27,6 +27,27 @@ type CompilerDiagnostic struct {
 	NodeID   string `json:"nodeId,omitempty"`
 }
 
+// VideoClipRef mirrors VideoClipRef from packages/lang/types.ts.
+type VideoClipRef struct {
+	ID        string  `json:"id"`
+	Src       string  `json:"src"`
+	TrimStart float64 `json:"trimStart"`
+	Muted     bool    `json:"muted"`
+	Fit       string  `json:"fit"`
+	Blur      float64 `json:"blur"`
+	Dim       float64 `json:"dim"`
+	Rounded   bool    `json:"rounded"`
+	SceneID   string  `json:"sceneId"`
+	StartTime float64 `json:"startTime"`
+	Duration  float64 `json:"duration"`
+}
+
+// LoadOverrides mirrors KintaxLoadOverrides from packages/renderer/core/clock.tsx.
+type LoadOverrides struct {
+	Aspect string `json:"aspect,omitempty"`
+	FPS    int    `json:"fps,omitempty"`
+}
+
 // StageMeta mirrors KintaxStageMeta from packages/renderer/core/clock.tsx.
 type StageMeta struct {
 	Duration    float64         `json:"duration"`
@@ -35,7 +56,12 @@ type StageMeta struct {
 	Height      int             `json:"height"`
 	AudioCues   []AudioCue      `json:"audioCues"`
 	ImageAssets []ImageAssetRef `json:"imageAssets"`
+	VideoClips  []VideoClipRef  `json:"videoClips"`
+	BGM         string          `json:"bgm,omitempty"`
+	BGMVolume   float64         `json:"bgmVolume"`
 	SceneCount  int             `json:"sceneCount"`
+	Unresolved  []string        `json:"unresolved"`
+	Valid       bool            `json:"valid"`
 }
 
 // LoadResult mirrors KintaxLoadResult from packages/renderer/core/clock.tsx.
@@ -45,4 +71,17 @@ type LoadResult struct {
 	Theme    string               `json:"theme"`
 	Warnings []CompilerDiagnostic `json:"warnings"`
 	Errors   []CompilerDiagnostic `json:"errors"`
+}
+
+// AuditIssue mirrors AuditIssue from packages/renderer/core/audit.ts.
+type AuditIssue struct {
+	Type   string   `json:"type"`
+	IDs    []string `json:"ids"`
+	Detail string   `json:"detail"`
+}
+
+// AuditResult mirrors KintaxAuditResult from packages/renderer/core/audit.ts.
+type AuditResult struct {
+	SceneID string       `json:"sceneId"`
+	Issues  []AuditIssue `json:"issues"`
 }

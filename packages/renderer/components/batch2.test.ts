@@ -13,7 +13,11 @@ import { StageClockProvider } from "../core/clock";
 import { computeAudioWaveLevels } from "./AudioWave";
 import { computeChatBubbleState } from "./ChatBubble";
 import { computeCompareSplitRatio } from "./CompareSplit";
-import { computeCursorClickState } from "./CursorClick";
+import {
+  computeCursorClickState,
+  computeTargetAnchorPct,
+  computeTargetClickPressScale,
+} from "./CursorClick";
 import { computeNodeFlowState } from "./NodeFlow";
 import { buildSketchPaths, hashStringToSeed } from "./SketchAnnotate";
 import { Stage } from "./Stage";
@@ -50,66 +54,58 @@ test("Rough.js buildSketchPaths is 100% deterministic for fixed seed (zero frame
   );
 });
 
-test("Batch 2 OpenUI Lang v2 extended props compile cleanly", () => {
+test("Batch 2 OpenUI Lang extended props compile cleanly with positional syntax", () => {
   const script = `
-    root = Video(aspect="16:9", theme="midnight-saas", scenes=[s1])
-    s1 = Scene(
-      duration=5s,
-      children=[
-        GlowOrb(color="#22D3EE", size="lg", placement="center"),
-        Split(
-          ratio="50-50",
-          left=[
-            MediaCutout(
-              query="sleek titanium phone",
-              style="cutout",
-              kenBurns=true,
-              blurFrom=6,
-              blurTo=0,
-              tilt=-3
-            ),
-            MetricCounter(from=0, to=142, prefix="+", suffix="%", delta="+38% QoQ", label="Velocity")
-          ],
-          right=[
-            DeviceFrame(
-              device="terminal",
-              title="kintax-cli",
-              children=[
-                CodeBlock("npx kintax render intro.oui", language="bash", highlightLines=[1])
-              ]
-            ),
-            Chart(type="ring", data=[{ label: "Coverage", value: 92 }]),
-            SketchAnnotate(shape="squiggle", label="Verified", children=[Badge("PURE SVG")])
-          ]
-        )
-      ]
-    )
+    root = Video("16:9", "midnight-saas", [s1])
+    s1 = Scene(5, [
+      GlowOrb("#22D3EE", "center", { size: "lg" }),
+      Split(
+        [
+          MediaCutout("sleek titanium phone", "cutout", {
+            kenBurns: true,
+            blurFrom: 6,
+            blurTo: 0,
+            tilt: -3
+          }),
+          MetricCounter(142, "Velocity", { from: 0, prefix: "+", suffix: "%", trend: "+38% QoQ" })
+        ],
+        [
+          DeviceFrame("terminal", [
+            CodeBlock("npx kintax render intro.oui", "bash", { highlightLines: [1] })
+          ], { title: "kintax-cli" }),
+          Chart("ring", [{ label: "Coverage", value: 92 }]),
+          SketchAnnotate("squiggle", [Badge("PURE SVG")], { label: "Verified" })
+        ],
+        { ratio: "50-50" }
+      )
+    ])
   `;
 
   const tl = compileOpenUI(script);
+  assert.equal(tl.valid, true);
   assert.equal(tl.errors.length, 0);
   assert.equal(tl.scenes.length, 1);
   assert.equal(tl.imageAssets.length, 1);
   assert.equal(tl.imageAssets[0].query, "sleek titanium phone");
 });
 
-test("VideoClip compiles trimStart, fit, muted, blur, dim, and rounded deterministically", () => {
+test("VideoClip compiles trimStart, fit, muted, blur, dim, and rounded deterministically and populates videoClips[]", () => {
   const script = `
-    root = Video(aspect="9:16", theme="editorial-light", scenes=[s1])
-    s1 = Scene(
-      duration=4s,
-      children=[
-        VideoClip(src="/footage/demo.mp4", trimStart=2.5s, fit="contain", muted=false, blur=4, dim=0.35, rounded=false),
-        CenterStack([KineticText("Hook Over Footage", variant="hero")])
-      ]
-    )
+    root = Video("9:16", "editorial-light", [s1])
+    s1 = Scene(4, [
+      clip1,
+      CenterStack([KineticText("Hook Over Footage", "hero")])
+    ])
+    clip1 = VideoClip("/footage/demo.mp4", { trimStart: 2.5, fit: "contain", muted: false, blur: 4, dim: 0.35, rounded: false })
   `;
 
   const tl = compileOpenUI(script);
+  assert.equal(tl.valid, true);
   assert.equal(tl.errors.length, 0);
   assert.equal(tl.scenes.length, 1);
   const clip = tl.scenes[0].children.find((c) => c.kind === "VideoClip");
   assert.ok(clip && clip.kind === "VideoClip");
+  assert.equal(clip.id, "clip1");
   assert.equal(clip.src, "/footage/demo.mp4");
   assert.equal(clip.trimStart, 2.5);
   assert.equal(clip.fit, "contain");
@@ -117,39 +113,103 @@ test("VideoClip compiles trimStart, fit, muted, blur, dim, and rounded determini
   assert.equal(clip.blur, 4);
   assert.equal(clip.dim, 0.35);
   assert.equal(clip.rounded, false);
+
+  assert.equal(tl.videoClips.length, 1);
+  assert.equal(tl.videoClips[0].id, "clip1");
+  assert.equal(tl.videoClips[0].src, "/footage/demo.mp4");
+  assert.equal(tl.videoClips[0].trimStart, 2.5);
+  assert.equal(tl.videoClips[0].muted, false);
+  assert.equal(tl.videoClips[0].duration, 4);
 });
 
-test("CursorClick deterministic curved Bezier trajectory, scale dip, and dual ripples", () => {
+test("CursorClick starts 0.8s before clickAt, hides label before clickAt, and reaches target on Bezier", () => {
   const node: CursorClickNode = {
     id: "cur_1",
     kind: "CursorClick",
+    target: "copyBtn",
     from: "bottom-right",
     to: "center",
-    clickAt: 0.8,
+    clickAt: 1.8,
     style: "pointer",
-    label: "Deploy",
+    label: "Copied!",
     enter: "none",
-    delay: 0.1,
-    duration: 0.5,
+    delay: 0,
+    duration: 0.7,
   };
 
-  const pre = computeCursorClickState(node, 0.05);
+  // Before 1.8 - 0.8 = 1.0s, cursor is hidden
+  const pre = computeCursorClickState(node, 0.95);
   assert.equal(pre.visible, false);
   assert.equal(pre.clicked, false);
+  assert.equal(pre.labelVisible, false);
 
-  const midA = computeCursorClickState(node, 0.5);
-  const midB = computeCursorClickState(node, 0.5);
+  // During travel [1.0, 1.8): visible & traveling, but label is still invisible!
+  const midA = computeCursorClickState(node, 1.4, 0, { x: 25, y: 40 });
+  const midB = computeCursorClickState(node, 1.4, 0, { x: 25, y: 40 });
   assert.deepEqual(midA, midB);
   assert.equal(midA.visible, true);
   assert.equal(midA.clicked, false);
-  assert.ok(midA.xPct > 50 && midA.xPct < 82);
-  assert.ok(Number.isFinite(midA.yPct));
+  assert.equal(midA.labelVisible, false);
+  assert.ok(midA.xPct > 25 && midA.xPct < 82);
 
-  const postClick = computeCursorClickState(node, 1.01);
+  // Just before clickAt (1.79): label still invisible
+  const almost = computeCursorClickState(node, 1.79, 0, { x: 25, y: 40 });
+  assert.equal(almost.clicked, false);
+  assert.equal(almost.labelVisible, false);
+
+  // At clickAt (1.8) & right after: clicked, arrived at measured anchor, label visible
+  const atClick = computeCursorClickState(node, 1.8, 0, { x: 25, y: 40 });
+  assert.equal(atClick.clicked, true);
+  assert.equal(atClick.labelVisible, true);
+  assert.equal(atClick.xPct, 25);
+  assert.equal(atClick.yPct, 40);
+
+  const postClick = computeCursorClickState(node, 1.9, 0, { x: 25, y: 40 });
   assert.equal(postClick.clicked, true);
+  assert.equal(postClick.labelVisible, true);
   assert.ok(postClick.scale < 1, "expected click scale dip < 1");
   assert.ok(postClick.ripple1Opacity > 0);
   assert.ok(postClick.ripple2Opacity > 0);
+});
+
+test("CursorClick pure anchor math (computeTargetAnchorPct) and target press scale (0.96 in 0.22s)", () => {
+  // Centered element inside standard 1920x1080 stage
+  const pct16x9 = computeTargetAnchorPct(
+    { left: 860, top: 490, width: 200, height: 100 },
+    { left: 0, top: 0, width: 1920, height: 1080 }
+  );
+  assert.deepEqual(pct16x9, { x: 50, y: 50 });
+
+  // Offset portrait stage (e.g. stage positioned at x=120, y=60 in Studio viewport)
+  const pct9x16 = computeTargetAnchorPct(
+    { left: 120 + 270 - 50, top: 60 + 960 - 25, width: 100, height: 50 },
+    { left: 120, top: 60, width: 540, height: 960 }
+  );
+  assert.deepEqual(pct9x16, { x: 50, y: 100 });
+
+  // Arbitrary off-center target rect
+  const customPct = computeTargetAnchorPct(
+    { left: 200, top: 150, width: 100, height: 100 },
+    { left: 100, top: 50, width: 1000, height: 500 }
+  );
+  // Center is (250, 200) -> (250-100)/1000 = 15%, (200-50)/500 = 30%
+  assert.deepEqual(customPct, { x: 15, y: 30 });
+
+  // Zero-size stage fallback
+  assert.deepEqual(
+    computeTargetAnchorPct(
+      { left: 10, top: 10, width: 50, height: 20 },
+      { left: 0, top: 0, width: 0, height: 0 }
+    ),
+    { x: 50, y: 50 }
+  );
+
+  // Target press scale: 1 -> 0.96 -> 1 in 0.22s at clickAt
+  assert.equal(computeTargetClickPressScale(1.79, 1.8), 1);
+  assert.equal(computeTargetClickPressScale(1.8, 1.8), 1);
+  assert.equal(computeTargetClickPressScale(1.91, 1.8), 0.96);
+  assert.equal(computeTargetClickPressScale(2.02, 1.8), 1);
+  assert.equal(computeTargetClickPressScale(2.05, 1.8), 1);
 });
 
 test("NodeFlow deterministic active highlight & energy beam offset", () => {
@@ -282,56 +342,41 @@ test("CompareSplit deterministic wipe ratio sweeps within [0.04, 0.96]", () => {
 
 test("All 7 Phase 3 components compile and SSR-render cleanly across 16:9 and 9:16", () => {
   const buildScript = (aspect: "16:9" | "9:16") => `
-    root = Video(aspect="${aspect}", theme="katana-crimson", scenes=[s1, s2, s3])
-    s1 = Scene(
-      duration=3.5s,
-      children=[
-        CenterStack([
-          NodeFlow(
-            nodes=[{ label: "Script", sublabel: ".oui", icon: "code" }, { label: "Compile", icon: "zap" }, { label: "Encode", icon: "layers" }],
-            beamStyle="pulse"
-          ),
-          TimelineUI(
-            title="MASTER EDIT",
-            tracks=[{ label: "Camera", start: 0.1, end: 0.9, keyframes: [0.2, 0.7] }]
-          )
-        ]),
-        CursorClick(from="bottom-right", to="center", clickAt=0.6s, style="pointer", label="Render")
-      ]
-    )
-    s2 = Scene(
-      duration=3.5s,
-      transition="whip-left",
-      children=[
-        BentoGrid(
-          columns=2,
-          children=[
-            VectorStage(preset="bezier-editor", label="EASING"),
-            VectorStage(preset="wireframe-cube", label="3D CSS"),
-            AudioWave(style="bars", bars=16, label="SYNTH"),
-            ChatBubble(prompt="Generate intro", reply="Ready in 1.2s", typing=true)
-          ]
+    root = Video("${aspect}", "katana-crimson", [s1, s2, s3])
+    s1 = Scene(3.5, [
+      CenterStack([
+        flowTarget,
+        TimelineUI(
+          [{ label: "Camera", start: 0.1, end: 0.9, keyframes: [0.2, 0.7] }],
+          "MASTER EDIT"
         )
-      ]
+      ]),
+      CursorClick("flowTarget", 1.5, "Render", { from: "bottom-right", style: "pointer" })
+    ])
+    flowTarget = NodeFlow(
+      [{ label: "Script", sublabel: ".oui", icon: "code" }, { label: "Compile", icon: "zap" }, { label: "Encode", icon: "layers" }],
+      { beamStyle: "pulse" }
     )
-    s3 = Scene(
-      duration=3s,
-      transition="wipe-up",
-      children=[
-        CompareSplit(
-          leftLabel="BEFORE",
-          rightLabel="AFTER",
-          sweepFrom=0.2,
-          sweepTo=0.8,
-          left=[Badge("LEGACY")],
-          right=[KineticText("KINTAX V2.5", variant="hero")]
-        )
-      ]
-    )
+    s2 = Scene(3.5, [
+      BentoGrid([
+        VectorStage("bezier-editor", "EASING"),
+        VectorStage("wireframe-cube", "3D CSS"),
+        AudioWave("bars", "SYNTH", { bars: 16 }),
+        ChatBubble("Generate intro", "Ready in 1.2s", { typing: true })
+      ], 2)
+    ], { transition: "whip-left" })
+    s3 = Scene(3, [
+      CompareSplit(
+        [Badge("LEGACY")],
+        [KineticText("KINTAX V2.5", "hero")],
+        { leftLabel: "BEFORE", rightLabel: "AFTER", sweepFrom: 0.2, sweepTo: 0.8 }
+      )
+    ], { transition: "wipe-up" })
   `;
 
   for (const aspect of ["16:9", "9:16"] as const) {
     const tl = compileOpenUI(buildScript(aspect));
+    assert.equal(tl.valid, true);
     assert.equal(tl.errors.length, 0, `unexpected errors for ${aspect}`);
     assert.equal(tl.warnings.length, 0, `unexpected warnings for ${aspect}`);
 
@@ -350,5 +395,3 @@ test("All 7 Phase 3 components compile and SSR-render cleanly across 16:9 and 9:
     }
   }
 });
-
-

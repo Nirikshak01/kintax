@@ -2,14 +2,25 @@ import React from "react";
 import type { CSSProperties } from "react";
 import type { BadgeNode } from "../../lang/types";
 import { enterStyleToCss, getEnterStyle } from "../core/physics";
-import { useSceneTime } from "./context";
+import { useClickTargets, useSceneTime } from "./context";
 
 export const BadgeView: React.FC<{ node: BadgeNode }> = ({ node }) => {
-  const { localT, parentDelay } = useSceneTime();
-  const effectiveDelay = parentDelay + node.delay;
+  const { localT, parentDelay, inGrid } = useSceneTime();
+  const clickTargets = useClickTargets();
+  const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
-    getEnterStyle(node.enter, localT, effectiveDelay, node.duration)
+    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration)
   );
+
+  const clickedTarget = clickTargets.find(
+    (t) => t.targetId === node.id && localT >= t.clickAt
+  );
+  const isCopyClicked =
+    Boolean(clickedTarget) && node.text.trim().toLowerCase() === "copy";
+  const displayText = isCopyClicked
+    ? clickedTarget?.label?.trim() || "Copied!"
+    : node.text;
+  const activeTone: BadgeNode["tone"] = isCopyClicked ? "success" : node.tone;
 
   const toneStyles: Record<
     BadgeNode["tone"],
@@ -28,10 +39,10 @@ export const BadgeView: React.FC<{ node: BadgeNode }> = ({ node }) => {
       dot: "var(--kx-accent)",
     },
     success: {
-      bg: "rgba(16, 185, 129, 0.14)",
-      color: "#10B981",
-      border: "rgba(16, 185, 129, 0.35)",
-      dot: "#10B981",
+      bg: "#10B981",
+      color: "#03140B",
+      border: "transparent",
+      dot: "#03140B",
     },
     warning: {
       bg: "rgba(245, 158, 11, 0.15)",
@@ -53,7 +64,7 @@ export const BadgeView: React.FC<{ node: BadgeNode }> = ({ node }) => {
     },
   };
 
-  const tStyle = toneStyles[node.tone];
+  const tStyle = toneStyles[activeTone];
 
   // Pure deterministic pulse driven by Math.sin(t * 6)
   const pulseWave = 0.5 + 0.5 * Math.sin(localT * 6);
@@ -76,11 +87,17 @@ export const BadgeView: React.FC<{ node: BadgeNode }> = ({ node }) => {
     lineHeight: 1.2,
     whiteSpace: "nowrap",
     width: "fit-content",
+    maxWidth: "min(80cqw, 100%)",
     ...enterCss,
   };
 
   return (
-    <span data-component="Badge" data-tone={node.tone} style={badgeCss}>
+    <span
+      data-component="Badge"
+      data-tone={activeTone}
+      data-clicked={isCopyClicked ? "true" : undefined}
+      style={badgeCss}
+    >
       {node.pulse && (
         <span
           aria-hidden="true"
@@ -95,7 +112,7 @@ export const BadgeView: React.FC<{ node: BadgeNode }> = ({ node }) => {
           }}
         />
       )}
-      <span>{node.text}</span>
+      <span>{displayText}</span>
     </span>
   );
 };

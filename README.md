@@ -1,11 +1,10 @@
-# Kintax
+# Kintax v2.5.1
 
 **Deterministic OpenUI Lang motion graphics engine your AI agent can direct — live in the browser or zero-disk 1080p MP4 via MCP.**
 
 Built for the **Burn The Chat OpenUI Buildathon**.
 
-> **Live Studio:** `https://kintax.pages.dev`  
-> **Showcase Examples:** [`examples/editorial-cutout.oui`](./examples/editorial-cutout.oui) (`9:16` & `16:9` auto-reflow) · [`examples/midnight-saas-launch.oui`](./examples/midnight-saas-launch.oui) (`16:9`) · [`examples/koto-01-spec.oui`](./examples/koto-01-spec.oui) (`16:9`)
+> **Live Studio:** `https://kintax.pages.dev` *(deploy `dist/` on Cloudflare Pages)*
 
 ---
 
@@ -19,52 +18,49 @@ curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh 
 
 ---
 
-## Why Kintax v2.5?
+## Why Kintax v2.5.1?
 
-LLMs struggle with After Effects–style coordinate math (`x`, `y`, `width`, `height`) and brittle CSS keyframes. Kintax compiles a compact, coordinate-free **OpenUI Lang v2.5** (`.oui`) script into a **pure mathematical function of time `f(t)`**:
+LLMs struggle with After Effects–style coordinate math (`x`, `y`, `width`, `height`) and brittle CSS keyframes. Kintax uses the official **`@openuidev/lang-core`** positional **OpenUI Lang** dialect (`.oui`) and compiles it into a **pure mathematical function of time `f(t)`**:
 
-1. **Zero Coordinates, Infinite Reflow:** Semantic layouts (`CenterStack`, `Split`, `BentoGrid`, `PosterGrid`, `CompareSplit`) driven by CSS Container Queries (`cqw` / `cqh`) automatically adapt one `.oui` script across `16:9`, `9:16`, and `1:1`.
-2. **100% Deterministic Motion & Velocity Blur:** Analytical harmonic springs, deterministic camera impact micro-shake, SVG directional velocity blur (`whip-left`, `whip-right`, `whip-up`), `flash-slam`, Rough.js SVG strokes, CSS 3D `wireframe-cube`, and `<video>` trims are computed purely from `t` — zero CSS `@keyframes`, zero `requestAnimationFrame` drift inside scenes.
-3. **Cinema PostFX Pipeline:** Scene-wide `bloom`, RGB `chromatic` aberration, `grain`, `vignette`, and `letterbox` bars composited deterministically inside `<Stage />`.
-4. **Zero-Disk CDP → FFmpeg Pipe:** Headless Chromium seeks `?headless=1` frame-by-frame via `window.__KINTAX_SEEK__(t)` and pipes MJPEG frames directly into FFmpeg `stdin` (`0 KB` temp PNGs) with mixed SFX (`adelay` + `amix`), ducked BGM, and synced voiceover.
+1. **Official Positional OpenUI Lang & Streaming AST:** Schema-driven parsing via `kintaxLibrary` (`27` typed Zod components), streaming placeholder synthesis, statement-level IDs, and strict Rule 5 validation (`root !== null && errors.length === 0 && unresolved.length === 0`).
+2. **Zero Coordinates, Infinite Reflow:** Semantic layouts (`CenterStack`, `Split`, `BentoGrid`, `PosterGrid`, `CompareSplit`) driven by CSS Container Queries (`cqw` / `cqh`) automatically adapt one `.oui` script across `16:9`, `9:16`, and `1:1`.
+3. **100% Deterministic Motion & Velocity Blur:** Analytical harmonic springs, deterministic camera impact micro-shake, SVG directional velocity blur (`whip-left`, `whip-right`, `whip-up`), `flash-slam`, Rough.js SVG strokes, CSS 3D `wireframe-cube`, and `<video>` trims are computed purely from `t` — zero CSS `@keyframes`, zero `requestAnimationFrame` drift inside scenes.
+4. **Cinema PostFX & Zero-Disk CDP → FFmpeg Pipe:** Scene-wide `bloom`, RGB `chromatic` aberration, `grain`, `vignette`, and `letterbox` bars composited inside `<Stage />`. Headless Chromium seeks `?headless=1` via `window.__KINTAX_SEEK__(t)` and pipes MJPEG frames directly into FFmpeg `stdin` (`0 KB` temp PNGs) with mixed SFX, ducked BGM, and trimmed `VideoClip` audio/video.
 
 ---
 
-## OpenUI Lang v2.5 Example
+## OpenUI Lang Example
 
 ```oui
-root = Video(
-  aspect="16:9",
-  theme="katana-crimson",
-  fps=60,
-  postFx={ bloom: 0.45, grain: 0.14, vignette: 0.4, letterbox: true },
-  scenes=[s1, s2]
-)
+root = Video("16:9", "katana-crimson", [s1, s2], {
+  fps: 60,
+  bgm: "hyper-katana-drive",
+  postFx: { bloom: 0.45, grain: 0.14, vignette: 0.4, letterbox: true }
+})
 
-s1 = Scene(
-  duration=1.2s,
-  transition="cut",
-  sfx="sub-drop",
-  children=[
-    Camera(motion="whip-zoom", intensity=0.75, shakeAt=0.18s, shakeIntensity=0.6),
-    Backdrop(variant="perspective-grid"),
-    CenterStack(children=[
-      Badge("KINTAX V2.5", tone="accent", delay=0.05s),
-      KineticText("KATANA VELOCITY", variant="poster-slam", enter="stretch-x", viewfinder=true, bloom=true)
-    ])
-  ]
-)
+s1 = Scene(1.2, [
+  Camera("whip-zoom", 0.75, { shakeAt: 0.18, shakeIntensity: 0.6 }),
+  Backdrop("perspective-grid"),
+  CenterStack([eyebrow, hero])
+], { transition: "cut", sfx: "sub-drop" })
 
-s2 = Scene(
-  duration=2.0s,
-  transition="whip-left",
-  transitionDuration=240ms,
-  sfx="whoosh-tech",
-  children=[
-    Backdrop(variant="spotlight-sweep"),
-    NodeFlow(nodes=[{ label: "Agent", icon: "spark" }, { label: "MCP", icon: "zap" }, { label: "FFmpeg", icon: "layers" }], beamStyle="pulse")
-  ]
-)
+eyebrow = Badge("KINTAX V2.5", "accent", { delay: 0.05 })
+hero = KineticText("KATANA VELOCITY", "poster-slam", {
+  enter: "stretch-x",
+  viewfinder: true,
+  bloom: true
+})
+
+s2 = Scene(2.0, [
+  Backdrop("spotlight-sweep"),
+  pipeline
+], { transition: "whip-left", transitionDuration: 0.24, sfx: "whoosh-tech" })
+
+pipeline = NodeFlow([
+  { label: "Agent", icon: "spark" },
+  { label: "MCP", icon: "zap" },
+  { label: "FFmpeg", icon: "layers" }
+], { beamStyle: "pulse" })
 ```
 
 ---
@@ -75,8 +71,8 @@ Connect `kintax mcp` to **Antigravity (AGY)**, **Claude Code**, **Codex**, **Ope
 
 | MCP Tool | Purpose |
 | --- | --- |
-| `kintax_schema` | Compact (~750–950 tokens) OpenUI Lang v2.5 spec & 27-component cheat-sheet |
-| `kintax_validate` | Streaming-safe AST validation, coordinate checks, and timing diagnostics |
+| `kintax_schema` | Library-generated (`dist/system-prompt.txt`) OpenUI Lang spec & 27-component cheat-sheet |
+| `kintax_validate` | Rule 5 AST validation, coordinate checks, unresolved refs, and timing diagnostics |
 | `kintax_inspect` | Renders an 8-frame `4x2` Contact Sheet for autonomous visual QA |
 | `kintax_render` | Zero-disk Chromium CDP → FFmpeg 1080p MP4 export with SFX, BGM & voiceover |
 | `kintax_assets` | Queries 300+ SFX, 20+ BGM tracks & cutout photography from your audio manifest |
@@ -100,9 +96,9 @@ Connect `kintax mcp` to **Antigravity (AGY)**, **Claude Code**, **Codex**, **Ope
 ```sh
 npm install
 npm run dev     # Product site + Interactive Studio on http://localhost:3000
-npm test        # Run all 5 test suites (32 unit/compile/SSR tests)
+npm test        # Run all test suites (OpenUI Lang + Renderer + Presets + SSR)
 npm run lint    # tsc --noEmit
-npm run build   # Build production bundle -> dist/
+npm run build   # Build production bundle -> dist/ (also writes dist/system-prompt.txt)
 ```
 
 ---
@@ -113,6 +109,7 @@ npm run build   # Build production bundle -> dist/
 - [`V2_5_UPGRADE_MANIFEST.md`](./V2_5_UPGRADE_MANIFEST.md) — Surgical file manifest & Go CLI/MCP merge blueprint
 - [`CLI_MCP_CONTRACT.md`](./CLI_MCP_CONTRACT.md) — Chromium CDP + FFmpeg `image2pipe` & `adelay`/`amix` worker specification
 - [`SKILL.md`](./SKILL.md) — Agentic Motion Director profiles & self-QA rules
+- [`MERGE_NOTES.md`](./MERGE_NOTES.md) — Wave 1 (v2.5.1) handoff notes for Go CLI/MCP sync
 
 ---
 

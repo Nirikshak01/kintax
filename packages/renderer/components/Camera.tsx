@@ -45,42 +45,42 @@ export function computeCameraTransform(
   switch (node.motion) {
     case "push-in": {
       const from = node.zoomFrom ?? 1;
-      const to = node.zoomTo ?? 1 + 0.12 * intensity;
+      const to = node.zoomTo ?? 1 + 0.09 * intensity;
       scale = lerp(from, to, u);
       break;
     }
     case "pull-out": {
-      const from = node.zoomFrom ?? 1 + 0.12 * intensity;
+      const from = node.zoomFrom ?? 1 + 0.09 * intensity;
       const to = node.zoomTo ?? 1;
       scale = lerp(from, to, u);
       break;
     }
     case "pan-left": {
-      scale = lerp(node.zoomFrom ?? 1.07, node.zoomTo ?? 1.07, u);
-      tx = lerp(2.5 * intensity, -2.5 * intensity, u);
+      scale = lerp(node.zoomFrom ?? 1.04, node.zoomTo ?? 1.04, u);
+      tx = lerp(2.0 * intensity, -2.0 * intensity, u);
       break;
     }
     case "pan-right": {
-      scale = lerp(node.zoomFrom ?? 1.07, node.zoomTo ?? 1.07, u);
-      tx = lerp(-2.5 * intensity, 2.5 * intensity, u);
+      scale = lerp(node.zoomFrom ?? 1.04, node.zoomTo ?? 1.04, u);
+      tx = lerp(-2.0 * intensity, 2.0 * intensity, u);
       break;
     }
     case "ken-burns": {
-      const from = node.zoomFrom ?? 1.02;
-      const to = node.zoomTo ?? 1.12;
+      const from = node.zoomFrom ?? 1.0;
+      const to = node.zoomTo ?? 1 + 0.08 * intensity;
       scale = lerp(from, to, u);
-      tx = lerp(-2 * intensity, 2 * intensity, u);
-      ty = lerp(1.5 * intensity, -1.5 * intensity, u);
-      rot = lerp(-0.8 * intensity, 0.8 * intensity, u);
+      tx = lerp(-1.5 * intensity, 1.5 * intensity, u);
+      ty = lerp(1.2 * intensity, -1.2 * intensity, u);
+      rot = lerp(-0.6 * intensity, 0.6 * intensity, u);
       break;
     }
     case "tilt-drift": {
-      scale = lerp(node.zoomFrom ?? 1.04, node.zoomTo ?? 1.06, u);
-      rot = lerp(-1.8 * intensity, 1.8 * intensity, u);
+      scale = lerp(node.zoomFrom ?? 1.02, node.zoomTo ?? 1.04, u);
+      rot = lerp(-1.2 * intensity, 1.2 * intensity, u);
       break;
     }
     case "handheld": {
-      scale = lerp(node.zoomFrom ?? 1.03, node.zoomTo ?? 1.05, u);
+      scale = lerp(node.zoomFrom ?? 1.02, node.zoomTo ?? 1.04, u);
       tx = Math.sin(localT * 1.65) * 0.75 * intensity;
       ty = Math.cos(localT * 2.15) * 0.65 * intensity;
       rot = Math.sin(localT * 1.1) * 0.5 * intensity;

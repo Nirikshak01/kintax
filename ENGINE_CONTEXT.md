@@ -91,7 +91,7 @@ Authoritative technical blueprint derived directly from the repository source fi
 - `/packages/renderer/components/CodeBlock.tsx` — Exports `CodeBlockView`.
 - `/packages/renderer/components/SketchAnnotate.tsx` — Exports `SketchAnnotateView`, `buildSketchPaths`, `hashStringToSeed`.
 - `/packages/renderer/components/GlowOrb.tsx` — Exports `GlowOrbView`.
-- `/packages/renderer/components/CursorClick.tsx` — Exports `CursorClickView`, `computeCursorClickState`, `CursorClickState`.
+- `/packages/renderer/components/CursorClick.tsx` — Exports `CursorClickView`, `computeCursorClickState`, `computeTargetAnchorPct`, `computeTargetClickPressScale`, `CursorClickState`, `RectLike`, `StagePointPct`.
 - `/packages/renderer/components/NodeFlow.tsx` — Exports `NodeFlowView`, `computeNodeFlowState`, `NodeFlowState`.
 - `/packages/renderer/components/TimelineUI.tsx` — Exports `TimelineUIView`, `computeTimelinePlayhead`.
 - `/packages/renderer/components/VectorStage.tsx` — Exports `VectorStageView`, `computeVectorStageMetrics`, `VectorStageMetrics` (`starburst`, `radar`, `bezier-editor`, `wireframe-cube`, `orbit-rings`, `wave-ribbon`).
@@ -139,7 +139,7 @@ Authoritative technical blueprint derived directly from the repository source fi
 1–20 (v2 Core): `Video`, `Scene`, `Camera` (`+whip-zoom`, `shakeAt`, `shakeIntensity`, `shakeDuration`), `Backdrop` (`+perspective-grid`, `bokeh-particles`, `spotlight-sweep`, `flash-strobe`), `CenterStack`, `Split`, `BentoGrid`, `PosterGrid`, `KineticText` (`+poster-slam`, `outline-stroke`, `viewfinder`, `bloom`), `Badge`, `Ticker`, `SubtitleTrack`, `MediaCutout`, `MetricCounter`, `Chart`, `DeviceFrame`, `CodeBlock`, `SketchAnnotate`, `GlowOrb`, `VideoClip`.
 
 21–27 (v2.5 Studio Motion Components):
-- `CursorClick(from: SemanticPoint, to: SemanticPoint, clickAt: duration, style: "pointer"|"crosshair"|"dot", label?, rippleColor?)`
+- `CursorClick(target?: string, clickAt?: number, label?: string, opts?: { from?: SemanticPoint, to?: SemanticPoint, style?: "pointer"|"crosshair"|"dot", rippleColor?, ... })`
 - `NodeFlow(nodes: [{id?, label, sublabel?, icon?, tone?}], direction: "horizontal"|"vertical", beamStyle: "solid"|"dashed"|"pulse", activeIndex: number)`
 - `TimelineUI(tracks: [{label, start, end, color?, keyframes}], playheadSpeed: number, title?)`
 - `VectorStage(preset: "starburst"|"radar"|"bezier-editor"|"wireframe-cube"|"orbit-rings"|"wave-ribbon", color?, secondaryColor?, speed, label?, intensity)`
@@ -162,10 +162,13 @@ window.__KINTAX_LOAD__(
 window.__KINTAX_SEEK__(timeInSeconds: number): Promise<number>
 
 window.__KINTAX_META__(): KintaxStageMeta
+
+window.__KINTAX_AUDIT__(): KintaxAuditResult
 ```
 
 - `getAspectDimensions`: `"16:9"` → `1920×1080`, `"9:16"` → `1080×1920`, `"1:1"` → `1080×1080`.
-- `window.__KINTAX_SEEK__` calls React `flushSync`, updates `VideoClip` frames synchronously via `useLayoutEffect`, and awaits `waitForStageMediaReady(2500)` (`document.fonts.ready` + `<img>` decode + `<video>` readyState).
+- `window.__KINTAX_SEEK__` calls React `flushSync`, updates `VideoClip` frames synchronously via `useLayoutEffect`, and awaits `waitForStageMediaReady(2500)` (`document.fonts.ready` + `<img>` decode + `<video>` readyState) plus post-layout `requestAnimationFrame` frames.
+- `window.__KINTAX_AUDIT__()` inspects the active `sole` scene for text clipping, safe-area violations (`6%`), pairwise text overlaps, and bottom `14%` caption-zone overlaps (ignoring parent/child pairs, `data-audit-ignore="true"` elements, cursors, SketchAnnotate strokes, decorative layers, and active transition frames).
 
 ---
 
@@ -173,7 +176,7 @@ window.__KINTAX_META__(): KintaxStageMeta
 
 ```bash
 npm install
-npm test        # runs all 5 node:test suites via tsx (32 tests)
+npm test        # runs all 6 node:test suites via tsx (43 tests)
 npm run lint    # tsc --noEmit
 npm run build   # Vite build -> dist/ (with _redirects & dist/src/assets/)
 ```

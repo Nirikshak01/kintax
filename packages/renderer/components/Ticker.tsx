@@ -5,10 +5,15 @@ import { enterStyleToCss, getEnterStyle } from "../core/physics";
 import { useSceneTime } from "./context";
 
 export const TickerView: React.FC<{ node: TickerNode }> = ({ node }) => {
-  const { localT, parentDelay } = useSceneTime();
-  const effectiveDelay = parentDelay + node.delay;
+  const { localT, parentDelay, inGrid } = useSceneTime();
+  const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
-    getEnterStyle(node.enter, localT, effectiveDelay, node.duration)
+    getEnterStyle(
+      inGrid ? "none" : node.enter,
+      localT,
+      effectiveDelay,
+      Math.min(node.duration, 0.45)
+    )
   );
 
   // Seamless dual-track marquee strictly computed from (t * speed) % 50%
@@ -20,7 +25,8 @@ export const TickerView: React.FC<{ node: TickerNode }> = ({ node }) => {
 
   const wrapperStyle: CSSProperties = {
     width: "100%",
-    maxWidth: "94cqw",
+    maxWidth: "min(80cqw, 100%)",
+    margin: "0 auto",
     overflow: "hidden",
     backgroundColor: isRibbon
       ? "var(--kx-accent)"

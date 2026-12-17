@@ -15,13 +15,19 @@ export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
     sceneStartTime,
     sceneDuration,
     hasSubtitles,
+    inGrid,
     assets,
     aspect,
   } = useSceneTime();
 
-  const effectiveDelay = parentDelay + node.delay;
+  const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
-    getEnterStyle(node.enter, localT, effectiveDelay, node.duration)
+    getEnterStyle(
+      inGrid ? "none" : node.enter,
+      localT,
+      effectiveDelay,
+      Math.min(node.duration, 0.45)
+    )
   );
 
   const resolvedSrc =
@@ -38,6 +44,8 @@ export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
   const isPhone = node.device === "phone" || node.device === "watch";
   const isTerminal = node.device === "terminal";
   const isDarkDevice = isTerminal || node.deviceTheme === "dark";
+  const hasImage = Boolean(resolvedSrc && !imgFailed);
+  const hasChildren = !hasImage && node.children.length > 0;
 
   // Subtle deterministic 3D tilt driven by localT
   const rotY = Math.sin(localT * 1.1) * 4.5;
@@ -59,13 +67,14 @@ export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
   const frameStyle: CSSProperties = {
     width: isPhone
       ? isPortrait
-        ? "min(52cqw, 100%)"
-        : "min(25cqw, 100%)"
+        ? "min(64cqw, 100%)"
+        : "min(34cqw, 100%)"
       : isPortrait
-        ? "min(88cqw, 100%)"
-        : "min(62cqw, 100%)",
-    aspectRatio: isPhone ? "9 / 17" : "16 / 10",
-    maxHeight: isPortrait ? "42cqh" : "64cqh",
+        ? "min(84cqw, 100%)"
+        : "min(86cqw, 100%)",
+    maxWidth: "100%",
+    aspectRatio: hasChildren ? undefined : isPhone ? "9 / 17" : "16 / 10",
+    maxHeight: isPortrait ? "64cqh" : "74cqh",
     margin: "0 auto",
     position: "relative",
     display: "flex",
@@ -93,6 +102,7 @@ export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
     <div
       data-component="DeviceFrame"
       data-device={node.device}
+      data-sized-to-content={hasChildren ? "true" : "false"}
       style={frameStyle}
     >
       {/* Specular top glass highlight */}
@@ -115,7 +125,7 @@ export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
             display: "flex",
             justifyContent: "center",
             alignItems: "center",
-            padding: "clamp(1.5px, 0.9cqmin, 12px) 0 clamp(1px, 0.5cqmin, 8px)",
+            padding: "clamp(1.5px, 1.1cqmin, 14px) 0 clamp(1px, 0.7cqmin, 10px)",
             backgroundColor: bgScreen,
             flexShrink: 0,
           }}
@@ -134,34 +144,34 @@ export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "clamp(2px, 1.2cqmin, 14px)",
-            padding: "clamp(2px, 1cqmin, 14px) clamp(3px, 1.6cqmin, 20px)",
+            gap: "clamp(2px, 1.4cqmin, 18px)",
+            padding: "clamp(2px, 1.2cqmin, 16px) clamp(3px, 1.8cqmin, 24px)",
             backgroundColor: chromeBg,
             borderBottom: `1px solid ${chromeBorder}`,
             flexShrink: 0,
           }}
         >
-          <div style={{ display: "flex", gap: "clamp(1px, 0.5cqmin, 7px)" }}>
+          <div style={{ display: "flex", gap: "clamp(1.5px, 0.65cqmin, 9px)" }}>
             <span
               style={{
-                width: "clamp(1.5px, 0.8cqmin, 11px)",
-                height: "clamp(1.5px, 0.8cqmin, 11px)",
+                width: "clamp(2px, 1.1cqmin, 14px)",
+                height: "clamp(2px, 1.1cqmin, 14px)",
                 borderRadius: "999px",
                 backgroundColor: "#FF5F56",
               }}
             />
             <span
               style={{
-                width: "clamp(1.5px, 0.8cqmin, 11px)",
-                height: "clamp(1.5px, 0.8cqmin, 11px)",
+                width: "clamp(2px, 1.1cqmin, 14px)",
+                height: "clamp(2px, 1.1cqmin, 14px)",
                 borderRadius: "999px",
                 backgroundColor: "#FFBD2E",
               }}
             />
             <span
               style={{
-                width: "clamp(1.5px, 0.8cqmin, 11px)",
-                height: "clamp(1.5px, 0.8cqmin, 11px)",
+                width: "clamp(2px, 1.1cqmin, 14px)",
+                height: "clamp(2px, 1.1cqmin, 14px)",
                 borderRadius: "999px",
                 backgroundColor: "#27C93F",
               }}
@@ -173,9 +183,9 @@ export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
               flex: 1,
               textAlign: "center",
               fontFamily: "var(--kx-font-mono)",
-              fontSize: "clamp(2px, 1.1cqmin, 15px)",
+              fontSize: "var(--kx-text-caption)",
               color: textColor,
-              opacity: 0.72,
+              opacity: 0.8,
               whiteSpace: "nowrap",
               overflow: "hidden",
               textOverflow: "ellipsis",
@@ -189,18 +199,18 @@ export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
       {/* Viewport */}
       <div
         style={{
-          flex: 1,
+          flex: hasChildren ? undefined : 1,
           position: "relative",
           overflow: "hidden",
           display: "flex",
           flexDirection: "column",
           justifyContent: "center",
           alignItems: "center",
-          padding: resolvedSrc ? 0 : "var(--kx-pad-sm)",
+          padding: hasImage ? 0 : "var(--kx-gap-sm)",
           color: textColor,
         }}
       >
-        {resolvedSrc && !imgFailed ? (
+        {hasImage ? (
           <img
             src={resolvedSrc}
             alt={node.title ?? node.query ?? "Device preview"}
@@ -224,6 +234,7 @@ export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
               sceneDuration,
               hasSubtitles,
               parentDelay: effectiveDelay,
+              inGrid: false,
             }}
           >
             <div
@@ -243,7 +254,7 @@ export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
             style={{
               fontFamily: "var(--kx-font-mono)",
               fontSize: "var(--kx-text-caption)",
-              opacity: 0.7,
+              opacity: 0.8,
               textAlign: "center",
             }}
           >

@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
+import {getOpenUISystemPrompt} from './packages/lang/prompt';
 
 export default defineConfig(() => {
   return {
@@ -24,6 +25,13 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+          if (fs.existsSync(distDir)) {
+            fs.writeFileSync(
+              path.join(distDir, 'system-prompt.txt'),
+              getOpenUISystemPrompt(),
+              'utf8'
+            );
           }
         },
       },

@@ -1,0 +1,900 @@
+import {
+  createLibrary,
+  defineComponent,
+  tagSchemaId,
+  type ComponentGroup,
+  type Library,
+} from "@openuidev/lang-core";
+import { z } from "zod";
+import {
+  SUPPORTED_COMPONENTS,
+  VALID_ASPECT_RATIOS,
+  VALID_ENTER_ANIMS,
+  VALID_SEMANTIC_POINTS,
+  VALID_THEMES,
+  VALID_TRANSITIONS,
+} from "./types";
+
+/* ============================================================================
+ * Shared Enums & Value Schemas (Tagged for Compact Signatures & JSON Schema)
+ * ========================================================================== */
+
+export const AspectRatioSchema = z.enum(
+  VALID_ASPECT_RATIOS as unknown as [string, ...string[]]
+);
+tagSchemaId(AspectRatioSchema, "AspectRatio");
+
+export const ThemeNameSchema = z.enum(
+  VALID_THEMES as unknown as [string, ...string[]]
+);
+tagSchemaId(ThemeNameSchema, "ThemeName");
+
+export const TransitionTypeSchema = z.enum(
+  VALID_TRANSITIONS as unknown as [string, ...string[]]
+);
+tagSchemaId(TransitionTypeSchema, "TransitionType");
+
+export const EnterAnimSchema = z.enum(
+  VALID_ENTER_ANIMS as unknown as [string, ...string[]]
+);
+tagSchemaId(EnterAnimSchema, "EnterAnim");
+
+export const SpacingTokenSchema = z.enum(["none", "xs", "sm", "md", "lg", "xl"]);
+tagSchemaId(SpacingTokenSchema, "Spacing");
+
+export const SemanticPointSchema = z.enum(
+  VALID_SEMANTIC_POINTS as unknown as [string, ...string[]]
+);
+tagSchemaId(SemanticPointSchema, "SemanticPoint");
+
+export const BackdropVariantSchema = z.enum([
+  "solid",
+  "grid",
+  "swiss-grid",
+  "dots",
+  "dot-grid",
+  "gradient",
+  "halftone",
+  "noise",
+  "paper-grain",
+  "aurora",
+  "mesh-glow",
+  "radial-spot",
+  "scanlines",
+  "paper",
+  "image",
+  "perspective-grid",
+  "bokeh-particles",
+  "spotlight-sweep",
+  "flash-strobe",
+]);
+tagSchemaId(BackdropVariantSchema, "BackdropVariant");
+
+export const KineticVariantSchema = z.enum([
+  "hero",
+  "title",
+  "headline",
+  "subtitle",
+  "subhead",
+  "body",
+  "caption",
+  "eyebrow",
+  "quote",
+  "mono",
+  "poster-slam",
+  "outline-stroke",
+]);
+tagSchemaId(KineticVariantSchema, "KineticVariant");
+
+export const PostFxSchema = z.object({
+  bloom: z.number().optional(),
+  chromatic: z.number().optional(),
+  grain: z.number().optional(),
+  vignette: z.number().optional(),
+  letterbox: z.boolean().optional(),
+});
+tagSchemaId(PostFxSchema, "PostFxConfig");
+
+export const SubtitleCueSchema = z.object({
+  text: z.string(),
+  start: z.number().optional(),
+  end: z.number().optional(),
+  highlight: z.string().optional(),
+});
+tagSchemaId(SubtitleCueSchema, "SubtitleCue");
+
+export const ChartDatumSchema = z.object({
+  label: z.string(),
+  value: z.number(),
+  color: z.string().optional(),
+});
+tagSchemaId(ChartDatumSchema, "ChartDatum");
+
+export const NodeFlowItemSchema = z.object({
+  id: z.string().optional(),
+  label: z.string(),
+  sublabel: z.string().optional(),
+  icon: z.string().optional(),
+  tone: z.string().optional(),
+});
+tagSchemaId(NodeFlowItemSchema, "NodeFlowItem");
+
+export const TimelineTrackItemSchema = z.object({
+  label: z.string(),
+  start: z.number().optional(),
+  end: z.number().optional(),
+  color: z.string().optional(),
+  keyframes: z.array(z.number()).optional(),
+});
+tagSchemaId(TimelineTrackItemSchema, "TimelineTrackItem");
+
+const baseAnimOptFields = {
+  delay: z.number().optional(),
+  duration: z.number().optional(),
+  enter: EnterAnimSchema.optional(),
+  sfx: z.string().optional(),
+  sfxVolume: z.number().optional(),
+  sfxAt: z.number().optional(),
+};
+
+/* ============================================================================
+ * 1. Leaf Components (Defined First)
+ * ========================================================================== */
+
+export const CameraDef = defineComponent({
+  name: "Camera",
+  description: "Scene-level deterministic motion, rack-focus blur, and impact shake.",
+  props: z.object({
+    motion: z
+      .enum([
+        "static",
+        "push-in",
+        "pull-out",
+        "pan-left",
+        "pan-right",
+        "handheld",
+        "ken-burns",
+        "tilt-drift",
+        "whip-zoom",
+      ])
+      .optional(),
+    intensity: z.number().optional(),
+    opts: z
+      .object({
+        zoomFrom: z.number().optional(),
+        zoomTo: z.number().optional(),
+        panX: z.number().optional(),
+        panY: z.number().optional(),
+        tiltDeg: z.number().optional(),
+        rackBlurFrom: z.number().optional(),
+        rackBlurTo: z.number().optional(),
+        shakeAt: z.number().optional(),
+        shakeIntensity: z.number().optional(),
+        shakeDuration: z.number().optional(),
+        ease: z.enum(["linear", "ease-in-out", "spring", "cubic"]).optional(),
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const BackdropDef = defineComponent({
+  name: "Backdrop",
+  description: "Scene surface background texture, grid, perspective, bokeh, or strobe.",
+  props: z.object({
+    variant: BackdropVariantSchema.optional(),
+    opts: z
+      .object({
+        color: z.string().optional(),
+        accent: z.string().optional(),
+        patternOpacity: z.number().optional(),
+        query: z.string().optional(),
+        src: z.string().optional(),
+        blur: z.number().optional(),
+        vignette: z.boolean().optional(),
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const GlowOrbDef = defineComponent({
+  name: "GlowOrb",
+  description: "Ambient radial color glow behind foreground layouts.",
+  props: z.object({
+    color: z.string().optional(),
+    placement: z
+      .enum(["center", "top-left", "top-right", "bottom-left", "bottom-right"])
+      .optional(),
+    opts: z
+      .object({
+        secondaryColor: z.string().optional(),
+        intensity: z.number().optional(),
+        size: z.enum(["sm", "md", "lg", "xl"]).optional(),
+        pulse: z.boolean().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const KineticTextDef = defineComponent({
+  name: "KineticText",
+  description: "Word/char-staggered display or editorial typography with highlight.",
+  props: z.object({
+    text: z.string(),
+    variant: KineticVariantSchema.optional(),
+    opts: z
+      .object({
+        align: z.enum(["left", "center", "right"]).optional(),
+        highlight: z.string().optional(),
+        highlightStyle: z
+          .enum(["marker", "underline", "pill", "accent", "glow"])
+          .optional(),
+        stagger: z.enum(["word", "char", "line", "none"]).optional(),
+        emphasis: z.enum(["normal", "bold", "italic", "uppercase"]).optional(),
+        color: z.string().optional(),
+        viewfinder: z.boolean().optional(),
+        bloom: z.boolean().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const BadgeDef = defineComponent({
+  name: "Badge",
+  description: "Compact status pill, eyebrow tag, or callout chip.",
+  props: z.object({
+    text: z.string(),
+    tone: z
+      .enum(["accent", "neutral", "success", "warning", "danger", "outline"])
+      .optional(),
+    opts: z
+      .object({
+        icon: z.string().optional(),
+        pulse: z.boolean().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const TickerDef = defineComponent({
+  name: "Ticker",
+  description: "Infinite deterministic horizontal marquee bar or ribbon.",
+  props: z.object({
+    items: z.array(z.string()),
+    variant: z.enum(["bar", "ribbon", "minimal"]).optional(),
+    opts: z
+      .object({
+        speed: z.number().optional(),
+        direction: z.enum(["left", "right"]).optional(),
+        separator: z.string().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const SubtitleTrackDef = defineComponent({
+  name: "SubtitleTrack",
+  description: "Time-synced captions or karaoke cues (times in seconds).",
+  props: z.object({
+    cues: z.array(z.union([z.string(), SubtitleCueSchema])),
+    style: z.enum(["karaoke", "minimal", "pill", "editorial"]).optional(),
+    opts: z
+      .object({
+        position: z.enum(["bottom", "top", "center"]).optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const MediaCutoutDef = defineComponent({
+  name: "MediaCutout",
+  description: "Photogenic image frame/cutout resolved via asset search query or src.",
+  props: z.object({
+    query: z.string().optional(),
+    shape: z
+      .enum([
+        "rounded",
+        "circle",
+        "pill",
+        "cutout",
+        "polaroid",
+        "arch",
+        "card",
+        "full-bleed",
+        "none",
+      ])
+      .optional(),
+    opts: z
+      .object({
+        src: z.string().optional(),
+        assetId: z.string().optional(),
+        alt: z.string().optional(),
+        frame: z.enum(["none", "shadow", "border", "glass", "sticker"]).optional(),
+        fit: z.enum(["cover", "contain"]).optional(),
+        float: z.boolean().optional(),
+        tilt: z.number().optional(),
+        kenBurns: z.boolean().optional(),
+        blurFrom: z.number().optional(),
+        blurTo: z.number().optional(),
+        caption: z.string().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const VideoClipDef = defineComponent({
+  name: "VideoClip",
+  description: "Deterministic trimmed B-roll or demo video surface.",
+  props: z.object({
+    src: z.string(),
+    opts: z
+      .object({
+        trimStart: z.number().optional(),
+        fit: z.enum(["cover", "contain"]).optional(),
+        muted: z.boolean().optional(),
+        blur: z.number().optional(),
+        dim: z.number().optional(),
+        rounded: z.boolean().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const MetricCounterDef = defineComponent({
+  name: "MetricCounter",
+  description: "Spring-animated KPI number counter with optional trend badge.",
+  props: z.object({
+    to: z.number(),
+    label: z.string().optional(),
+    opts: z
+      .object({
+        from: z.number().optional(),
+        prefix: z.string().optional(),
+        suffix: z.string().optional(),
+        decimals: z.number().optional(),
+        trend: z.string().optional(),
+        trendTone: z.enum(["up", "down", "neutral"]).optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const ChartDef = defineComponent({
+  name: "Chart",
+  description: "Animated SVG data visualization (bar, line, area, donut, ring, spark).",
+  props: z.object({
+    type: z.enum(["bar", "line", "area", "donut", "ring", "spark"]),
+    data: z.array(
+      z.union([
+        z.number(),
+        z.array(z.union([z.string(), z.number()])),
+        ChartDatumSchema,
+      ])
+    ),
+    opts: z
+      .object({
+        title: z.string().optional(),
+        showValues: z.boolean().optional(),
+        showGrid: z.boolean().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const CodeBlockDef = defineComponent({
+  name: "CodeBlock",
+  description: "Syntax-colored code card with optional deterministic typing and line highlights.",
+  props: z.object({
+    code: z.string(),
+    language: z.string().optional(),
+    opts: z
+      .object({
+        filename: z.string().optional(),
+        highlightLines: z.array(z.number()).optional(),
+        typing: z.boolean().optional(),
+        showLineNumbers: z.boolean().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const CursorClickDef = defineComponent({
+  name: "CursorClick",
+  description:
+    "Curved Bezier pointer travel hitting a target statement ID in the same scene + click dip, ripples, and post-click label.",
+  props: z.object({
+    target: z.string().optional(),
+    clickAt: z.number().optional(),
+    label: z.string().optional(),
+    opts: z
+      .object({
+        from: SemanticPointSchema.optional(),
+        to: SemanticPointSchema.optional(),
+        style: z.enum(["pointer", "crosshair", "dot"]).optional(),
+        rippleColor: z.string().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const NodeFlowDef = defineComponent({
+  name: "NodeFlow",
+  description: "Connected pipeline workflow cards with animated SVG pulse beams.",
+  props: z.object({
+    nodes: z.array(z.union([z.string(), NodeFlowItemSchema])),
+    opts: z
+      .object({
+        direction: z.enum(["horizontal", "vertical"]).optional(),
+        beamStyle: z.enum(["solid", "dashed", "pulse"]).optional(),
+        activeIndex: z.number().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const TimelineUIDef = defineComponent({
+  name: "TimelineUI",
+  description: "Studio NLE multi-track keyframe timeline widget with moving playhead.",
+  props: z.object({
+    tracks: z.array(TimelineTrackItemSchema),
+    title: z.string().optional(),
+    opts: z
+      .object({
+        playheadSpeed: z.number().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const VectorStageDef = defineComponent({
+  name: "VectorStage",
+  description: "SVG/CSS-3D motion centerpiece (bezier-editor, wireframe-cube, starburst, radar, orbit-rings, wave-ribbon).",
+  props: z.object({
+    preset: z.enum([
+      "starburst",
+      "radar",
+      "bezier-editor",
+      "wireframe-cube",
+      "orbit-rings",
+      "wave-ribbon",
+    ]),
+    label: z.string().optional(),
+    opts: z
+      .object({
+        color: z.string().optional(),
+        secondaryColor: z.string().optional(),
+        speed: z.number().optional(),
+        intensity: z.number().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const AudioWaveDef = defineComponent({
+  name: "AudioWave",
+  description: "Deterministic harmonic equalizer bars, oscilloscope, or radial wave.",
+  props: z.object({
+    style: z.enum(["bars", "oscilloscope", "radial"]).optional(),
+    label: z.string().optional(),
+    opts: z
+      .object({
+        bars: z.number().optional(),
+        intensity: z.number().optional(),
+        color: z.string().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const ChatBubbleDef = defineComponent({
+  name: "ChatBubble",
+  description: "AI prompt-to-reply conversation card with typing reveal.",
+  props: z.object({
+    prompt: z.string(),
+    reply: z.string().optional(),
+    opts: z
+      .object({
+        sender: z.string().optional(),
+        assistant: z.string().optional(),
+        typing: z.boolean().optional(),
+        theme: z.enum(["dark", "light"]).optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+/* ============================================================================
+ * 2. Layout & Wrapper Components (Recursive Content Child Union)
+ * ========================================================================== */
+
+export const ContentChildSchema: z.ZodTypeAny = z.lazy(() =>
+  z.union([
+    GlowOrbDef.ref,
+    KineticTextDef.ref,
+    BadgeDef.ref,
+    TickerDef.ref,
+    MediaCutoutDef.ref,
+    VideoClipDef.ref,
+    MetricCounterDef.ref,
+    ChartDef.ref,
+    CodeBlockDef.ref,
+    CursorClickDef.ref,
+    NodeFlowDef.ref,
+    TimelineUIDef.ref,
+    VectorStageDef.ref,
+    AudioWaveDef.ref,
+    ChatBubbleDef.ref,
+    SketchAnnotateDef.ref,
+    DeviceFrameDef.ref,
+    CenterStackDef.ref,
+    BentoGridDef.ref,
+    PosterGridDef.ref,
+    SplitDef.ref,
+    CompareSplitDef.ref,
+  ])
+);
+tagSchemaId(ContentChildSchema, "ContentNode");
+
+export const SketchAnnotateDef = defineComponent({
+  name: "SketchAnnotate",
+  description: "Rough.js hand-drawn stroke overlay (underline, circle, box, squiggle, etc.) wrapping child content.",
+  props: z.object({
+    shape: z.enum([
+      "underline",
+      "circle",
+      "box",
+      "arrow",
+      "squiggle",
+      "highlight",
+      "bracket",
+      "strike",
+    ]),
+    children: z.array(ContentChildSchema),
+    opts: z
+      .object({
+        label: z.string().optional(),
+        color: z.string().optional(),
+        strokeWidth: z.number().optional(),
+        roughness: z.number().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const DeviceFrameDef = defineComponent({
+  name: "DeviceFrame",
+  description: "Phone, browser, terminal, laptop, tablet, or watch bezel framing children or an image.",
+  props: z.object({
+    device: z.enum(["phone", "laptop", "browser", "terminal", "tablet", "watch"]),
+    children: z.array(ContentChildSchema).optional(),
+    opts: z
+      .object({
+        title: z.string().optional(),
+        url: z.string().optional(),
+        query: z.string().optional(),
+        src: z.string().optional(),
+        theme: z.enum(["dark", "light"]).optional(),
+        scrollSpeed: z.number().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const CenterStackDef = defineComponent({
+  name: "CenterStack",
+  description: "Centered vertical stack layout.",
+  props: z.object({
+    children: z.array(ContentChildSchema),
+    opts: z
+      .object({
+        gap: SpacingTokenSchema.optional(),
+        align: z.enum(["start", "center", "end"]).optional(),
+        maxWidth: z.enum(["sm", "md", "lg", "full"]).optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const BentoGridDef = defineComponent({
+  name: "BentoGrid",
+  description: "Responsive multi-column bento card grid with staggered child reveals.",
+  props: z.object({
+    children: z.array(ContentChildSchema),
+    columns: z.number().optional(),
+    opts: z
+      .object({
+        gap: SpacingTokenSchema.optional(),
+        stagger: z.number().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const PosterGridDef = defineComponent({
+  name: "PosterGrid",
+  description: "Editorial poster grid with optional card tilt and staggered reveals.",
+  props: z.object({
+    children: z.array(ContentChildSchema),
+    columns: z.number().optional(),
+    opts: z
+      .object({
+        gap: SpacingTokenSchema.optional(),
+        tilt: z.number().optional(),
+        stagger: z.number().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const SplitDef = defineComponent({
+  name: "Split",
+  description: "Two-slot split layout (left, right) that auto-stacks cleanly in 9:16 portrait.",
+  props: z.object({
+    left: z.array(ContentChildSchema),
+    right: z.array(ContentChildSchema),
+    opts: z
+      .object({
+        ratio: z.enum(["50-50", "60-40", "40-60", "70-30", "30-70"]).optional(),
+        direction: z.enum(["auto", "horizontal", "vertical"]).optional(),
+        gap: SpacingTokenSchema.optional(),
+        align: z.enum(["start", "center", "end", "stretch"]).optional(),
+        reverseOnPortrait: z.boolean().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const CompareSplitDef = defineComponent({
+  name: "CompareSplit",
+  description: "Animated before/after slider comparison split.",
+  props: z.object({
+    left: z.array(ContentChildSchema),
+    right: z.array(ContentChildSchema),
+    opts: z
+      .object({
+        leftLabel: z.string().optional(),
+        rightLabel: z.string().optional(),
+        sweepFrom: z.number().optional(),
+        sweepTo: z.number().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+/* ============================================================================
+ * 3. Scene & Root Video
+ * ========================================================================== */
+
+export const SceneChildSchema: z.ZodTypeAny = z.lazy(() =>
+  z.union([
+    CameraDef.ref,
+    BackdropDef.ref,
+    SubtitleTrackDef.ref,
+    GlowOrbDef.ref,
+    KineticTextDef.ref,
+    BadgeDef.ref,
+    TickerDef.ref,
+    MediaCutoutDef.ref,
+    VideoClipDef.ref,
+    MetricCounterDef.ref,
+    ChartDef.ref,
+    CodeBlockDef.ref,
+    CursorClickDef.ref,
+    NodeFlowDef.ref,
+    TimelineUIDef.ref,
+    VectorStageDef.ref,
+    AudioWaveDef.ref,
+    ChatBubbleDef.ref,
+    SketchAnnotateDef.ref,
+    DeviceFrameDef.ref,
+    CenterStackDef.ref,
+    BentoGridDef.ref,
+    PosterGridDef.ref,
+    SplitDef.ref,
+    CompareSplitDef.ref,
+  ])
+);
+tagSchemaId(SceneChildSchema, "SceneChild");
+
+export const SceneDef = defineComponent({
+  name: "Scene",
+  description:
+    "Timed motion scene (duration in plain seconds >= 0.35, children, opts; non-cut transitions 0.25-0.45s).",
+  props: z.object({
+    duration: z.number(),
+    children: z.array(SceneChildSchema),
+    opts: z
+      .object({
+        transition: TransitionTypeSchema.optional(),
+        transitionDuration: z.number().optional(),
+        padding: z.enum(["none", "sm", "md", "lg"]).optional(),
+        flashColor: z.string().optional(),
+        sfx: z.string().optional(),
+        sfxVolume: z.number().optional(),
+        sfxDelay: z.number().optional(),
+        camera: z.optional(CameraDef.ref),
+        backdrop: z.optional(BackdropDef.ref),
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const VideoDef = defineComponent({
+  name: "Video",
+  description: "Root video container controlling aspect ratio, curated theme, and scene order.",
+  props: z.object({
+    aspect: AspectRatioSchema.optional(),
+    theme: ThemeNameSchema.optional(),
+    scenes: z.array(SceneDef.ref),
+    opts: z
+      .object({
+        fps: z.number().optional(),
+        title: z.string().optional(),
+        bgm: z.string().optional(),
+        bgmVolume: z.number().optional(),
+        postFx: PostFxSchema.optional(),
+        subtitles: z.optional(SubtitleTrackDef.ref),
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+const COMPONENT_GROUPS: ComponentGroup[] = [
+  {
+    name: "Root & Scene",
+    components: ["Video", "Scene", "SubtitleTrack"],
+    notes: [
+      `AspectRatio: ${VALID_ASPECT_RATIOS.join(" | ")}`,
+      `ThemeName: ${VALID_THEMES.join(" | ")}`,
+      `TransitionType: ${VALID_TRANSITIONS.join(" | ")}`,
+      `EnterAnim (opts.enter): ${VALID_ENTER_ANIMS.join(" | ")}`,
+      `PostFxConfig: { bloom?, chromatic?, grain?, vignette?, letterbox? }`,
+      `SubtitleCue: { text, start?, end?, highlight? }`,
+    ],
+  },
+  {
+    name: "Optics & Atmosphere",
+    components: ["Camera", "Backdrop", "GlowOrb"],
+    notes: [
+      `BackdropVariant: solid | grid | swiss-grid | dots | dot-grid | gradient | halftone | noise | paper-grain | aurora | mesh-glow | radial-spot | scanlines | paper | image | perspective-grid | bokeh-particles | spotlight-sweep | flash-strobe`,
+    ],
+  },
+  {
+    name: "Layouts",
+    components: [
+      "CenterStack",
+      "Split",
+      "BentoGrid",
+      "PosterGrid",
+      "CompareSplit",
+      "DeviceFrame",
+      "SketchAnnotate",
+    ],
+  },
+  {
+    name: "Typography & Data",
+    components: [
+      "KineticText",
+      "Badge",
+      "Ticker",
+      "MetricCounter",
+      "Chart",
+      "CodeBlock",
+    ],
+    notes: [
+      `KineticVariant: hero | title | headline | subtitle | subhead | body | caption | eyebrow | quote | mono | poster-slam | outline-stroke`,
+      `ChartDatum: { label, value, color? }`,
+    ],
+  },
+  {
+    name: "Media & Motion Modules",
+    components: [
+      "MediaCutout",
+      "VideoClip",
+      "CursorClick",
+      "NodeFlow",
+      "TimelineUI",
+      "VectorStage",
+      "AudioWave",
+      "ChatBubble",
+    ],
+    notes: [
+      `SemanticPoint: ${VALID_SEMANTIC_POINTS.join(" | ")}`,
+      `NodeFlowItem: { id?, label, sublabel?, icon?, tone? }`,
+      `TimelineTrackItem: { label, start?, end?, color?, keyframes? }`,
+    ],
+  },
+];
+
+export const kintaxLibrary: Library = createLibrary({
+  root: "Video",
+  components: [
+    // Leaves
+    CameraDef,
+    BackdropDef,
+    GlowOrbDef,
+    KineticTextDef,
+    BadgeDef,
+    TickerDef,
+    SubtitleTrackDef,
+    MediaCutoutDef,
+    VideoClipDef,
+    MetricCounterDef,
+    ChartDef,
+    CodeBlockDef,
+    CursorClickDef,
+    NodeFlowDef,
+    TimelineUIDef,
+    VectorStageDef,
+    AudioWaveDef,
+    ChatBubbleDef,
+    // Layouts & Wrappers
+    SketchAnnotateDef,
+    DeviceFrameDef,
+    CenterStackDef,
+    BentoGridDef,
+    PosterGridDef,
+    SplitDef,
+    CompareSplitDef,
+    // Scene & Root
+    SceneDef,
+    VideoDef,
+  ],
+  componentGroups: COMPONENT_GROUPS,
+});
+
+// Sanity assertion that library matches all 27 SUPPORTED_COMPONENTS
+for (const name of SUPPORTED_COMPONENTS) {
+  if (!kintaxLibrary.components[name]) {
+    throw new Error(`kintaxLibrary missing component: ${name}`);
+  }
+}

@@ -29,9 +29,14 @@ export const CompareSplitView: React.FC<{ node: CompareSplitNode }> = ({
   node,
 }) => {
   const sceneCtx = useSceneTime();
-  const effectiveDelay = sceneCtx.parentDelay + node.delay;
+  const effectiveDelay = sceneCtx.parentDelay + (sceneCtx.inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
-    getEnterStyle(node.enter, sceneCtx.localT, effectiveDelay, node.duration)
+    getEnterStyle(
+      sceneCtx.inGrid ? "none" : node.enter,
+      sceneCtx.localT,
+      effectiveDelay,
+      node.duration
+    )
   );
 
   const isPortrait = sceneCtx.aspect === "9:16";
@@ -48,7 +53,8 @@ export const CompareSplitView: React.FC<{ node: CompareSplitNode }> = ({
   const frameStyle: CSSProperties = {
     position: "relative",
     width: "100%",
-    maxWidth: isPortrait ? "92cqw" : "88cqw",
+    maxWidth: isPortrait ? "min(80cqw, 100%)" : "min(78cqw, 100%)",
+    margin: "0 auto",
     minHeight: isPortrait ? "34cqh" : "46cqh",
     borderRadius: "var(--kx-radius-card)",
     border: "1px solid var(--kx-surface-border)",
@@ -152,6 +158,7 @@ export const CompareSplitView: React.FC<{ node: CompareSplitNode }> = ({
 
         {/* Vertical Sweep Handle Bar */}
         <div
+          data-audit-ignore="true"
           aria-hidden="true"
           style={{
             position: "absolute",

@@ -1,3 +1,17 @@
+import {
+  autoClose,
+  createParser,
+  createStreamingParser,
+  isElementNode,
+  parseExpression,
+  split,
+  tokenize,
+  type ASTNode,
+  type ElementNode,
+  type ParseResult,
+  type StreamParser,
+} from "@openuidev/lang-core";
+import { kintaxLibrary } from "./library";
 import type {
   AstArgument,
   AstArrayLiteral,
@@ -11,886 +25,464 @@ import type {
   SourceSpan,
 } from "./types";
 
-type TokenKind =
-  | "IDENT"
-  | "STRING"
-  | "NUMBER"
-  | "DURATION"
-  | "LPAREN"
-  | "RPAREN"
-  | "LBRACKET"
-  | "RBRACKET"
-  | "LBRACE"
-  | "RBRACE"
-  | "EQUALS"
-  | "COLON"
-  | "COMMA"
-  | "SEMICOLON"
-  | "DOT"
-  | "NEWLINE"
-  | "UNKNOWN"
-  | "EOF";
+export type Token = ReturnType<typeof tokenize>[number];
+export { createStreamingParser, tokenize };
 
-export interface Token {
-  kind: TokenKind;
-  value: string;
-  numValue?: number;
-  line: number;
-  col: number;
-  endLine: number;
-  endCol: number;
-  offset: number;
-  endOffset: number;
-  unterminated?: boolean;
-  invalidUnit?: string;
+const ZERO_SPAN: SourceSpan = {
+  startLine: 1,
+  startCol: 1,
+  endLine: 1,
+  endCol: 1,
+};
+
+let cachedSchema: ReturnType<typeof kintaxLibrary.toJSONSchema> | null = null;
+let cachedParser: ReturnType<typeof createParser> | null = null;
+
+function getLibrarySchema() {
+  if (!cachedSchema) {
+    cachedSchema = kintaxLibrary.toJSONSchema();
+  }
+  return cachedSchema;
 }
 
-function isIdentStart(ch: string): boolean {
-  return /[A-Za-z_]/.test(ch);
+function getCoreParser() {
+  if (!cachedParser) {
+    cachedParser = createParser(getLibrarySchema(), "Video");
+  }
+  return cachedParser;
 }
 
-function isIdentPart(ch: string): boolean {
-  return /[A-Za-z0-9_-]/.test(ch);
+function strLit(value: string): AstValue {
+  return { kind: "string", value, span: ZERO_SPAN };
 }
 
-function isDigit(ch: string): boolean {
-  return ch >= "0" && ch <= "9";
+function numLit(value: number): AstValue {
+  return { kind: "number", value, span: ZERO_SPAN };
 }
 
-/**
- * Deterministic, non-throwing tokenizer for OpenUI Lang v2.
- */
-export function tokenize(input: string): Token[] {
-  const tokens: Token[] = [];
-  let i = 0;
-  let line = 1;
-  let col = 1;
-  const len = input.length;
-
-  const advance = (count = 1): void => {
-    for (let k = 0; k < count && i < len; k++) {
-      if (input[i] === "\n") {
-        line++;
-        col = 1;
-      } else {
-        col++;
-      }
-      i++;
-    }
-  };
-
-  while (i < len) {
-    const ch = input[i];
-
-    // Horizontal whitespace
-    if (ch === " " || ch === "\t" || ch === "\r") {
-      advance();
-      continue;
-    }
-
-    // Newline
-    if (ch === "\n") {
-      const startLine = line;
-      const startCol = col;
-      const startOffset = i;
-      advance();
-      tokens.push({
-        kind: "NEWLINE",
-        value: "\n",
-        line: startLine,
-        col: startCol,
-        endLine: line,
-        endCol: col,
-        offset: startOffset,
-        endOffset: i,
-      });
-      continue;
-    }
-
-    // Line comments: # ... or // ...
-    if (ch === "#" || (ch === "/" && input[i + 1] === "/")) {
-      while (i < len && input[i] !== "\n") {
-        advance();
-      }
-      continue;
-    }
-
-    // Block comments: /* ... */
-    if (ch === "/" && input[i + 1] === "*") {
-      advance(2);
-      while (i < len && !(input[i] === "*" && input[i + 1] === "/")) {
-        advance();
-      }
-      if (i < len) advance(2);
-      continue;
-    }
-
-    const startLine = line;
-    const startCol = col;
-    const startOffset = i;
-
-    // Single-char punctuation
-    const singleMap: Record<string, TokenKind> = {
-      "(": "LPAREN",
-      ")": "RPAREN",
-      "[": "LBRACKET",
-      "]": "RBRACKET",
-      "{": "LBRACE",
-      "}": "RBRACE",
-      "=": "EQUALS",
-      ":": "COLON",
-      ",": "COMMA",
-      ";": "SEMICOLON",
-      ".": "DOT",
-    };
-
-    if (singleMap[ch] && !(ch === "." && isDigit(input[i + 1] ?? ""))) {
-      advance();
-      tokens.push({
-        kind: singleMap[ch],
-        value: ch,
-        line: startLine,
-        col: startCol,
-        endLine: line,
-        endCol: col,
-        offset: startOffset,
-        endOffset: i,
-      });
-      continue;
-    }
-
-    // String literals ("..." or '...')
-    if (ch === '"' || ch === "'") {
-      const quote = ch;
-      advance();
-      let str = "";
-      let terminated = false;
-
-      while (i < len) {
-        const c = input[i];
-        if (c === "\\") {
-          advance();
-          if (i < len) {
-            const esc = input[i];
-            if (esc === "n") str += "\n";
-            else if (esc === "t") str += "\t";
-            else if (esc === "r") str += "\r";
-            else str += esc;
-            advance();
-          }
-          continue;
-        }
-        if (c === quote) {
-          advance();
-          terminated = true;
-          break;
-        }
-        str += c;
-        advance();
-      }
-
-      tokens.push({
-        kind: "STRING",
-        value: str,
-        line: startLine,
-        col: startCol,
-        endLine: line,
-        endCol: col,
-        offset: startOffset,
-        endOffset: i,
-        unterminated: !terminated,
-      });
-      continue;
-    }
-
-    // Numbers & Durations (including optional leading '-' followed by digit or '.')
-    const isNegativeNum =
-      ch === "-" &&
-      (isDigit(input[i + 1] ?? "") ||
-        (input[i + 1] === "." && isDigit(input[i + 2] ?? "")));
-    const isPositiveNum =
-      isDigit(ch) || (ch === "." && isDigit(input[i + 1] ?? ""));
-
-    if (isNegativeNum || isPositiveNum) {
-      let rawNum = "";
-      if (ch === "-") {
-        rawNum += "-";
-        advance();
-      }
-      let seenDot = false;
-      while (i < len) {
-        const c = input[i];
-        if (isDigit(c)) {
-          rawNum += c;
-          advance();
-        } else if (c === "." && !seenDot && isDigit(input[i + 1] ?? "")) {
-          seenDot = true;
-          rawNum += c;
-          advance();
-        } else {
-          break;
-        }
-      }
-
-      // Check for duration or unit suffix immediately following the number
-      let suffix = "";
-      while (i < len && /[A-Za-z]/.test(input[i])) {
-        suffix += input[i];
-        advance();
-      }
-
-      const numeric = Number(rawNum);
-      if (suffix === "s") {
-        tokens.push({
-          kind: "DURATION",
-          value: `${rawNum}s`,
-          numValue: numeric,
-          line: startLine,
-          col: startCol,
-          endLine: line,
-          endCol: col,
-          offset: startOffset,
-          endOffset: i,
-        });
-      } else if (suffix === "ms") {
-        tokens.push({
-          kind: "DURATION",
-          value: `${rawNum}ms`,
-          numValue: numeric / 1000,
-          line: startLine,
-          col: startCol,
-          endLine: line,
-          endCol: col,
-          offset: startOffset,
-          endOffset: i,
-        });
-      } else if (suffix.length > 0) {
-        tokens.push({
-          kind: "NUMBER",
-          value: `${rawNum}${suffix}`,
-          numValue: numeric,
-          line: startLine,
-          col: startCol,
-          endLine: line,
-          endCol: col,
-          offset: startOffset,
-          endOffset: i,
-          invalidUnit: suffix,
-        });
-      } else {
-        tokens.push({
-          kind: "NUMBER",
-          value: rawNum,
-          numValue: numeric,
-          line: startLine,
-          col: startCol,
-          endLine: line,
-          endCol: col,
-          offset: startOffset,
-          endOffset: i,
-        });
-      }
-      continue;
-    }
-
-    // Identifiers (note: hyphen allowed inside identifier only if not followed by number/EOF in weird ways; allow kebab-case idents like s-1? Better: only [A-Za-z0-9_], because '-' could be minus)
-    if (isIdentStart(ch)) {
-      let ident = "";
-      while (i < len && /[A-Za-z0-9_]/.test(input[i])) {
-        ident += input[i];
-        advance();
-      }
-      tokens.push({
-        kind: "IDENT",
-        value: ident,
-        line: startLine,
-        col: startCol,
-        endLine: line,
-        endCol: col,
-        offset: startOffset,
-        endOffset: i,
-      });
-      continue;
-    }
-
-    // Unknown single character
-    advance();
-    tokens.push({
-      kind: "UNKNOWN",
-      value: ch,
-      line: startLine,
-      col: startCol,
-      endLine: line,
-      endCol: col,
-      offset: startOffset,
-      endOffset: i,
-    });
-  }
-
-  tokens.push({
-    kind: "EOF",
-    value: "",
-    line,
-    col,
-    endLine: line,
-    endCol: col,
-    offset: len,
-    endOffset: len,
-  });
-
-  return tokens;
+function boolLit(value: boolean): AstValue {
+  return { kind: "boolean", value, span: ZERO_SPAN };
 }
 
-class StreamingIncompleteError extends Error {
-  constructor() {
-    super("STREAMING_INCOMPLETE");
-  }
+function callLit(
+  callee: string,
+  args: AstArgument[],
+  statementId?: string
+): AstCallExpr {
+  return { kind: "call", callee, args, statementId, span: ZERO_SPAN };
 }
 
-class Parser {
-  private readonly tokens: Token[];
-  private readonly source: string;
-  private pos = 0;
-  public diagnostics: ParseDiagnostic[] = [];
-  public isStreamingPartial = false;
-  public droppedTrailingFragment?: string;
+function arrLit(elements: AstValue[]): AstArrayLiteral {
+  return { kind: "array", elements, span: ZERO_SPAN };
+}
 
-  constructor(tokens: Token[], source: string) {
-    this.tokens = tokens;
-    this.source = source;
+function jsValueToAst(value: unknown): AstValue {
+  if (isElementNode(value)) {
+    return elementNodeToAstCall(value);
   }
-
-  private peek(offset = 0): Token {
-    const idx = Math.min(this.pos + offset, this.tokens.length - 1);
-    return this.tokens[idx];
-  }
-
-  private next(): Token {
-    const tok = this.peek();
-    if (this.pos < this.tokens.length - 1) {
-      this.pos++;
-    }
-    return tok;
-  }
-
-  private skipNewlines(): void {
-    while (this.peek().kind === "NEWLINE" || this.peek().kind === "SEMICOLON") {
-      this.next();
-    }
-  }
-
-  private skipNewlinesOnly(): void {
-    while (this.peek().kind === "NEWLINE") {
-      this.next();
-    }
-  }
-
-  private makeSpan(start: Token, end: Token): SourceSpan {
+  if (Array.isArray(value)) {
     return {
-      startLine: start.line,
-      startCol: start.col,
-      endLine: end.endLine,
-      endCol: end.endCol,
+      kind: "array",
+      elements: value
+        .filter((v) => v !== undefined && v !== null)
+        .map((v) => jsValueToAst(v)),
+      span: ZERO_SPAN,
     };
   }
-
-  private addError(code: string, message: string, tok: Token): void {
-    this.diagnostics.push({
-      severity: "error",
-      code,
-      message,
-      line: tok.line,
-      column: tok.col,
-    });
-  }
-
-  private addWarning(code: string, message: string, tok: Token): void {
-    this.diagnostics.push({
-      severity: "warning",
-      code,
-      message,
-      line: tok.line,
-      column: tok.col,
-    });
-  }
-
-  public parseProgram(): AstStatement[] {
-    const statements: AstStatement[] = [];
-
-    while (true) {
-      this.skipNewlines();
-      const tok = this.peek();
-      if (tok.kind === "EOF") {
-        break;
-      }
-
-      const stmtStartPos = this.pos;
-      const stmtStartOffset = tok.offset;
-
-      try {
-        const stmt = this.parseStatement();
-        if (stmt) {
-          statements.push(stmt);
-        }
-      } catch (err) {
-        if (err instanceof StreamingIncompleteError) {
-          this.isStreamingPartial = true;
-          this.droppedTrailingFragment = this.source
-            .slice(stmtStartOffset)
-            .trim();
-          this.pos = this.tokens.length - 1;
-          break;
-        }
-        // Recover to next statement line on unexpected error
-        this.pos = Math.max(this.pos, stmtStartPos + 1);
-        this.recoverToNextStatement();
-      }
-    }
-
-    return statements;
-  }
-
-  private recoverToNextStatement(): void {
-    while (
-      this.peek().kind !== "EOF" &&
-      this.peek().kind !== "NEWLINE" &&
-      this.peek().kind !== "SEMICOLON"
-    ) {
-      this.next();
-    }
-  }
-
-  private parseStatement(): AstStatement | null {
-    const startTok = this.peek();
-
-    if (startTok.kind !== "IDENT") {
-      this.addError(
-        "UNEXPECTED_STATEMENT_START",
-        `Expected identifier or component call, found '${startTok.value || startTok.kind}'`,
-        startTok
-      );
-      this.recoverToNextStatement();
-      return null;
-    }
-
-    // Check if it's a declaration: `ident = expr`
-    if (this.peek(1).kind === "EQUALS") {
-      const idTok = this.next(); // IDENT
-      this.next(); // EQUALS
-
-      // Allow newline after '=' before value? Usually same line, skip spaces only,
-      // but allow newline if next is value. If EOF immediately after '=', streaming partial!
-      if (this.peek().kind === "EOF") {
-        throw new StreamingIncompleteError();
-      }
-      if (this.peek().kind === "NEWLINE") {
-        // Look ahead to see if next non-newline is EOF
-        let look = 1;
-        while (this.peek(look).kind === "NEWLINE") look++;
-        if (this.peek(look).kind === "EOF") {
-          throw new StreamingIncompleteError();
-        }
-        this.skipNewlinesOnly();
-      }
-
-      const expr = this.parseValue(true);
-      if (!expr) {
-        // Syntax error right after '=' (e.g. `broken === syntax`)
-        this.recoverToNextStatement();
-        return null;
-      }
-
-      // If this was a bare ref at EOF with no trailing newline (e.g. `s2 = Sc`),
-      // and it has no call parens, treat it as streaming partial if it sits at EOF
-      if (
-        expr.kind === "ref" &&
-        this.peek().kind === "EOF" &&
-        !this.source.endsWith("\n")
-      ) {
-        //Wait: could `s2 = s1` be valid? Usually declarations are `s2 = Scene(...)` or literal.
-        // If `expr.name` starts with uppercase (like `Sc` for `Scene`), it's definitely mid-stream!
-        if (/^[A-Z]/.test(expr.name)) {
-          throw new StreamingIncompleteError();
-        }
-      }
-
-      return {
-        kind: "declaration",
-        id: idTok.value,
-        expr,
-        span: this.makeSpan(idTok, this.tokens[Math.max(0, this.pos - 1)]),
-      };
-    }
-
-    // Standalone call expression like `Video(...)` without `root = `
-    if (this.peek(1).kind === "LPAREN") {
-      const expr = this.parseValue(true);
-      if (!expr) {
-        this.recoverToNextStatement();
-        return null;
-      }
-      return {
-        kind: "expression",
-        expr,
-        span: expr.span,
-      };
-    }
-
-    // Bare identifier at EOF without newline -> mid-stream typing (e.g. `s2` or `Vid`)
-    if (this.peek(1).kind === "EOF" && !this.source.endsWith("\n")) {
-      throw new StreamingIncompleteError();
-    }
-
-    this.addError(
-      "INVALID_STATEMENT",
-      `Expected '=' or '(' after identifier '${startTok.value}'`,
-      startTok
-    );
-    this.recoverToNextStatement();
-    return null;
-  }
-
-  private parseValue(topLevel = false): AstValue | null {
-    const tok = this.peek();
-
-    if (tok.kind === "EOF") {
-      throw new StreamingIncompleteError();
-    }
-
-    if (tok.kind === "STRING") {
-      this.next();
-      if (tok.unterminated) {
-        throw new StreamingIncompleteError();
-      }
-      return {
-        kind: "string",
-        value: tok.value,
-        span: this.makeSpan(tok, tok),
-      };
-    }
-
-    if (tok.kind === "DURATION") {
-      this.next();
-      return {
-        kind: "duration",
-        seconds: tok.numValue ?? 0,
-        raw: tok.value,
-        span: this.makeSpan(tok, tok),
-      };
-    }
-
-    if (tok.kind === "NUMBER") {
-      this.next();
-      if (tok.invalidUnit) {
-        this.addWarning(
-          "INVALID_NUMERIC_UNIT",
-          `Unsupported unit '${tok.invalidUnit}' on '${tok.value}'. Use semantic tokens or durations ('s'/'ms') instead of pixel units.`,
-          tok
-        );
-      }
-      return {
-        kind: "number",
-        value: tok.numValue ?? 0,
-        span: this.makeSpan(tok, tok),
-      };
-    }
-
-    if (tok.kind === "LBRACKET") {
-      return this.parseArray();
-    }
-
-    if (tok.kind === "LBRACE") {
-      return this.parseObject();
-    }
-
-    if (tok.kind === "IDENT") {
-      if (tok.value === "true" || tok.value === "false") {
-        this.next();
-        return {
-          kind: "boolean",
-          value: tok.value === "true",
-          span: this.makeSpan(tok, tok),
-        };
-      }
-
-      if (this.peek(1).kind === "LPAREN") {
-        return this.parseCall();
-      }
-
-      this.next();
-      return {
-        kind: "ref",
-        name: tok.value,
-        span: this.makeSpan(tok, tok),
-      };
-    }
-
-    if (topLevel && (tok.kind === "NEWLINE" || tok.kind === "SEMICOLON")) {
-      throw new StreamingIncompleteError();
-    }
-
-    this.addError(
-      "UNEXPECTED_TOKEN",
-      `Unexpected token '${tok.value || tok.kind}'`,
-      tok
-    );
-    return null;
-  }
-
-  private parseCall(): AstCallExpr {
-    const calleeTok = this.next(); // IDENT
-    this.next(); // LPAREN
-    const args: AstArgument[] = [];
-
-    while (true) {
-      this.skipNewlinesOnly();
-      const curr = this.peek();
-
-      if (curr.kind === "EOF") {
-        throw new StreamingIncompleteError();
-      }
-
-      if (curr.kind === "RPAREN") {
-        const endTok = this.next();
-        return {
-          kind: "call",
-          callee: calleeTok.value,
-          args,
-          span: this.makeSpan(calleeTok, endTok),
-        };
-      }
-
-      const argStart = curr;
-      let argName: string | undefined;
-
-      // Named argument: `name=value`
-      if (curr.kind === "IDENT" && this.peek(1).kind === "EQUALS") {
-        argName = this.next().value;
-        this.next(); // '='
-        this.skipNewlinesOnly();
-        if (this.peek().kind === "EOF") {
-          throw new StreamingIncompleteError();
-        }
-      }
-
-      const val = this.parseValue(false);
-      if (val) {
-        args.push({
-          name: argName,
-          value: val,
-          span: this.makeSpan(argStart, val ? this.tokens[this.pos - 1] : argStart),
-        });
-      } else {
-        // Error recovery inside argument list: skip to next comma, newline, or RPAREN
-        while (
-          this.peek().kind !== "COMMA" &&
-          this.peek().kind !== "RPAREN" &&
-          this.peek().kind !== "NEWLINE" &&
-          this.peek().kind !== "EOF"
-        ) {
-          this.next();
-        }
-        if (this.peek().kind === "EOF") {
-          throw new StreamingIncompleteError();
-        }
-      }
-
-      this.skipNewlinesOnly();
-      if (this.peek().kind === "COMMA") {
-        this.next();
-        continue;
-      }
-      if (this.peek().kind === "RPAREN") {
-        continue;
-      }
-      if (this.peek().kind === "EOF") {
-        throw new StreamingIncompleteError();
-      }
-
-      // Recover if missing comma between args on same/next line
-      if (
-        this.peek().kind === "IDENT" ||
-        this.peek().kind === "STRING" ||
-        this.peek().kind === "NUMBER" ||
-        this.peek().kind === "DURATION" ||
-        this.peek().kind === "LBRACKET"
-      ) {
-        this.addWarning(
-          "MISSING_COMMA",
-          `Expected ',' between arguments in '${calleeTok.value}(...)'`,
-          this.peek()
-        );
-        continue;
-      }
-
-      this.addError(
-        "EXPECTED_COMMA_OR_RPAREN",
-        `Expected ',' or ')' in '${calleeTok.value}(...)', found '${this.peek().value || this.peek().kind}'`,
-        this.peek()
-      );
-      this.next();
-    }
-  }
-
-  private parseArray(): AstArrayLiteral {
-    const startTok = this.next(); // LBRACKET
-    const elements: AstValue[] = [];
-
-    while (true) {
-      this.skipNewlinesOnly();
-      const curr = this.peek();
-
-      if (curr.kind === "EOF") {
-        throw new StreamingIncompleteError();
-      }
-
-      if (curr.kind === "RBRACKET") {
-        const endTok = this.next();
-        return {
-          kind: "array",
-          elements,
-          span: this.makeSpan(startTok, endTok),
-        };
-      }
-
-      const val = this.parseValue(false);
-      if (val) {
-        elements.push(val);
-      } else {
-        while (
-          this.peek().kind !== "COMMA" &&
-          this.peek().kind !== "RBRACKET" &&
-          this.peek().kind !== "NEWLINE" &&
-          this.peek().kind !== "EOF"
-        ) {
-          this.next();
-        }
-        if (this.peek().kind === "EOF") {
-          throw new StreamingIncompleteError();
-        }
-      }
-
-      this.skipNewlinesOnly();
-      if (this.peek().kind === "COMMA") {
-        this.next();
-        continue;
-      }
-      if (this.peek().kind === "RBRACKET") {
-        continue;
-      }
-      if (this.peek().kind === "EOF") {
-        throw new StreamingIncompleteError();
-      }
-
-      // Allow newline-separated elements with warning or continue
-      if (
-        this.peek().kind === "IDENT" ||
-        this.peek().kind === "STRING" ||
-        this.peek().kind === "NUMBER" ||
-        this.peek().kind === "DURATION" ||
-        this.peek().kind === "LBRACKET" ||
-        this.peek().kind === "LBRACE"
-      ) {
-        continue;
-      }
-
-      this.addError(
-        "EXPECTED_COMMA_OR_RBRACKET",
-        `Expected ',' or ']' in array, found '${this.peek().value || this.peek().kind}'`,
-        this.peek()
-      );
-      this.next();
-    }
-  }
-
-  private parseObject(): AstObjectLiteral {
-    const startTok = this.next(); // LBRACE
+  if (value !== null && typeof value === "object") {
     const properties: AstObjectProperty[] = [];
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v === undefined) continue;
+      properties.push({
+        key: k,
+        value: jsValueToAst(v),
+        span: ZERO_SPAN,
+      });
+    }
+    const obj: AstObjectLiteral = {
+      kind: "object",
+      properties,
+      span: ZERO_SPAN,
+    };
+    return obj;
+  }
+  if (typeof value === "number") {
+    return numLit(value);
+  }
+  if (typeof value === "boolean") {
+    return boolLit(value);
+  }
+  if (typeof value === "string") {
+    return strLit(value);
+  }
+  return strLit("");
+}
 
-    while (true) {
-      this.skipNewlinesOnly();
-      const curr = this.peek();
-
-      if (curr.kind === "EOF") {
-        throw new StreamingIncompleteError();
-      }
-
-      if (curr.kind === "RBRACE") {
-        const endTok = this.next();
-        return {
-          kind: "object",
-          properties,
-          span: this.makeSpan(startTok, endTok),
-        };
-      }
-
-      let keyTok: Token | null = null;
-      if (curr.kind === "IDENT" || curr.kind === "STRING") {
-        keyTok = this.next();
-      } else {
-        this.addError(
-          "EXPECTED_OBJECT_KEY",
-          `Expected property name in object literal, found '${curr.value || curr.kind}'`,
-          curr
-        );
-        this.next();
-        continue;
-      }
-
-      if (this.peek().kind === "COLON" || this.peek().kind === "EQUALS") {
-        this.next();
-      } else {
-        this.addError(
-          "EXPECTED_COLON_OR_EQUALS",
-          `Expected ':' or '=' after property '${keyTok.value}'`,
-          this.peek()
-        );
-      }
-
-      this.skipNewlinesOnly();
-      const val = this.parseValue(false);
-      if (val) {
-        properties.push({
-          key: keyTok.value,
-          value: val,
-          span: this.makeSpan(keyTok, this.tokens[this.pos - 1]),
+function elementNodeToAstCall(el: ElementNode): AstCallExpr {
+  const args: AstArgument[] = [];
+  for (const [key, val] of Object.entries(el.props)) {
+    if (val === undefined || val === null) continue;
+    if (
+      key === "opts" &&
+      typeof val === "object" &&
+      !Array.isArray(val) &&
+      !isElementNode(val)
+    ) {
+      for (const [optKey, optVal] of Object.entries(
+        val as Record<string, unknown>
+      )) {
+        if (optVal === undefined || optVal === null) continue;
+        args.push({
+          name: optKey,
+          value: jsValueToAst(optVal),
+          span: ZERO_SPAN,
         });
       }
+    } else {
+      args.push({
+        name: key,
+        value: jsValueToAst(val),
+        span: ZERO_SPAN,
+      });
+    }
+  }
 
-      this.skipNewlinesOnly();
-      if (this.peek().kind === "COMMA") {
-        this.next();
-      } else if (this.peek().kind === "RBRACE") {
-        continue;
-      } else if (this.peek().kind === "EOF") {
-        throw new StreamingIncompleteError();
+  return callLit(el.typeName, args, el.statementId);
+}
+
+function makePlaceholderSceneAst(sceneName: string): AstCallExpr {
+  return callLit(
+    "Scene",
+    [
+      { name: "duration", value: numLit(2.2), span: ZERO_SPAN },
+      { name: "__isPlaceholder", value: boolLit(true), span: ZERO_SPAN },
+      { name: "transition", value: strLit("fade"), span: ZERO_SPAN },
+      { name: "transitionDuration", value: numLit(0.3), span: ZERO_SPAN },
+      {
+        name: "children",
+        value: arrLit([
+          callLit("Backdrop", [
+            { name: "variant", value: strLit("grid"), span: ZERO_SPAN },
+          ]),
+          callLit("CenterStack", [
+            { name: "gap", value: strLit("md"), span: ZERO_SPAN },
+            {
+              name: "children",
+              value: arrLit([
+                callLit("Badge", [
+                  { name: "text", value: strLit("STREAMING SCENE"), span: ZERO_SPAN },
+                  { name: "tone", value: strLit("accent"), span: ZERO_SPAN },
+                  { name: "enter", value: strLit("none"), span: ZERO_SPAN },
+                ]),
+                callLit("KineticText", [
+                  {
+                    name: "text",
+                    value: strLit(`Waiting for ${sceneName}...`),
+                    span: ZERO_SPAN,
+                  },
+                  { name: "variant", value: strLit("title"), span: ZERO_SPAN },
+                  { name: "enter", value: strLit("none"), span: ZERO_SPAN },
+                ]),
+              ]),
+              span: ZERO_SPAN,
+            },
+          ]),
+        ]),
+        span: ZERO_SPAN,
+      },
+    ],
+    sceneName
+  );
+}
+
+interface RawProgramInspection {
+  declaredIds: Set<string>;
+  sceneSlotRefs: Array<{ kind: "ref"; name: string } | { kind: "inline" }>;
+}
+
+function inspectRawProgram(source: string): RawProgramInspection {
+  const declaredIds = new Set<string>();
+  const sceneSlotRefs: Array<
+    { kind: "ref"; name: string } | { kind: "inline" }
+  > = [];
+
+  if (!source.trim()) {
+    return { declaredIds, sceneSlotRefs };
+  }
+
+  try {
+    const { text } = autoClose(source.trim());
+    const stmts = split(tokenize(text));
+    let rootExpr: ASTNode | null = null;
+
+    for (const stmt of stmts) {
+      declaredIds.add(stmt.id);
+      const expr = parseExpression(stmt.tokens);
+      if (stmt.id === "root") {
+        rootExpr = expr;
+      } else if (!rootExpr && expr.k === "Comp" && expr.name === "Video") {
+        rootExpr = expr;
       }
     }
+
+    if (rootExpr && rootExpr.k === "Comp" && rootExpr.name === "Video") {
+      // Scene array is positional arg index 2: Video(aspect, theme, scenes, opts?)
+      const scenesArg =
+        rootExpr.args[2] ??
+        rootExpr.args.find((a) => a.k === "Arr");
+      if (scenesArg && scenesArg.k === "Arr") {
+        for (const el of scenesArg.els) {
+          if (el.k === "Ref") {
+            sceneSlotRefs.push({ kind: "ref", name: el.n });
+          } else if (el.k === "Comp" && el.name === "Scene") {
+            sceneSlotRefs.push({ kind: "inline" });
+          }
+        }
+      }
+    }
+  } catch {
+    // Non-throwing fallback
+  }
+
+  return { declaredIds, sceneSlotRefs };
+}
+
+function mapCoreErrorCode(code: string): string {
+  switch (code) {
+    case "unknown-component":
+      return "UNKNOWN_COMPONENT";
+    case "no-root":
+      return "NO_VIDEO_FOUND";
+    case "type-mismatch":
+      return "TYPE_MISMATCH";
+    case "missing-required":
+      return "MISSING_REQUIRED";
+    case "null-required":
+      return "NULL_REQUIRED";
+    case "excess-args":
+      return "EXCESS_ARGS";
+    default:
+      return code.toUpperCase().replace(/-/g, "_");
   }
 }
 
+export function isRule5Valid(
+  coreResult: ParseResult,
+  extraErrors: readonly { severity?: string }[] = []
+): boolean {
+  return (
+    coreResult.root !== null &&
+    coreResult.meta.errors.filter((e) => e.severity !== "warning").length === 0 &&
+    coreResult.meta.unresolved.length === 0 &&
+    extraErrors.filter((e) => (e.severity ?? "error") === "error").length === 0
+  );
+}
+
 /**
- * Streaming-safe OpenUI Lang v2 parser.
- * Never throws; gracefully drops an incomplete trailing fragment during LLM streaming
- * and recovers from mid-file syntax errors with structured diagnostics.
+ * Adapts an @openuidev/lang-core ParseResult into the ParsedProgram AST
+ * consumed by compiler.ts.
  */
-export function parseOpenUI(source: string): ParsedProgram {
+export function adaptCoreParseResult(
+  source: string,
+  coreResult: ParseResult,
+  streaming = false
+): ParsedProgram {
   if (!source || !source.trim()) {
     return {
       statements: [],
       diagnostics: [],
       isStreamingPartial: false,
+      unresolved: [],
+      orphaned: [],
+      hasRoot: false,
     };
   }
 
-  const tokens = tokenize(source);
-  const parser = new Parser(tokens, source);
-  const statements = parser.parseProgram();
+  const inspection = inspectRawProgram(source);
+  const diagnostics: ParseDiagnostic[] = [];
+
+  for (const err of coreResult.meta.errors) {
+    // During active streaming before `root` or first statement completes, avoid noisy no-root spam
+    if (streaming && err.code === "no-root" && coreResult.meta.statementCount === 0) {
+      continue;
+    }
+    diagnostics.push({
+      severity: err.severity === "warning" ? "warning" : "error",
+      code: mapCoreErrorCode(err.code),
+      message: err.statementId
+        ? `[${err.statementId}] ${err.message}`
+        : err.message,
+      line: 1,
+      column: 1,
+    });
+  }
+
+  const unresolved = [...coreResult.meta.unresolved];
+  const unresolvedSet = new Set(unresolved);
+  const orphaned = [...coreResult.meta.orphaned];
+
+  // Surface unresolved references as errors in final validation (Rule 5).
+  // If an unresolved name was declared in source, it failed due to a reference cycle.
+  if (!streaming) {
+    for (const name of unresolved) {
+      const isCycle = inspection.declaredIds.has(name);
+      diagnostics.push({
+        severity: "error",
+        code: isCycle ? "CIRCULAR_REFERENCE" : "UNRESOLVED_REFERENCE",
+        message: isCycle
+          ? `Circular reference detected for identifier '${name}'`
+          : `Undefined identifier '${name}'`,
+        line: 1,
+        column: 1,
+      });
+    }
+  }
+
+  const statements: AstStatement[] = [];
+
+  if (coreResult.root) {
+    const rootCall = elementNodeToAstCall(coreResult.root);
+
+    // During Studio streaming, synthesize clean placeholder scenes for unresolved
+    // scene slots in `Video(..., [s1, s2, ...])` so the timeline draws progressively.
+    if (
+      streaming &&
+      rootCall.callee === "Video" &&
+      inspection.sceneSlotRefs.length > 0 &&
+      unresolved.length > 0
+    ) {
+      const scenesArg = rootCall.args.find((a) => a.name === "scenes");
+      const resolvedScenes =
+        scenesArg && scenesArg.value.kind === "array"
+          ? scenesArg.value.elements
+          : [];
+
+      const byId = new Map<string, AstValue>();
+      const inlineQueue: AstValue[] = [];
+      for (const sc of resolvedScenes) {
+        if (sc.kind === "call" && sc.statementId) {
+          byId.set(sc.statementId, sc);
+        } else {
+          inlineQueue.push(sc);
+        }
+      }
+
+      const mergedScenes: AstValue[] = [];
+      for (const slot of inspection.sceneSlotRefs) {
+        if (slot.kind === "ref") {
+          const existing = byId.get(slot.name);
+          if (existing) {
+            mergedScenes.push(existing);
+          } else if (unresolvedSet.has(slot.name)) {
+            mergedScenes.push(makePlaceholderSceneAst(slot.name));
+          }
+        } else {
+          const nextInline = inlineQueue.shift();
+          if (nextInline) mergedScenes.push(nextInline);
+        }
+      }
+
+      if (scenesArg) {
+        scenesArg.value = arrLit(mergedScenes);
+      } else {
+        rootCall.args.push({
+          name: "scenes",
+          value: arrLit(mergedScenes),
+          span: ZERO_SPAN,
+        });
+      }
+    }
+
+    statements.push({
+      kind: "declaration",
+      id: coreResult.root.statementId ?? "root",
+      expr: rootCall,
+      span: ZERO_SPAN,
+    });
+  }
 
   return {
     statements,
-    diagnostics: parser.diagnostics,
-    isStreamingPartial: parser.isStreamingPartial,
-    droppedTrailingFragment: parser.droppedTrailingFragment,
+    diagnostics,
+    isStreamingPartial: streaming || coreResult.meta.incomplete,
+    unresolved,
+    orphaned,
+    hasRoot: coreResult.root !== null,
+  };
+}
+
+export interface OpenUIParseBundle {
+  coreResult: ParseResult;
+  program: ParsedProgram;
+}
+
+/**
+ * Parses an OpenUI Lang source using @openuidev/lang-core's schema-driven parser
+ * and returns both the raw ParseResult and adapted ParsedProgram AST.
+ */
+export function parseOpenUIWithCore(source: string): OpenUIParseBundle {
+  if (!source || !source.trim()) {
+    const emptyCore: ParseResult = {
+      root: null,
+      meta: {
+        incomplete: false,
+        unresolved: [],
+        orphaned: [],
+        statementCount: 0,
+        errors: [],
+      },
+      stateDeclarations: {},
+      queryStatements: [],
+      mutationStatements: [],
+    };
+    return {
+      coreResult: emptyCore,
+      program: adaptCoreParseResult(source, emptyCore, false),
+    };
+  }
+
+  const coreResult = getCoreParser().parse(source);
+  return {
+    coreResult,
+    program: adaptCoreParseResult(source, coreResult, false),
+  };
+}
+
+/**
+ * Parses an OpenUI Lang source into the compiler's ParsedProgram AST.
+ */
+export function parseOpenUI(
+  source: string,
+  options?: { streaming?: boolean; coreResult?: ParseResult }
+): ParsedProgram {
+  if (options?.coreResult) {
+    return adaptCoreParseResult(source, options.coreResult, options.streaming);
+  }
+  const { coreResult } = parseOpenUIWithCore(source);
+  return adaptCoreParseResult(source, coreResult, options?.streaming ?? false);
+}
+
+export interface OpenUIStreamSession {
+  set(fullText: string, complete?: boolean): OpenUIParseBundle;
+  reset(): void;
+}
+
+/**
+ * Creates a streaming parser session backed by @openuidev/lang-core's
+ * createStreamingParser for progressive Studio rendering.
+ */
+export function createOpenUIStreamParser(): OpenUIStreamSession {
+  let parser: StreamParser = createStreamingParser(getLibrarySchema(), "Video");
+  return {
+    set(fullText: string, complete = false): OpenUIParseBundle {
+      const coreResult = parser.set(fullText, complete);
+      return {
+        coreResult,
+        program: adaptCoreParseResult(fullText, coreResult, !complete),
+      };
+    },
+    reset(): void {
+      parser = createStreamingParser(getLibrarySchema(), "Video");
+    },
   };
 }

@@ -1,135 +1,85 @@
-root = Video(
-  aspect="9:16",
-  theme="editorial-light",
-  fps=30,
-  title="Editorial Cutout",
-  bgm="investigations",
-  bgmVolume=0.30,
-  subtitles=subs,
-  scenes=[s1, s2, s3]
+root = Video("9:16", "editorial-light", [s1, s2, s3], {
+  fps: 30,
+  title: "Editorial Cutout",
+  bgm: "warm-analog-pulse",
+  subtitles: subs
+})
+
+subs = SubtitleTrack([
+  { text: "Stop building motion timelines by hand.", start: 0.2, end: 3.1, highlight: "by hand" },
+  { text: "Write semantic scenes once and reflow everywhere.", start: 3.3, end: 6.4, highlight: "reflow" },
+  { text: "Pure time functions at sixty frames per second.", start: 6.6, end: 9.6, highlight: "Pure time" }
+], "karaoke", { position: "bottom" })
+
+s1 = Scene(3.5, [
+  Camera("push-in", 0.45),
+  Backdrop("paper-grain", { vignette: false }),
+  CenterStack([
+    issueBadge,
+    SketchAnnotate("underline", [heroTitle], { color: "#D97757", delay: 0.35 }),
+    heroSubtitle
+  ], { gap: "md" })
+], { transition: "cut", sfx: "paper-whoosh" })
+
+issueBadge = Badge("ISSUE 04 · MOTION SYSTEMS", "neutral", { enter: "spring-scale", delay: 0.05 })
+heroTitle = KineticText("Craft motion that feels human.", "hero", {
+  highlight: "feels human",
+  highlightStyle: "marker",
+  enter: "mask-rise",
+  delay: 0.15
+})
+heroSubtitle = KineticText(
+  "Zero keyframe math. Auto-responsive from widescreen to vertical.",
+  "subtitle",
+  { enter: "fade-blur", delay: 0.45 }
 )
 
-subs = SubtitleTrack(
-  style="karaoke",
-  position="bottom",
-  cues=[
-    { text: "Stop building motion timelines by hand.", start: 0.2s, end: 3.1s, highlight: "by hand" },
-    { text: "Write semantic scenes once and reflow everywhere.", start: 3.3s, end: 6.4s, highlight: "reflow" },
-    { text: "Pure time functions at sixty frames per second.", start: 6.6s, end: 9.6s, highlight: "Pure time" }
-  ]
-)
+s2 = Scene(3.8, [
+  Camera("ken-burns", 0.35),
+  Backdrop("swiss-grid", { vignette: false }),
+  Split(
+    [studioPolaroid],
+    [
+      CenterStack([
+        cqBadge,
+        splitTitle,
+        SketchAnnotate("circle", [detMetric], { label: "Auto-reflow", delay: 0.55 })
+      ], { gap: "sm", align: "start" })
+    ],
+    { ratio: "50-50", direction: "auto", gap: "md" }
+  )
+], { transition: "wipe-up", transitionDuration: 0.42, sfx: "shutter-soft" })
 
-s1 = Scene(
-  duration=3.5s,
-  transition="cut",
-  sfx="whoosh_fast_air",
-  children=[
-    Camera(motion="push-in", intensity=0.45),
-    Backdrop(variant="paper-grain", vignette=false),
-    CenterStack(
-      gap="md",
-      children=[
-        Badge("ISSUE 04 · MOTION SYSTEMS", tone="neutral", enter="spring-scale", delay=0.05s),
-        SketchAnnotate(
-          shape="underline",
-          color="#D97757",
-          delay=0.35s,
-          children=[
-            KineticText(
-              "Craft motion that feels human.",
-              variant="hero",
-              highlight="feels human",
-              highlightStyle="marker",
-              enter="mask-rise",
-              delay=0.15s
-            )
-          ]
-        ),
-        KineticText(
-          "Zero keyframe math. Auto-responsive from widescreen to vertical.",
-          variant="subtitle",
-          enter="fade-blur",
-          delay=0.45s
-        )
-      ]
-    )
-  ]
-)
+studioPolaroid = MediaCutout("minimalist ceramic studio travertine desk", "polaroid", {
+  src: "/src/assets/images/editorial_cutout_studio_1797432696738.jpg",
+  alt: "Studio ceramic vessel and linen notebook",
+  caption: "Tactile Still Life · 35mm",
+  tilt: -2.5,
+  kenBurns: true,
+  enter: "pop-tilt",
+  delay: 0.15,
+  sfx: "polaroid-snap"
+})
+cqBadge = Badge("CONTAINER QUERIES", "accent", { enter: "spring-scale", delay: 0.2 })
+splitTitle = KineticText("One script. Every aspect ratio.", "title", {
+  align: "left",
+  enter: "spring-up",
+  delay: 0.3
+})
+detMetric = MetricCounter(100, "Deterministic f(t)", { from: 0, suffix: "%", delay: 0.4 })
 
-s2 = Scene(
-  duration=3.8s,
-  transition="wipe-up",
-  transitionDuration=500ms,
-  sfx="transition_soft_slide",
-  children=[
-    Camera(motion="ken-burns", intensity=0.35),
-    Backdrop(variant="swiss-grid", vignette=false),
-    Split(
-      ratio="50-50",
-      direction="auto",
-      gap="md",
-      left=[
-        MediaCutout(
-          query="minimalist ceramic studio travertine desk",
-          src="/src/assets/images/editorial_cutout_studio_1797432696738.jpg",
-          alt="Studio ceramic vessel and linen notebook",
-          shape="polaroid",
-          caption="Tactile Still Life · 35mm",
-          tilt=-2.5,
-          kenBurns=true,
-          enter="pop-tilt",
-          delay=0.15s,
-          sfx="ui_pop_button"
-        )
-      ],
-      right=[
-        CenterStack(
-          gap="sm",
-          align="start",
-          children=[
-            Badge("CONTAINER QUERIES", tone="accent", enter="spring-scale", delay=0.2s),
-            KineticText(
-              "One script. Every aspect ratio.",
-              variant="title",
-              align="left",
-              enter="spring-up",
-              delay=0.3s
-            ),
-            SketchAnnotate(
-              shape="circle",
-              label="Auto-reflow",
-              delay=0.55s,
-              children=[
-                MetricCounter(from=0, to=100, suffix="%", label="Deterministic f(t)", delay=0.4s)
-              ]
-            )
-          ]
-        )
-      ]
-    )
-  ]
-)
+s3 = Scene(3.4, [
+  Backdrop("paper-grain"),
+  CenterStack([
+    outroTitle,
+    SketchAnnotate("squiggle", [outroSub], { delay: 0.35 }),
+    outroTicker
+  ], { gap: "md" })
+], { transition: "morph-blur", transitionDuration: 0.42, sfx: "chime-warm" })
 
-s3 = Scene(
-  duration=3.4s,
-  transition="morph-blur",
-  transitionDuration=450ms,
-  sfx="dsp_success_chord",
-  children=[
-    Backdrop(variant="paper-grain"),
-    CenterStack(
-      gap="md",
-      children=[
-        KineticText("Kintax v2", variant="hero", enter="spring-scale", delay=0.1s),
-        SketchAnnotate(
-          shape="squiggle",
-          delay=0.35s,
-          children=[
-            KineticText("Editorial motion at code speed.", variant="subtitle", delay=0.25s)
-          ]
-        ),
-        Ticker(items=["16:9 CINEMA", "9:16 REELS", "1:1 SQUARE", "PURE SVG"], speed=1.1, variant="minimal", delay=0.4s)
-      ]
-    )
-  ]
-)
+outroTitle = KineticText("Kintax v2", "hero", { enter: "spring-scale", delay: 0.1 })
+outroSub = KineticText("Editorial motion at code speed.", "subtitle", { delay: 0.25 })
+outroTicker = Ticker(["16:9 CINEMA", "9:16 REELS", "1:1 SQUARE", "PURE SVG"], "minimal", {
+  speed: 1.1,
+  delay: 0.4
+})

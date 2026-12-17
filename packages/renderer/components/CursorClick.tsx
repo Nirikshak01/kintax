@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { CursorClickNode, SemanticPoint } from "../../lang/types";
 import {
@@ -10,7 +10,7 @@ import {
 } from "../core/physics";
 import { useSceneTime } from "./context";
 
-const SEMANTIC_POINT_COORDS: Record<SemanticPoint, { x: number; y: number }> = {
+export const SEMANTIC_POINT_COORDS: Record<SemanticPoint, { x: number; y: number }> = {
   "top-left": { x: 18, y: 22 },
   "top-center": { x: 50, y: 20 },
   "top-right": { x: 82, y: 22 },
@@ -21,6 +21,18 @@ const SEMANTIC_POINT_COORDS: Record<SemanticPoint, { x: number; y: number }> = {
   "bottom-center": { x: 50, y: 80 },
   "bottom-right": { x: 82, y: 78 },
 };
+
+export interface RectLike {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export interface StagePointPct {
+  x: number;
+  y: number;
+}
 
 export interface CursorClickState {
   visible: boolean;
@@ -33,36 +45,91 @@ export interface CursorClickState {
   ripple2Scale: number;
   ripple2Opacity: number;
   clicked: boolean;
+  labelVisible: boolean;
+}
+
+/**
+ * Pure geometry helper: converts a target bounding rect and stage bounding rect
+ * into stage percentage coordinates (0..100) for a normalized anchor (default center 0.5, 0.5).
+ */
+export function computeTargetAnchorPct(
+  targetRect: RectLike,
+  stageRect: RectLike,
+  anchorX = 0.5,
+  anchorY = 0.5
+): StagePointPct {
+  if (
+    !Number.isFinite(stageRect.width) ||
+    !Number.isFinite(stageRect.height) ||
+    stageRect.width <= 0 ||
+    stageRect.height <= 0
+  ) {
+    return { x: 50, y: 50 };
+  }
+  const targetX = targetRect.left + targetRect.width * anchorX;
+  const targetY = targetRect.top + targetRect.height * anchorY;
+  const x = ((targetX - stageRect.left) / stageRect.width) * 100;
+  const y = ((targetY - stageRect.top) / stageRect.height) * 100;
+  return {
+    x: Number(x.toFixed(3)),
+    y: Number(y.toFixed(3)),
+  };
+}
+
+/**
+ * Pure deterministic target press scale: dips smoothly to 0.96 and back in 0.22s at clickAt.
+ */
+export function computeTargetClickPressScale(
+  localT: number,
+  clickAt: number,
+  pressDuration = 0.22
+): number {
+  const elapsed = localT - clickAt;
+  if (elapsed < 0 || elapsed > pressDuration) return 1;
+  const p = clamp(elapsed / pressDuration, 0, 1);
+  return Number((1 - 0.04 * Math.sin(p * Math.PI)).toFixed(4));
 }
 
 export function computeCursorClickState(
   node: CursorClickNode,
   localT: number,
-  parentDelay = 0
+  parentDelay = 0,
+  resolvedEnd?: StagePointPct
 ): CursorClickState {
-  const effectiveDelay = parentDelay + node.delay;
-  const elapsed = localT - effectiveDelay;
+  const start =
+    SEMANTIC_POINT_COORDS[node.from] ?? SEMANTIC_POINT_COORDS["bottom-right"];
+  const end =
+    resolvedEnd ??
+    SEMANTIC_POINT_COORDS[node.to] ??
+    SEMANTIC_POINT_COORDS.center;
 
-  if (elapsed < 0) {
-    const start = SEMANTIC_POINT_COORDS[node.from] ?? SEMANTIC_POINT_COORDS["bottom-right"];
+  const effectiveClickAt = parentDelay + node.clickAt;
+  const minDelay = parentDelay + node.delay;
+  // Cursor travel starts 0.8s before clickAt (clamped to >= 0)
+  const defaultStart = Math.max(0, effectiveClickAt - 0.8);
+  const startTime =
+    node.delay > 0 && minDelay < effectiveClickAt
+      ? Math.max(minDelay, defaultStart)
+      : defaultStart;
+
+  if (localT < startTime) {
     return {
       visible: false,
       opacity: 0,
       xPct: start.x,
       yPct: start.y,
       scale: 1,
-      ripple1Scale: 0.2,
+      ripple1Scale: 0.25,
       ripple1Opacity: 0,
-      ripple2Scale: 0.2,
+      ripple2Scale: 0.25,
       ripple2Opacity: 0,
       clicked: false,
+      labelVisible: false,
     };
   }
 
-  const start = SEMANTIC_POINT_COORDS[node.from] ?? SEMANTIC_POINT_COORDS["bottom-right"];
-  const end = SEMANTIC_POINT_COORDS[node.to] ?? SEMANTIC_POINT_COORDS.center;
-  const travelDur = Math.max(0.25, node.clickAt > 0.05 ? node.clickAt : Math.max(0.35, node.duration * 0.7));
-
+  const elapsed = localT - startTime;
+  const travelDur = Math.max(0.05, effectiveClickAt - startTime);
   const u = easeInOutQuint(clamp(elapsed / travelDur, 0, 1));
   // Smooth curved quadratic Bezier arc above midpoint
   const ctrlX = (start.x + end.x) * 0.5;
@@ -74,8 +141,9 @@ export function computeCursorClickState(
 
   const opacity = clamp(easeOutCubic(clamp(elapsed / 0.14, 0, 1)), 0, 1);
 
-  const clickElapsed = elapsed - travelDur;
+  const clickElapsed = localT - effectiveClickAt;
   const clicked = clickElapsed >= 0;
+  const labelVisible = clicked;
 
   let scale = 1;
   let ripple1Scale = 0.25;
@@ -107,46 +175,136 @@ export function computeCursorClickState(
     ripple2Scale: Number(ripple2Scale.toFixed(4)),
     ripple2Opacity: Number(ripple2Opacity.toFixed(4)),
     clicked,
+    labelVisible,
   };
 }
 
 export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
   node,
 }) => {
-  const { localT, parentDelay } = useSceneTime();
-  const state = computeCursorClickState(node, localT, parentDelay);
+  const { localT, parentDelay, sceneId, aspect } = useSceneTime();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [measuredEnd, setMeasuredEnd] = useState<StagePointPct | null>(null);
+  const [targetHandlesLabel, setTargetHandlesLabel] = useState(false);
+
+  const measureTarget = () => {
+    if (!node.target || typeof document === "undefined") {
+      setMeasuredEnd((prev) => (prev === null ? prev : null));
+      setTargetHandlesLabel((prev) => (prev ? false : prev));
+      return;
+    }
+    const rootEl = rootRef.current;
+    if (!rootEl) return;
+    const stageEl = rootEl.closest("[data-kintax-stage]") as HTMLElement | null;
+    const sceneEl = rootEl.closest("[data-scene-id]") as HTMLElement | null;
+    if (!stageEl || !sceneEl) return;
+
+    const safeId =
+      typeof CSS !== "undefined" && typeof CSS.escape === "function"
+        ? CSS.escape(node.target)
+        : node.target.replace(/"/g, '\\"');
+    const targetEl = sceneEl.querySelector(
+      `[data-kintax-id="${safeId}"]`
+    ) as HTMLElement | null;
+    if (!targetEl) {
+      setMeasuredEnd((prev) => (prev === null ? prev : null));
+      setTargetHandlesLabel((prev) => (prev ? false : prev));
+      return;
+    }
+
+    const badgeClicked = Boolean(
+      targetEl.matches('[data-component="Badge"][data-clicked="true"]') ||
+        targetEl.querySelector('[data-component="Badge"][data-clicked="true"]')
+    );
+    setTargetHandlesLabel((prev) => (prev === badgeClicked ? prev : badgeClicked));
+
+    const next = computeTargetAnchorPct(
+      targetEl.getBoundingClientRect(),
+      stageEl.getBoundingClientRect(),
+      0.5,
+      0.5
+    );
+    setMeasuredEnd((prev) =>
+      prev &&
+      Math.abs(prev.x - next.x) < 0.01 &&
+      Math.abs(prev.y - next.y) < 0.01
+        ? prev
+        : next
+    );
+  };
+
+  useLayoutEffect(() => {
+    measureTarget();
+  });
+
+  useEffect(() => {
+    if (!node.target || typeof document === "undefined" || !document.fonts?.ready) {
+      return;
+    }
+    let active = true;
+    document.fonts.ready.then(() => {
+      if (active) measureTarget();
+    });
+    return () => {
+      active = false;
+    };
+  }, [node.target, sceneId, aspect]);
+
+  const state = computeCursorClickState(
+    node,
+    localT,
+    parentDelay,
+    node.target ? (measuredEnd ?? undefined) : undefined
+  );
   const rippleColor = node.rippleColor ?? "var(--kx-accent)";
 
   const wrapStyle: CSSProperties = {
     position: "absolute",
     inset: 0,
     pointerEvents: "none",
-    zIndex: 28,
+    zIndex: 35,
     overflow: "hidden",
   };
 
   if (!state.visible) {
-    return <div data-component="CursorClick" style={wrapStyle} />;
+    return (
+      <div
+        ref={rootRef}
+        data-component="CursorClick"
+        data-cursor-target={node.target ?? undefined}
+        data-audit-ignore="true"
+        style={wrapStyle}
+      />
+    );
   }
 
   return (
     <div
+      ref={rootRef}
       data-component="CursorClick"
+      data-cursor-target={node.target ?? undefined}
       data-cursor-style={node.style}
       data-clicked={state.clicked ? "true" : "false"}
+      data-audit-ignore="true"
       style={wrapStyle}
     >
+      {/* 0x0 Hotspot Anchor: exact (left, top) coordinate IS the cursor tip pixel */}
       <div
+        data-cursor-hotspot="true"
+        data-x-pct={state.xPct}
+        data-y-pct={state.yPct}
         style={{
           position: "absolute",
           left: `${state.xPct}%`,
           top: `${state.yPct}%`,
+          width: 0,
+          height: 0,
           opacity: state.opacity,
-          transform: `translate3d(-12%, -10%, 0) scale(${state.scale})`,
-          transformOrigin: "12% 10%",
+          transform: `scale(${state.scale})`,
+          transformOrigin: "0 0",
         }}
       >
-        {/* Dual Concentric Click Ripples */}
+        {/* Dual Concentric Click Ripples centered directly on hotspot (0, 0) */}
         {state.clicked && (
           <svg
             width="6cqmin"
@@ -155,8 +313,8 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
             aria-hidden="true"
             style={{
               position: "absolute",
-              left: "-2.6cqmin",
-              top: "-2.6cqmin",
+              left: "-3cqmin",
+              top: "-3cqmin",
               width: "6cqmin",
               height: "6cqmin",
               overflow: "visible",
@@ -188,13 +346,17 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
           </svg>
         )}
 
-        {/* Cursor Glyph */}
+        {/* Cursor Glyph positioned so its exact tip/center sits on (0, 0) */}
         {node.style === "crosshair" ? (
           <svg
             viewBox="0 0 36 36"
             style={{
+              position: "absolute",
+              left: 0,
+              top: 0,
               width: "3.4cqmin",
               height: "3.4cqmin",
+              transform: "translate(-50%, -50%)",
               display: "block",
               filter: "drop-shadow(0 0.4cqmin 0.8cqmin rgba(0,0,0,0.45))",
             }}
@@ -216,20 +378,30 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
         ) : node.style === "dot" ? (
           <div
             style={{
+              position: "absolute",
+              left: 0,
+              top: 0,
               width: "2.4cqmin",
               height: "2.4cqmin",
+              transform: "translate(-50%, -50%)",
               borderRadius: "999px",
               backgroundColor: "var(--kx-accent)",
               border: "max(1.5px, 0.25cqmin) solid #FFFFFF",
-              boxShadow: "0 0 1.4cqmin var(--kx-bloom, var(--kx-highlight)), 0 0.4cqmin 1cqmin rgba(0,0,0,0.35)",
+              boxShadow:
+                "0 0 1.4cqmin var(--kx-bloom, var(--kx-highlight)), 0 0.4cqmin 1cqmin rgba(0,0,0,0.35)",
             }}
           />
         ) : (
           <svg
             viewBox="0 0 28 32"
             style={{
+              position: "absolute",
+              left: 0,
+              top: 0,
               width: "3.2cqmin",
               height: "3.6cqmin",
+              // Tip vertex is at (3, 2) inside 28x32 viewBox -> shift (-3/28, -2/32)
+              transform: "translate(-10.714%, -6.25%)",
               display: "block",
               filter: "drop-shadow(0 0.45cqmin 0.9cqmin rgba(0,0,0,0.42))",
             }}
@@ -244,13 +416,14 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
           </svg>
         )}
 
-        {/* Optional Tooltip Badge */}
-        {node.label && (
+        {/* Tooltip Label Badge: strictly invisible before clickAt or if target Badge handles it */}
+        {state.labelVisible && node.label && !targetHandlesLabel && (
           <div
+            data-cursor-label="true"
             style={{
               position: "absolute",
-              left: "2.6cqmin",
-              top: "2.4cqmin",
+              left: "2.1cqmin",
+              top: "2.0cqmin",
               whiteSpace: "nowrap",
               padding: "0.45cqmin 1.1cqmin",
               borderRadius: "var(--kx-radius-pill)",
@@ -271,3 +444,4 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
     </div>
   );
 };
+

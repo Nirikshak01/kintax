@@ -110,10 +110,10 @@ export const VideoClipView: React.FC<VideoClipViewProps> = ({
   node,
   fullBleed = false,
 }) => {
-  const { localT, parentDelay, assets, aspect } = useSceneTime();
-  const effectiveDelay = parentDelay + node.delay;
+  const { localT, parentDelay, assets, aspect, inGrid } = useSceneTime();
+  const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
-    getEnterStyle(node.enter, localT, effectiveDelay, node.duration)
+    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration)
   );
 
   const resolvedSrc =
@@ -161,7 +161,7 @@ export const VideoClipView: React.FC<VideoClipViewProps> = ({
       }
     : {
         position: "relative",
-        width: isPortrait ? "min(88cqw, 100%)" : "min(64cqw, 100%)",
+        width: isPortrait ? "min(78cqw, 100%)" : "min(64cqw, 100%)",
         aspectRatio: "16 / 9",
         maxHeight: isPortrait ? "38cqh" : "60cqh",
         margin: "0 auto",
@@ -183,6 +183,7 @@ export const VideoClipView: React.FC<VideoClipViewProps> = ({
     <div
       data-component="VideoClip"
       data-trim-start={node.trimStart}
+      data-audit-ignore={fullBleed ? "true" : undefined}
       style={containerStyle}
     >
       {showFallback ? (

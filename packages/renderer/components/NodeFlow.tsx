@@ -85,7 +85,7 @@ function renderNodeIcon(icon: string | undefined, idx: number, isActive: boolean
         <span
           style={{
             fontFamily: "var(--kx-font-mono)",
-            fontSize: "clamp(2px, 1.35cqmin, 16px)",
+            fontSize: "var(--kx-text-caption)",
             fontWeight: 700,
             color: stroke,
           }}
@@ -97,15 +97,16 @@ function renderNodeIcon(icon: string | undefined, idx: number, isActive: boolean
 }
 
 export const NodeFlowView: React.FC<{ node: NodeFlowNode }> = ({ node }) => {
-  const { localT, parentDelay, aspect } = useSceneTime();
-  const effectiveDelay = parentDelay + node.delay;
+  const { localT, parentDelay, aspect, inGrid } = useSceneTime();
+  const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
-    getEnterStyle(node.enter, localT, effectiveDelay, node.duration)
+    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, Math.min(node.duration, 0.45))
   );
 
   const isVertical = node.direction === "vertical" || aspect === "9:16";
   const state = computeNodeFlowState(node, localT, parentDelay);
   const items = node.nodes.slice(0, 5);
+  const isFive = items.length >= 5;
 
   const containerStyle: CSSProperties = {
     display: "flex",
@@ -113,7 +114,8 @@ export const NodeFlowView: React.FC<{ node: NodeFlowNode }> = ({ node }) => {
     alignItems: "center",
     justifyContent: "center",
     width: "100%",
-    maxWidth: isVertical ? "84cqw" : "92cqw",
+    maxWidth: isVertical ? "78cqw" : isFive ? "86cqw" : "80cqw",
+    margin: "0 auto",
     gap: 0,
     ...enterCss,
   };
@@ -126,9 +128,9 @@ export const NodeFlowView: React.FC<{ node: NodeFlowNode }> = ({ node }) => {
       style={containerStyle}
     >
       {items.map((item, idx) => {
-        const cardDelay = effectiveDelay + idx * 0.1;
+        const cardDelay = effectiveDelay + idx * 0.08;
         const cardEnter = enterStyleToCss(
-          getEnterStyle("spring-scale", localT, cardDelay, 0.45)
+          getEnterStyle("spring-scale", localT, cardDelay, 0.4)
         );
         const isActive = idx === state.activeIdx;
         const dotPos = clamp(state.beamProgress * 100, 0, 100);
@@ -141,10 +143,17 @@ export const NodeFlowView: React.FC<{ node: NodeFlowNode }> = ({ node }) => {
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: "1.2cqmin",
-                padding: isVertical ? "1.3cqmin 2.2cqmin" : "1.5cqmin 2cqmin",
-                minWidth: isVertical ? "58cqw" : "15cqw",
-                maxWidth: isVertical ? "78cqw" : "24cqw",
+                gap: isFive && !isVertical ? "0.75cqmin" : "1.2cqmin",
+                padding: isVertical
+                  ? isFive
+                    ? "1.05cqmin 1.7cqmin"
+                    : "1.3cqmin 2.0cqmin"
+                  : isFive
+                    ? "1.05cqmin 1.15cqmin"
+                    : "1.4cqmin 1.7cqmin",
+                minWidth: isVertical ? "54cqw" : isFive ? "auto" : "14cqw",
+                maxWidth: isVertical ? "76cqw" : isFive ? "22cqw" : "24cqw",
+                flexShrink: isFive && !isVertical ? 1 : 0,
                 borderRadius: "var(--kx-radius-card)",
                 backgroundColor: isActive ? "var(--kx-bg-elevated)" : "var(--kx-surface)",
                 border: isActive
@@ -158,9 +167,9 @@ export const NodeFlowView: React.FC<{ node: NodeFlowNode }> = ({ node }) => {
             >
               <div
                 style={{
-                  width: "3.2cqmin",
-                  height: "3.2cqmin",
-                  borderRadius: "0.75cqmin",
+                  width: isFive && !isVertical ? "3.2cqmin" : "4.4cqmin",
+                  height: isFive && !isVertical ? "3.2cqmin" : "4.4cqmin",
+                  borderRadius: "0.85cqmin",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -210,10 +219,11 @@ export const NodeFlowView: React.FC<{ node: NodeFlowNode }> = ({ node }) => {
             {idx < items.length - 1 && (
               <svg
                 aria-hidden="true"
+                data-connector-direction={isVertical ? "vertical" : "horizontal"}
                 viewBox={isVertical ? "0 0 24 44" : "0 0 64 24"}
                 style={{
-                  width: isVertical ? "2.4cqmin" : "5.2cqw",
-                  height: isVertical ? "3.8cqh" : "2.4cqmin",
+                  width: isVertical ? "2.4cqmin" : isFive ? "2.1cqw" : "4.4cqw",
+                  height: isVertical ? (isFive ? "2.6cqh" : "3.6cqh") : "2.4cqmin",
                   flexShrink: 0,
                   overflow: "visible",
                 }}
@@ -224,27 +234,32 @@ export const NodeFlowView: React.FC<{ node: NodeFlowNode }> = ({ node }) => {
                       x1="12"
                       y1="2"
                       x2="12"
-                      y2="42"
+                      y2="32"
                       stroke="var(--kx-surface-border)"
-                      strokeWidth="2"
+                      strokeWidth="2.2"
                     />
                     <line
                       x1="12"
                       y1="2"
                       x2="12"
-                      y2="42"
+                      y2="32"
                       stroke="var(--kx-accent)"
-                      strokeWidth="2.2"
+                      strokeWidth="2.4"
                       strokeDasharray={node.beamStyle === "solid" ? undefined : "5 5"}
                       strokeDashoffset={
                         node.beamStyle === "solid" ? undefined : -state.pulseOffset
                       }
-                      strokeOpacity={0.85}
+                      strokeOpacity={0.9}
+                    />
+                    <polygon
+                      data-connector-arrow="vertical"
+                      points="6.5,31 12,42 17.5,31"
+                      fill="var(--kx-accent)"
                     />
                     {node.beamStyle === "pulse" && (
                       <circle
                         cx="12"
-                        cy={lerpConnector(2, 42, dotPos / 100)}
+                        cy={lerpConnector(2, 31, dotPos / 100)}
                         r="3.2"
                         fill="var(--kx-accent)"
                       />
@@ -255,27 +270,32 @@ export const NodeFlowView: React.FC<{ node: NodeFlowNode }> = ({ node }) => {
                     <line
                       x1="2"
                       y1="12"
-                      x2="62"
+                      x2="51"
                       y2="12"
                       stroke="var(--kx-surface-border)"
-                      strokeWidth="2"
+                      strokeWidth="2.2"
                     />
                     <line
                       x1="2"
                       y1="12"
-                      x2="62"
+                      x2="51"
                       y2="12"
                       stroke="var(--kx-accent)"
-                      strokeWidth="2.2"
+                      strokeWidth="2.4"
                       strokeDasharray={node.beamStyle === "solid" ? undefined : "6 5"}
                       strokeDashoffset={
                         node.beamStyle === "solid" ? undefined : -state.pulseOffset
                       }
-                      strokeOpacity={0.85}
+                      strokeOpacity={0.9}
+                    />
+                    <polygon
+                      data-connector-arrow="horizontal"
+                      points="50,6.5 62,12 50,17.5"
+                      fill="var(--kx-accent)"
                     />
                     {node.beamStyle === "pulse" && (
                       <circle
-                        cx={lerpConnector(2, 62, dotPos / 100)}
+                        cx={lerpConnector(2, 50, dotPos / 100)}
                         cy="12"
                         r="3.4"
                         fill="var(--kx-accent)"

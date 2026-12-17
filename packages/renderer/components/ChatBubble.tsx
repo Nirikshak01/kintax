@@ -60,18 +60,23 @@ export function computeChatBubbleState(
 }
 
 export const ChatBubbleView: React.FC<{ node: ChatBubbleNode }> = ({ node }) => {
-  const { localT, parentDelay, aspect } = useSceneTime();
-  const effectiveDelay = parentDelay + node.delay;
+  const { localT, parentDelay, aspect, inGrid } = useSceneTime();
+  const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
-    getEnterStyle(node.enter, localT, effectiveDelay, node.duration)
+    getEnterStyle(
+      inGrid ? "none" : node.enter,
+      localT,
+      effectiveDelay,
+      Math.min(node.duration, 0.45)
+    )
   );
 
   const isPortrait = aspect === "9:16";
   const isDarkCard = node.bubbleTheme === "dark";
-  const state = computeChatBubbleState(node, localT, parentDelay);
+  const state = computeChatBubbleState(node, localT, inGrid ? parentDelay - node.delay : parentDelay);
 
   const replyEnter = enterStyleToCss(
-    getEnterStyle("spring-up", localT, state.replyDelay, 0.45)
+    getEnterStyle("spring-up", localT, state.replyDelay, 0.42)
   );
 
   const frameStyle: CSSProperties = {
@@ -79,7 +84,8 @@ export const ChatBubbleView: React.FC<{ node: ChatBubbleNode }> = ({ node }) => 
     flexDirection: "column",
     gap: "1.6cqmin",
     width: "100%",
-    maxWidth: isPortrait ? "92cqw" : "74cqw",
+    maxWidth: isPortrait ? "min(78cqw, 100%)" : "min(74cqw, 100%)",
+    margin: "0 auto",
     padding: "2.2cqmin",
     borderRadius: "var(--kx-radius-card)",
     backgroundColor: isDarkCard ? "rgba(12, 13, 18, 0.88)" : "rgba(255, 255, 255, 0.92)",

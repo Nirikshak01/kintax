@@ -5,7 +5,13 @@ export {
   type SceneRole,
   type TransitionStyleResult,
 } from "./Scene";
-export { SceneContext, useSceneTime } from "./context";
+export {
+  SceneContext,
+  ClickTargetsContext,
+  useClickTargets,
+  useSceneTime,
+  type ClickTargetTiming,
+} from "./context";
 export { CameraRig } from "./Camera";
 export { BackdropRenderer } from "./Backdrop";
 export {
@@ -33,7 +39,11 @@ export { VideoClipView } from "./VideoClip";
 export {
   CursorClickView,
   computeCursorClickState,
+  computeTargetAnchorPct,
+  computeTargetClickPressScale,
   type CursorClickState,
+  type RectLike,
+  type StagePointPct,
 } from "./CursorClick";
 export {
   NodeFlowView,

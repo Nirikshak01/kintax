@@ -1,0 +1,64 @@
+root = Video("16:9", "cyber-terminal", [s1, s2, s3, s4], {
+  fps: 30,
+  title: "Live Agent Workflow",
+  bgm: "deep-synth-pulse",
+  postFx: { bloom: 0.22, vignette: 0.25, grain: 0.03 }
+})
+
+s1 = Scene(3.1, [
+  Camera("push-in", 0.3),
+  Backdrop("dot-grid"),
+  GlowOrb("#10FF88", "center", { size: "lg", intensity: 0.32 }),
+  CenterStack([s1Badge, agentChat], { gap: "md" })
+], { transition: "cut", sfx: "sub-drop" })
+
+s1Badge = Badge("AGENT WORKFLOW · @openuidev/lang-core", "accent", { enter: "spring-scale", delay: 0.05 })
+agentChat = ChatBubble("Ship a dark 12s launch reel.", "Compiling 4 deterministic scenes.", {
+  sender: "Developer",
+  assistant: "Kintax Agent",
+  typing: true,
+  theme: "dark",
+  delay: 0.1
+})
+
+s2 = Scene(3.4, [
+  Backdrop("swiss-grid", { vignette: true }),
+  CenterStack([cmpBadge, codeCompare, linesMetric], { gap: "sm" })
+], { transition: "wipe-up", transitionDuration: 0.4, sfx: "whoosh-tech" })
+
+cmpBadge = Badge("KEYFRAMES VS OPENUI LANG", "neutral", { enter: "spring-scale", delay: 0.05 })
+codeCompare = CompareSplit([keyframeCode], [openuiCode], {
+  leftLabel: "Keyframes",
+  rightLabel: "OpenUI Lang",
+  sweepFrom: 0.2,
+  sweepTo: 0.78,
+  delay: 0.12
+})
+keyframeCode = CodeBlock("@keyframes rise {\n  0% { opacity: 0; }\n  100% { opacity: 1; }\n}", "css", { filename: "motion.css", typing: false })
+openuiCode = CodeBlock("s1 = Scene(3.1, [\n  ChatBubble(...)\n])", "ts", { filename: "reel.oui", typing: false })
+linesMetric = MetricCounter(64, "Lines for This 4-Scene Video", { from: 0, suffix: " lines", delay: 0.25 })
+
+s3 = Scene(3.2, [
+  Backdrop("perspective-grid"),
+  CenterStack([pipeBadge, renderPipe], { gap: "md" })
+], { transition: "morph-blur", transitionDuration: 0.4, sfx: "servo-whir" })
+
+pipeBadge = Badge("ZERO-DISK RENDER PIPELINE", "accent", { enter: "spring-scale", delay: 0.05 })
+renderPipe = NodeFlow([
+  { label: "OpenUI Lang", sublabel: ".oui AST", icon: "code" },
+  { label: "Kintax", sublabel: "f(t) Stage", icon: "spark" },
+  { label: "Chromium", sublabel: "CDP Seek", icon: "zap" },
+  { label: "FFmpeg", sublabel: "image2pipe", icon: "layers" },
+  { label: "MP4", sublabel: "1080p", icon: "layers" }
+], { beamStyle: "pulse", delay: 0.12 })
+
+s4 = Scene(3.5, [
+  Backdrop("scanlines"),
+  CenterStack([installTerm], { gap: "md" }),
+  copyCursor
+], { transition: "iris", transitionDuration: 0.4, sfx: "click-confirm" })
+
+installTerm = DeviceFrame("terminal", [installCode, copyBtn], { title: "zsh — install", theme: "dark", delay: 0.1 })
+installCode = CodeBlock("curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh | sh", "bash", { typing: false, showLineNumbers: false })
+copyBtn = Badge("Copy", "accent", { enter: "spring-scale", delay: 0.2 })
+copyCursor = CursorClick("copyBtn", 1.5, "Copied!", { from: "bottom-right", style: "pointer", sfx: "pop-crisp" })
