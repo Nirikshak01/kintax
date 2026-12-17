@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { DeviceFrameNode } from "../../lang/types";
 import { enterStyleToCss, getEnterStyle } from "../core/physics";
 import { ComponentListRenderer } from "./ComponentRenderer";
-import { resolveAssetSrc, SceneContext, useSceneTime } from "./context";
+import { resolveAssetSrc, SceneContext, useAutoFitText, useSceneTime } from "./context";
 
 export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
   node,
@@ -36,6 +36,8 @@ export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
     query: node.query,
   });
 
+  const titleBarRef = useRef<HTMLDivElement>(null);
+  useAutoFitText(titleBarRef, [node.url, node.title, node.device]);
   const [imgFailed, setImgFailed] = useState(false);
   useEffect(() => {
     setImgFailed(false);
@@ -180,6 +182,7 @@ export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
           </div>
 
           <div
+            ref={titleBarRef}
             style={{
               flex: 1,
               textAlign: "center",

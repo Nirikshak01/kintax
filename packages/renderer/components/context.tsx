@@ -1,4 +1,5 @@
-import React, { createContext, useContext } from "react";
+import React, { createContext, useContext, useLayoutEffect } from "react";
+import type { RefObject } from "react";
 import { useClock } from "../core/clock";
 
 export interface ClickTargetTiming {
@@ -12,6 +13,7 @@ export interface SceneContextValue {
   sceneStartTime: number;
   sceneDuration: number;
   hasSubtitles: boolean;
+  scenePadding?: "none" | "sm" | "md" | "lg";
   parentDelay: number;
   hideTreeCursor?: boolean;
   inGrid?: boolean;
@@ -22,6 +24,7 @@ export const SceneContext = createContext<SceneContextValue>({
   sceneStartTime: 0,
   sceneDuration: 4,
   hasSubtitles: false,
+  scenePadding: "md",
   parentDelay: 0,
   hideTreeCursor: false,
   inGrid: false,
@@ -66,4 +69,68 @@ export function resolveAssetSrc(
   if (assetId && assets[assetId]) return assets[assetId];
   if (query && assets[query]) return assets[query];
   return undefined;
+}
+
+/**
+ * Pure helper computing fitted font size (px) respecting the 2.6cqmin floor.
+ */
+export function computeAutoFitFontSize(params: {
+  basePx: number;
+  clientWidth: number;
+  scrollWidth: number;
+  clientHeight: number;
+  scrollHeight: number;
+  floorPx: number;
+}): number | null {
+  const { basePx, clientWidth, scrollWidth, clientHeight, scrollHeight, floorPx } = params;
+  if (!Number.isFinite(basePx) || basePx <= floorPx) return null;
+  const overW = clientWidth > 0 && scrollWidth > clientWidth + 1;
+  const overH = clientHeight > 0 && scrollHeight > clientHeight + 1;
+  if (!overW && !overH) return null;
+
+  const ratioW = overW ? clientWidth / scrollWidth : 1;
+  const ratioH = overH ? clientHeight / scrollHeight : 1;
+  const target = Math.max(floorPx, Math.floor(basePx * Math.min(ratioW, ratioH) * 0.96));
+  return target < basePx ? target : null;
+}
+
+/**
+ * Deterministic auto-fit typography guard: scales overflowing text down to
+ * the 2.6cqmin floor in useLayoutEffect instead of clipping.
+ */
+export function useAutoFitText(
+  ref: RefObject<HTMLElement | null>,
+  deps: readonly unknown[]
+): void {
+  useLayoutEffect(() => {
+    if (typeof window === "undefined") return;
+    const el = ref.current;
+    if (!el) return;
+
+    el.style.fontSize = "";
+    const cs = window.getComputedStyle(el);
+    const basePx = parseFloat(cs.fontSize);
+    if (!Number.isFinite(basePx) || basePx <= 0) return;
+
+    const stageEl = el.closest("[data-kintax-stage]") as HTMLElement | null;
+    const stageRect = stageEl?.getBoundingClientRect();
+    const minStageDim =
+      stageRect && stageRect.width > 0 && stageRect.height > 0
+        ? Math.min(stageRect.width, stageRect.height)
+        : 0;
+    const floorPx = minStageDim > 0 ? Math.max(2.6, minStageDim * 0.026) : 12;
+
+    const fitted = computeAutoFitFontSize({
+      basePx,
+      clientWidth: el.clientWidth,
+      scrollWidth: el.scrollWidth,
+      clientHeight: el.clientHeight,
+      scrollHeight: el.scrollHeight,
+      floorPx,
+    });
+    if (fitted !== null) {
+      el.style.fontSize = `${fitted}px`;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
 }

@@ -108,15 +108,19 @@ export const VectorStageView: React.FC<{ node: VectorStageNode }> = ({
       ? "min(68cqw, 34cqh)"
       : "min(52cqw, 48cqh)";
 
+  const labelPosition = node.labelPosition ?? "inside";
+  const labelGap = node.labelGap ?? 1.4;
+
   const wrapStyle: CSSProperties = {
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
     justifyContent: "center",
-    gap: "1.4cqmin",
+    gap: `${labelGap}cqmin`,
     width: "100%",
     maxWidth: isPortrait ? "min(80cqw, 100%)" : "min(76cqw, 100%)",
     margin: "0 auto",
+    position: "relative",
     ...enterCss,
   };
 
@@ -427,31 +431,54 @@ export const VectorStageView: React.FC<{ node: VectorStageNode }> = ({
     }
   };
 
+  const labelEl =
+    node.label && labelPosition !== "none" ? (
+      <div
+        data-vector-label={labelPosition}
+        style={{
+          fontFamily: "var(--kx-font-mono)",
+          fontSize: "var(--kx-text-caption)",
+          fontWeight: 600,
+          letterSpacing: "0.08em",
+          textTransform: "uppercase",
+          color: "var(--kx-muted)",
+          padding: "0.45cqmin 1.2cqmin",
+          borderRadius: "var(--kx-radius-pill)",
+          backgroundColor: "var(--kx-surface)",
+          border: "1px solid var(--kx-surface-border)",
+          whiteSpace: "nowrap",
+          ...(labelPosition === "inside"
+            ? {
+                position: "relative",
+              }
+            : {}),
+        }}
+      >
+        {node.label}
+      </div>
+    ) : null;
+
   return (
     <div
       data-component="VectorStage"
       data-preset={node.preset}
+      data-label-position={labelPosition}
       style={wrapStyle}
     >
-      {renderPreset()}
-      {node.label && (
-        <div
-          style={{
-            fontFamily: "var(--kx-font-mono)",
-            fontSize: "var(--kx-text-caption)",
-            fontWeight: 600,
-            letterSpacing: "0.08em",
-            textTransform: "uppercase",
-            color: "var(--kx-muted)",
-            padding: "0.45cqmin 1.2cqmin",
-            borderRadius: "var(--kx-radius-pill)",
-            backgroundColor: "var(--kx-surface)",
-            border: "1px solid var(--kx-surface-border)",
-          }}
-        >
-          {node.label}
-        </div>
-      )}
+      {labelPosition === "outside-top" && labelEl}
+      <div
+        data-vector-frame="true"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          position: "relative",
+        }}
+      >
+        {renderPreset()}
+      </div>
+      {(labelPosition === "inside" || labelPosition === "outside-bottom") &&
+        labelEl}
     </div>
   );
 };

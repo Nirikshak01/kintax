@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 import type { CSSProperties } from "react";
 import type { KineticTextNode, KineticTextVariant } from "../../lang/types";
 import {
@@ -9,7 +9,7 @@ import {
   getScrambleText,
   getTypewriterText,
 } from "../core/physics";
-import { useSceneTime } from "./context";
+import { useAutoFitText, useSceneTime } from "./context";
 
 interface VariantTypography {
   fontSize: string;
@@ -272,6 +272,8 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
   node,
 }) => {
   const { localT, parentDelay, aspect, inGrid } = useSceneTime();
+  const textRef = useRef<HTMLDivElement>(null);
+  useAutoFitText(textRef, [node.text, node.variant, aspect, inGrid]);
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const effectiveEnter = inGrid ? "none" : node.enter;
   const isPortrait = aspect === "9:16";
@@ -371,6 +373,7 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
 
     return wrapWithViewfinder(
       <div
+        ref={textRef}
         data-component="KineticText"
         data-variant={node.variant}
         data-bloom={node.bloom ? "true" : undefined}
@@ -425,6 +428,7 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
 
     return wrapWithViewfinder(
       <div
+        ref={textRef}
         data-component="KineticText"
         data-variant={node.variant}
         data-bloom={node.bloom ? "true" : undefined}
@@ -456,6 +460,7 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
     const segments = splitTextByHighlight(node.text, node.highlight);
     return wrapWithViewfinder(
       <div
+        ref={textRef}
         data-component="KineticText"
         data-variant={node.variant}
         data-bloom={node.bloom ? "true" : undefined}
@@ -486,6 +491,7 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
 
   return wrapWithViewfinder(
     <div
+      ref={textRef}
       data-component="KineticText"
       data-variant={node.variant}
       data-bloom={node.bloom ? "true" : undefined}

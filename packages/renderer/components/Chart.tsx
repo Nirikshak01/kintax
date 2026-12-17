@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 import type { CSSProperties } from "react";
 import type { ChartDatum, ChartNode } from "../../lang/types";
 import {
@@ -10,7 +10,7 @@ import {
   lerp,
   spring,
 } from "../core/physics";
-import { useSceneTime } from "./context";
+import { useAutoFitText, useSceneTime } from "./context";
 
 interface Point2D {
   x: number;
@@ -227,6 +227,8 @@ const RingChartSvg: React.FC<{
 
 export const ChartView: React.FC<{ node: ChartNode }> = ({ node }) => {
   const { localT, parentDelay, inGrid } = useSceneTime();
+  const titleRef = useRef<HTMLDivElement>(null);
+  useAutoFitText(titleRef, [node.title, inGrid]);
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
     getEnterStyle(
@@ -305,6 +307,7 @@ export const ChartView: React.FC<{ node: ChartNode }> = ({ node }) => {
     >
       {node.title && (
         <div
+          ref={titleRef}
           style={{
             fontFamily: "var(--kx-font-mono)",
             fontSize: "var(--kx-text-caption)",
@@ -312,6 +315,7 @@ export const ChartView: React.FC<{ node: ChartNode }> = ({ node }) => {
             letterSpacing: "0.06em",
             textTransform: "uppercase",
             color: "var(--kx-muted)",
+            textWrap: "balance",
           }}
         >
           {node.title}

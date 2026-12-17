@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { CameraNode } from "../../lang/types";
 import {
@@ -10,6 +10,7 @@ import {
   lerp,
   linear,
 } from "../core/physics";
+import type { RectLike } from "./CursorClick";
 import { useSceneTime } from "./context";
 
 export interface CameraRigProps {
@@ -17,22 +18,90 @@ export interface CameraRigProps {
   children: React.ReactNode;
 }
 
+export interface CameraFollowGeometry {
+  targetRect: RectLike;
+  stageRect: RectLike;
+}
+
+function getEaseFn(ease: CameraNode["ease"] | undefined) {
+  switch (ease) {
+    case "linear":
+      return linear;
+    case "cubic":
+      return easeOutCubic;
+    case "spring":
+      return easeOutExpo;
+    case "ease-in-out":
+    default:
+      return easeInOutQuint;
+  }
+}
+
+/**
+ * Pure helper computing deterministic pan (cqw/cqh) and zoom for Camera(follow)
+ * from the target's un-transformed bounding box inside stageRect, bounded so
+ * the stage never drifts out of frame.
+ */
+export function computeCameraFollowTransform(
+  node: CameraNode,
+  localT: number,
+  sceneDuration: number,
+  geom: CameraFollowGeometry | null | undefined
+): { scaleFactor: number; tx: number; ty: number } {
+  if (!node.follow || !geom) {
+    return { scaleFactor: 1, tx: 0, ty: 0 };
+  }
+  const { targetRect, stageRect } = geom;
+  if (
+    !Number.isFinite(stageRect.width) ||
+    !Number.isFinite(stageRect.height) ||
+    stageRect.width <= 0 ||
+    stageRect.height <= 0
+  ) {
+    return { scaleFactor: 1, tx: 0, ty: 0 };
+  }
+
+  const followFrom = Math.max(0, node.followFrom ?? 0);
+  const followDuration = Math.max(
+    0.05,
+    node.followDuration ?? Math.max(0.25, sceneDuration - followFrom)
+  );
+  const rawFollowU = clamp((localT - followFrom) / followDuration, 0, 1);
+  const followEaseFn = getEaseFn(node.followEasing ?? node.ease);
+  const followU = followEaseFn(rawFollowU);
+
+  const targetZoom = Math.max(1, node.followZoom ?? 1.35);
+  const scaleFactor = lerp(1, targetZoom, followU);
+
+  const stageCenterX = stageRect.left + stageRect.width * 0.5;
+  const stageCenterY = stageRect.top + stageRect.height * 0.5;
+  const targetCenterX = targetRect.left + targetRect.width * 0.5;
+  const targetCenterY = targetRect.top + targetRect.height * 0.5;
+
+  const dxPct = ((targetCenterX - stageCenterX) / stageRect.width) * 100;
+  const dyPct = ((targetCenterY - stageCenterY) / stageRect.height) * 100;
+
+  const maxPan = Math.max(0, 50 * (targetZoom - 1));
+  const targetTx = clamp(-targetZoom * dxPct, -maxPan, maxPan);
+  const targetTy = clamp(-targetZoom * dyPct, -maxPan, maxPan);
+
+  return {
+    scaleFactor: Number(scaleFactor.toFixed(4)),
+    tx: Number(lerp(0, targetTx, followU).toFixed(3)),
+    ty: Number(lerp(0, targetTy, followU).toFixed(3)),
+  };
+}
+
 export function computeCameraTransform(
   node: CameraNode,
   localT: number,
-  sceneDuration: number
+  sceneDuration: number,
+  followGeom?: CameraFollowGeometry | null
 ): { scale: number; tx: number; ty: number; rot: number; filter: string; shakeActive: boolean } {
   const safeDur = Math.max(0.1, sceneDuration);
   const rawU = clamp(localT / safeDur, 0, 1);
 
-  const easeFn =
-    node.ease === "linear"
-      ? linear
-      : node.ease === "cubic"
-        ? easeOutCubic
-        : node.ease === "spring"
-          ? easeOutExpo
-          : easeInOutQuint;
+  const easeFn = getEaseFn(node.ease);
 
   const u = easeFn(rawU);
   const intensity = clamp(node.intensity ?? 0.5, 0, 1);
@@ -105,6 +174,12 @@ export function computeCameraTransform(
     }
   }
 
+  // Optional follow-target tracking composes cleanly on top of preset
+  const follow = computeCameraFollowTransform(node, localT, sceneDuration, followGeom);
+  scale *= follow.scaleFactor;
+  tx += follow.tx;
+  ty += follow.ty;
+
   // Explicit pan/tilt overrides compose cleanly on top of preset
   if (node.panX !== undefined) {
     tx += lerp(0, node.panX, u);
@@ -142,11 +217,73 @@ export function computeCameraTransform(
 }
 
 export const CameraRig: React.FC<CameraRigProps> = ({ node, children }) => {
-  const { localT, sceneDuration } = useSceneTime();
+  const { localT, sceneDuration, sceneId, aspect } = useSceneTime();
+  const rigRef = useRef<HTMLDivElement>(null);
+  const [followGeom, setFollowGeom] = useState<CameraFollowGeometry | null>(null);
+
+  useLayoutEffect(() => {
+    if (!node.follow || typeof document === "undefined") {
+      setFollowGeom((prev) => (prev === null ? prev : null));
+      return;
+    }
+    const rigEl = rigRef.current;
+    if (!rigEl) return;
+    const sceneEl = rigEl.closest("[data-scene-id]") as HTMLElement | null;
+    if (!sceneEl) return;
+
+    const prevTransform = rigEl.style.transform;
+    rigEl.style.transform = "none";
+    try {
+      const safeId =
+        typeof CSS !== "undefined" && typeof CSS.escape === "function"
+          ? CSS.escape(node.follow)
+          : node.follow.replace(/"/g, '\\"');
+      const targetEl = sceneEl.querySelector(
+        `[data-kintax-id="${safeId}"]`
+      ) as HTMLElement | null;
+      if (!targetEl) {
+        setFollowGeom((prev) => (prev === null ? prev : null));
+        return;
+      }
+      const stageRect = rigEl.getBoundingClientRect();
+      const targetRect = targetEl.getBoundingClientRect();
+      setFollowGeom((prev) => {
+        if (
+          prev &&
+          Math.abs(prev.stageRect.width - stageRect.width) < 0.5 &&
+          Math.abs(prev.stageRect.height - stageRect.height) < 0.5 &&
+          Math.abs(prev.targetRect.left - targetRect.left) < 0.5 &&
+          Math.abs(prev.targetRect.top - targetRect.top) < 0.5 &&
+          Math.abs(prev.targetRect.width - targetRect.width) < 0.5 &&
+          Math.abs(prev.targetRect.height - targetRect.height) < 0.5
+        ) {
+          return prev;
+        }
+        return {
+          stageRect: {
+            left: stageRect.left,
+            top: stageRect.top,
+            width: stageRect.width,
+            height: stageRect.height,
+          },
+          targetRect: {
+            left: targetRect.left,
+            top: targetRect.top,
+            width: targetRect.width,
+            height: targetRect.height,
+          },
+        };
+      });
+    } finally {
+      rigEl.style.transform = prevTransform;
+    }
+  }, [node.follow, sceneId, aspect, localT]);
+
   const { scale, tx, ty, rot, filter, shakeActive } = computeCameraTransform(
     node,
     localT,
-    sceneDuration
+    sceneDuration,
+    followGeom
   );
 
   const rigStyle: CSSProperties = {
@@ -156,8 +293,10 @@ export const CameraRig: React.FC<CameraRigProps> = ({ node, children }) => {
 
   return (
     <div
+      ref={rigRef}
       className="kx-camera-rig"
       data-camera-motion={node.motion}
+      data-camera-follow={node.follow}
       data-shake-active={shakeActive ? "true" : "false"}
       style={rigStyle}
     >

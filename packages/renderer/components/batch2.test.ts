@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { compileOpenUI } from "../../lang";
 import type {
+  CameraNode,
   ChatBubbleNode,
   CursorClickNode,
   NodeFlowNode,
@@ -11,6 +12,7 @@ import type {
 } from "../../lang/types";
 import { StageClockProvider } from "../core/clock";
 import { computeAudioWaveLevels } from "./AudioWave";
+import { computeCameraFollowTransform, computeCameraTransform } from "./Camera";
 import { computeChatBubbleState } from "./ChatBubble";
 import { computeCompareSplitRatio } from "./CompareSplit";
 import {
@@ -21,7 +23,9 @@ import {
 import { computeNodeFlowState } from "./NodeFlow";
 import { buildSketchPaths, hashStringToSeed } from "./SketchAnnotate";
 import { Stage } from "./Stage";
-import { resolveAssetSrc } from "./context";
+import { computeAutoFitFontSize, resolveAssetSrc } from "./context";
+import { computeOverlayPlacement } from "./Overlay";
+import { computePinPosition } from "./Pin";
 import { computeTimelinePlayhead } from "./TimelineUI";
 import { computeVectorStageMetrics } from "./VectorStage";
 
@@ -419,4 +423,192 @@ test("resolveAssetSrc resolves asset:// URIs via assetMap, preserves data: URIs,
     resolveAssetSrc(assetMap, { query: "studio desk" }),
     "http://127.0.0.1:54321/__kintax_media__/query.jpg"
   );
+});
+
+test("Pin edge geometry (computePinPosition) handles all edges, aligns, gaps, and offsets in 16:9 & 9:16", () => {
+  const stage169 = { left: 0, top: 0, width: 1920, height: 1080 };
+  const target169 = { left: 860, top: 440, width: 200, height: 100 };
+  const pinBox = { width: 100, height: 40 };
+
+  const topCenter = computePinPosition(target169, pinBox, stage169, {
+    edge: "top",
+    align: "center",
+    gap: 10,
+  });
+  assert.equal(topCenter.xPx, 910);
+  assert.equal(topCenter.yPx, 390);
+
+  const bottomRightEnd = computePinPosition(target169, pinBox, stage169, {
+    edge: "bottom-right",
+    gap: 12,
+    offsetX: 5,
+    offsetY: -4,
+  });
+  assert.equal(bottomRightEnd.xPx, 1077); // 1060 + 12 + 5
+  assert.equal(bottomRightEnd.yPx, 548); // 540 + 12 - 4
+
+  const leftStart = computePinPosition(target169, pinBox, stage169, {
+    edge: "left",
+    align: "start",
+    gap: 8,
+  });
+  assert.equal(leftStart.xPx, 752); // 860 - 8 - 100
+  assert.equal(leftStart.yPx, 440);
+
+  const stage916 = { left: 0, top: 0, width: 1080, height: 1920 };
+  const target916 = { left: 240, top: 760, width: 600, height: 200 };
+  const centerPin = computePinPosition(target916, pinBox, stage916, {
+    edge: "center",
+  });
+  assert.equal(centerPin.xPx, 490);
+  assert.equal(centerPin.yPx, 840);
+  assert.ok(Math.abs(centerPin.xPct - (490 / 1080) * 100) < 0.01);
+});
+
+test("Overlay anchor math (computeOverlayPlacement) maps all 9 anchors and explicit x/y/size", () => {
+  const tr = computeOverlayPlacement({ anchor: "top-right" });
+  assert.equal(tr.left, "94%");
+  assert.equal(tr.top, "6%");
+  assert.equal(tr.translateX, -100);
+  assert.equal(tr.translateY, 0);
+
+  const custom = computeOverlayPlacement({
+    anchor: "bottom-left",
+    x: 12,
+    y: "88%",
+    width: "40cqw",
+    height: 15,
+  });
+  assert.equal(custom.left, "12%");
+  assert.equal(custom.top, "88%");
+  assert.equal(custom.width, "40cqw");
+  assert.equal(custom.height, "15%");
+  assert.equal(custom.translateX, 0);
+  assert.equal(custom.translateY, -100);
+});
+
+test("Camera(follow) computeCameraFollowTransform tracks target across 16:9 and 9:16 without drifting out of frame", () => {
+  const cam: CameraNode = {
+    kind: "Camera",
+    id: "cam_1",
+    motion: "static",
+    intensity: 0.5,
+    ease: "ease-in-out",
+    follow: "card_1",
+    followZoom: 1.5,
+    followFrom: 0.2,
+    followDuration: 0.8,
+    followEasing: "cubic",
+  };
+
+  for (const stageRect of [
+    { left: 0, top: 0, width: 1920, height: 1080 },
+    { left: 0, top: 0, width: 1080, height: 1920 },
+  ]) {
+    // Target offset slightly right & down from center
+    const nearCenterTarget = {
+      left: stageRect.width * 0.55,
+      top: stageRect.height * 0.55,
+      width: stageRect.width * 0.1,
+      height: stageRect.height * 0.1,
+    };
+    const atStart = computeCameraTransform(cam, 0.2, 3, {
+      stageRect,
+      targetRect: nearCenterTarget,
+    });
+    assert.equal(atStart.scale, 1);
+    assert.equal(atStart.tx, 0);
+    assert.equal(atStart.ty, 0);
+
+    const atEnd = computeCameraTransform(cam, 1.0, 3, {
+      stageRect,
+      targetRect: nearCenterTarget,
+    });
+    assert.equal(atEnd.scale, 1.5);
+    assert.ok(atEnd.tx < 0 && atEnd.ty < 0, "camera pans toward bottom-right target");
+    assert.ok(Math.abs(atEnd.tx) <= 50 * (atEnd.scale - 1) + 0.001);
+    assert.ok(Math.abs(atEnd.ty) <= 50 * (atEnd.scale - 1) + 0.001);
+
+    // Extreme corner target must clamp pan within 50*(scale-1) so stage never leaves frame
+    const cornerTarget = {
+      left: stageRect.width * 0.9,
+      top: stageRect.height * 0.9,
+      width: 40,
+      height: 40,
+    };
+    const clamped = computeCameraFollowTransform(cam, 1.0, 3, {
+      stageRect,
+      targetRect: cornerTarget,
+    });
+    assert.ok(Math.abs(clamped.tx) <= 25 + 0.001);
+    assert.ok(Math.abs(clamped.ty) <= 25 + 0.001);
+  }
+});
+
+test("computeAutoFitFontSize scales down overflowing text to 2.6cqmin floor", () => {
+  const fitted = computeAutoFitFontSize({
+    basePx: 80,
+    clientWidth: 400,
+    scrollWidth: 640,
+    clientHeight: 100,
+    scrollHeight: 100,
+    floorPx: 28,
+  });
+  assert.ok(fitted !== null && fitted >= 28 && fitted < 80);
+
+  const clampedAtFloor = computeAutoFitFontSize({
+    basePx: 40,
+    clientWidth: 100,
+    scrollWidth: 500,
+    clientHeight: 50,
+    scrollHeight: 50,
+    floorPx: 28,
+  });
+  assert.equal(clampedAtFloor, 28);
+
+  const noOverflow = computeAutoFitFontSize({
+    basePx: 48,
+    clientWidth: 400,
+    scrollWidth: 400,
+    clientHeight: 100,
+    scrollHeight: 100,
+    floorPx: 28,
+  });
+  assert.equal(noOverflow, null);
+});
+
+test("Phase 2 components (Overlay world/screen, Pin, SafeZone, MediaCutout background, VectorStage outside label) SSR-render cleanly", () => {
+  const cleanTl = compileOpenUI(`
+    root = Video("16:9", "midnight-saas", [s1])
+    s1 = Scene(3.5, [
+      Camera("push-in", 0.4, { follow: "stageOrb", followZoom: 1.3 }),
+      MediaCutout("studio desk", "full-bleed", { mode: "background" }),
+      SafeZone([
+        stageOrb,
+        KineticText("Precision Placement", "headline")
+      ], { justify: "center", align: "center", gap: "md" }),
+      Overlay([Badge("WORLD TAG")], { space: "world", anchor: "top-left" }),
+      Overlay([Badge("SCREEN HUD")], { space: "screen", anchor: "top-right" }),
+      Pin("stageOrb", "bottom", [Badge("PIN")])
+    ], { padding: "none" })
+    stageOrb = VectorStage("orbit-rings", "CORE", { labelPosition: "outside-bottom", labelGap: 1.8 })
+  `);
+  assert.equal(cleanTl.valid, true);
+  assert.equal(cleanTl.errors.length, 0);
+
+  const html = renderToStaticMarkup(
+    React.createElement(StageClockProvider, {
+      timeline: cleanTl,
+      t: 1.2,
+      registerCdpBridge: false,
+      children: React.createElement(Stage),
+    })
+  );
+  assert.ok(html.includes('data-component="SafeZone"'));
+  assert.ok(html.includes('data-space="world"'));
+  assert.ok(html.includes('data-space="screen"'));
+  assert.ok(html.includes('data-component="Pin"'));
+  assert.ok(html.includes('data-mode="background"'));
+  assert.ok(html.includes('data-label-position="outside-bottom"'));
+  assert.ok(html.includes('data-camera-follow="stageOrb"'));
 });

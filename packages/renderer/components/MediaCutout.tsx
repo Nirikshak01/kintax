@@ -131,9 +131,12 @@ export const MediaCutoutView: React.FC<{ node: MediaCutoutNode }> = ({
   }, [resolvedSrc]);
 
   const isPortrait = aspect === "9:16";
+  const mode = node.mode ?? "card";
+  const isBackground = mode === "background";
+  const isRaw = mode === "raw";
   const isCutout = node.shape === "cutout";
-  const isPolaroid = node.shape === "polaroid";
-  const isFullBleed = node.shape === "full-bleed";
+  const isPolaroid = !isBackground && !isRaw && node.shape === "polaroid";
+  const isFullBleed = isBackground || node.shape === "full-bleed";
 
   // Floating bob purely from Math.sin(localT)
   const floatOffsetY =
@@ -188,61 +191,78 @@ export const MediaCutoutView: React.FC<{ node: MediaCutoutNode }> = ({
     .filter(Boolean)
     .join(" ");
 
-  const outerStyle: CSSProperties = isFullBleed
+  const outerStyle: CSSProperties = isBackground
     ? {
+        position: "absolute",
+        inset: 0,
         width: "100%",
         height: "100%",
         overflow: "hidden",
-        position: "relative",
+        pointerEvents: "none",
+        zIndex: 1,
         opacity: enterCss.opacity,
         transform: composedTransform || "none",
         filter: combinedFilter,
         clipPath: enterCss.clipPath,
       }
-    : {
-        width: isCutout
-          ? isPortrait
-            ? "min(64cqw, 100%)"
-            : "min(36cqw, 100%)"
-          : isPortrait
-            ? "min(78cqw, 100%)"
-            : "min(44cqw, 100%)",
-        aspectRatio:
-          node.shape === "circle"
-            ? "1 / 1"
-            : isPolaroid
-              ? "4 / 4.4"
-              : "16 / 10",
-        maxHeight: isPortrait ? "34cqh" : "58cqh",
-        margin: "0 auto",
-        position: "relative",
-        overflow: "hidden",
-        borderRadius: borderRadiusMap[node.shape],
-        backgroundColor: isCutout
-          ? "transparent"
-          : isPolaroid
-            ? "#FFFFFF"
-            : "var(--kx-bg-elevated)",
-        border: isCutout
-          ? "none"
-          : isPolaroid
-            ? "1px solid rgba(20, 20, 19, 0.12)"
-            : node.frame === "border" || node.frame === "sticker"
-              ? "max(2px, 0.25cqmin) solid var(--kx-surface-border)"
-              : "1px solid var(--kx-surface-border)",
-        padding: isPolaroid
-          ? "clamp(2px, 1.4cqmin, 18px) clamp(2px, 1.4cqmin, 18px) clamp(6px, 4.2cqmin, 52px)"
-          : 0,
-        boxShadow: isCutout
-          ? "none"
-          : node.frame === "none"
-            ? "none"
-            : "var(--kx-shadow-cutout)",
-        opacity: enterCss.opacity,
-        transform: composedTransform || "none",
-        filter: combinedFilter,
-        clipPath: enterCss.clipPath,
-      };
+    : isFullBleed
+      ? {
+          width: "100%",
+          height: "100%",
+          overflow: "hidden",
+          position: "relative",
+          opacity: enterCss.opacity,
+          transform: composedTransform || "none",
+          filter: combinedFilter,
+          clipPath: enterCss.clipPath,
+        }
+      : {
+          width: isCutout
+            ? isPortrait
+              ? "min(64cqw, 100%)"
+              : "min(36cqw, 100%)"
+            : isPortrait
+              ? "min(78cqw, 100%)"
+              : "min(44cqw, 100%)",
+          aspectRatio:
+            node.shape === "circle"
+              ? "1 / 1"
+              : isPolaroid
+                ? "4 / 4.4"
+                : "16 / 10",
+          maxHeight: isPortrait ? "34cqh" : "58cqh",
+          margin: "0 auto",
+          position: "relative",
+          overflow: "hidden",
+          borderRadius: isRaw ? "0px" : borderRadiusMap[node.shape],
+          backgroundColor:
+            isCutout || isRaw
+              ? "transparent"
+              : isPolaroid
+                ? "#FFFFFF"
+                : "var(--kx-bg-elevated)",
+          border:
+            isCutout || isRaw
+              ? "none"
+              : isPolaroid
+                ? "1px solid rgba(20, 20, 19, 0.12)"
+                : node.frame === "border" || node.frame === "sticker"
+                  ? "max(2px, 0.25cqmin) solid var(--kx-surface-border)"
+                  : "1px solid var(--kx-surface-border)",
+          padding: isPolaroid
+            ? "clamp(2px, 1.4cqmin, 18px) clamp(2px, 1.4cqmin, 18px) clamp(6px, 4.2cqmin, 52px)"
+            : 0,
+          boxShadow:
+            isCutout || isRaw
+              ? "none"
+              : node.frame === "none"
+                ? "none"
+                : "var(--kx-shadow-cutout)",
+          opacity: enterCss.opacity,
+          transform: composedTransform || "none",
+          filter: combinedFilter,
+          clipPath: enterCss.clipPath,
+        };
 
   const innerFrameStyle: CSSProperties = {
     width: "100%",
@@ -258,6 +278,7 @@ export const MediaCutoutView: React.FC<{ node: MediaCutoutNode }> = ({
     <div
       data-component="MediaCutout"
       data-shape={node.shape}
+      data-mode={mode}
       data-asset-id={node.assetId}
       data-audit-ignore={isFullBleed ? "true" : undefined}
       style={outerStyle}

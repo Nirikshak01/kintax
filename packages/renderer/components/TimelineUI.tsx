@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 import type { CSSProperties } from "react";
 import type { TimelineUINode } from "../../lang/types";
 import {
@@ -6,7 +6,7 @@ import {
   enterStyleToCss,
   getEnterStyle,
 } from "../core/physics";
-import { useSceneTime } from "./context";
+import { useAutoFitText, useSceneTime } from "./context";
 
 export function computeTimelinePlayhead(
   localT: number,
@@ -26,6 +26,8 @@ const TRACK_PALETTE = [
 
 export const TimelineUIView: React.FC<{ node: TimelineUINode }> = ({ node }) => {
   const { localT, parentDelay, aspect, inGrid } = useSceneTime();
+  const titleRef = useRef<HTMLSpanElement>(null);
+  useAutoFitText(titleRef, [node.title, aspect, inGrid]);
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
     getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, Math.min(node.duration, 0.45))
@@ -85,6 +87,7 @@ export const TimelineUIView: React.FC<{ node: TimelineUINode }> = ({ node }) => 
             }}
           />
           <span
+            ref={titleRef}
             style={{
               fontFamily: "var(--kx-font-mono)",
               fontSize: "var(--kx-text-caption)",
