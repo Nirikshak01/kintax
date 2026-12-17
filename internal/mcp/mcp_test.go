@@ -64,8 +64,8 @@ func TestMCPStdioInitializeToolsSchemaAndAssets(t *testing.T) {
 	}
 
 	// Verify kintax_schema output
-	if !strings.Contains(lines[3], "20 COMPONENTS") {
-		t.Fatalf("expected OpenUI Lang spec in kintax_schema output")
+	if !strings.Contains(lines[3], "27 COMPONENTS") {
+		t.Fatalf("expected OpenUI Lang v2.5 spec in kintax_schema output")
 	}
 
 	// Verify kintax_assets output
