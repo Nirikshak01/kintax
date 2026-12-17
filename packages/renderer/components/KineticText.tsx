@@ -21,11 +21,33 @@ interface VariantTypography {
   fontStyle?: CSSProperties["fontStyle"];
 }
 
-function getVariantTypography(
+export function getVariantTypography(
   variant: KineticTextVariant,
   isPortrait: boolean
 ): VariantTypography {
   switch (variant) {
+    case "poster-slam":
+      return {
+        fontSize: isPortrait
+          ? "clamp(5px, min(11.4cqw, 8.2cqh), 170px)"
+          : "clamp(5px, min(11.0cqw, 14.2cqh), 210px)",
+        fontFamily: "var(--kx-font-display)",
+        fontWeight: 900,
+        lineHeight: 0.9,
+        letterSpacing: "-0.045em",
+        textTransform: "uppercase",
+      };
+    case "outline-stroke":
+      return {
+        fontSize: isPortrait
+          ? "clamp(4.5px, min(9.8cqw, 7.0cqh), 148px)"
+          : "clamp(4.5px, min(9.2cqw, 12.2cqh), 184px)",
+        fontFamily: "var(--kx-font-display)",
+        fontWeight: 900,
+        lineHeight: 0.94,
+        letterSpacing: "-0.035em",
+        textTransform: "uppercase",
+      };
     case "hero":
       return {
         fontSize: isPortrait
@@ -143,9 +165,17 @@ function splitTextByHighlight(text: string, highlight?: string): TextSegment[] {
 function renderHighlightWrapper(
   content: React.ReactNode,
   highlightStyle: KineticTextNode["highlightStyle"],
-  sweepProgress: number
+  sweepProgress: number,
+  isOutlineStroke = false
 ): React.ReactNode {
   const sweepPct = (clamp(sweepProgress, 0, 1) * 100).toFixed(1);
+  const outlineFillOverride: CSSProperties = isOutlineStroke
+    ? {
+        color: "var(--kx-accent)",
+        WebkitTextFillColor: "var(--kx-accent)",
+        WebkitTextStroke: "0px transparent",
+      }
+    : {};
 
   switch (highlightStyle) {
     case "pill":
@@ -155,6 +185,8 @@ function renderHighlightWrapper(
             display: "inline-block",
             backgroundColor: "var(--kx-accent)",
             color: "var(--kx-accent-ink)",
+            WebkitTextFillColor: "var(--kx-accent-ink)",
+            WebkitTextStroke: "0px transparent",
             padding: "0.06em 0.34em",
             borderRadius: "var(--kx-radius-pill)",
             lineHeight: 1.05,
@@ -167,7 +199,9 @@ function renderHighlightWrapper(
     case "underline":
       return (
         <span style={{ position: "relative", display: "inline-block" }}>
-          <span style={{ position: "relative", zIndex: 1 }}>{content}</span>
+          <span style={{ position: "relative", zIndex: 1, ...outlineFillOverride }}>
+            {content}
+          </span>
           <span
             aria-hidden="true"
             style={{
@@ -188,14 +222,26 @@ function renderHighlightWrapper(
         <span
           style={{
             color: "var(--kx-accent)",
-            textShadow: `0 0 1.4cqmin var(--kx-highlight)`,
+            WebkitTextFillColor: "var(--kx-accent)",
+            WebkitTextStroke: "0px transparent",
+            textShadow: "0 0 1.4cqmin var(--kx-highlight)",
           }}
         >
           {content}
         </span>
       );
     case "accent":
-      return <span style={{ color: "var(--kx-accent)" }}>{content}</span>;
+      return (
+        <span
+          style={{
+            color: "var(--kx-accent)",
+            WebkitTextFillColor: "var(--kx-accent)",
+            WebkitTextStroke: "0px transparent",
+          }}
+        >
+          {content}
+        </span>
+      );
     case "marker":
     default:
       return (
@@ -220,7 +266,9 @@ function renderHighlightWrapper(
               zIndex: 0,
             }}
           />
-          <span style={{ position: "relative", zIndex: 1 }}>{content}</span>
+          <span style={{ position: "relative", zIndex: 1, ...outlineFillOverride }}>
+            {content}
+          </span>
         </span>
       );
   }
@@ -233,22 +281,37 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
   const effectiveDelay = parentDelay + node.delay;
   const isPortrait = aspect === "9:16";
   const typo = getVariantTypography(node.variant, isPortrait);
+  const isOutlineStroke = node.variant === "outline-stroke";
+  const isPosterSlam = node.variant === "poster-slam";
+
+  const outlineCss: CSSProperties = isOutlineStroke
+    ? {
+        color: "transparent",
+        WebkitTextFillColor: "transparent",
+        WebkitTextStroke: `max(1.2px, 0.16cqmin) ${node.color ?? "var(--kx-ink)"}`,
+      }
+    : {};
+
+  const bloomCss: CSSProperties = node.bloom
+    ? {
+        textShadow:
+          "0 0 1.2cqmin var(--kx-bloom, var(--kx-highlight)), 0 0 3.2cqmin var(--kx-bloom, var(--kx-highlight))",
+      }
+    : {};
 
   const containerStyle: CSSProperties = {
     fontSize: typo.fontSize,
     fontFamily: typo.fontFamily,
-    fontWeight:
-      node.emphasis === "bold"
-        ? 800
-        : typo.fontWeight,
+    fontWeight: node.emphasis === "bold" ? 800 : typo.fontWeight,
     fontStyle: node.emphasis === "italic" ? "italic" : typo.fontStyle,
     textTransform:
       node.emphasis === "uppercase" ? "uppercase" : typo.textTransform,
     lineHeight: typo.lineHeight,
     letterSpacing: typo.letterSpacing,
+    wordSpacing: "0.05em",
     textAlign: node.align,
     color: node.color ?? "var(--kx-ink)",
-    maxWidth: "90cqw",
+    maxWidth: isPosterSlam || isOutlineStroke ? "92cqw" : "90cqw",
     width: "fit-content",
     margin:
       node.align === "center"
@@ -259,12 +322,42 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
     textWrap: "balance",
     overflowWrap: "break-word",
     wordBreak: "normal",
+    ...outlineCss,
+    ...bloomCss,
   };
 
   // Sweep progress for highlight markers/underlines
   const sweepProgress = easeOutExpo(
     clamp((localT - (effectiveDelay + 0.18)) / 0.45, 0, 1)
   );
+
+  const wrapWithViewfinder = (el: React.ReactNode): React.ReactNode => {
+    if (!node.viewfinder) return el;
+    const vfProgress = easeOutExpo(
+      clamp((localT - effectiveDelay) / 0.32, 0, 1)
+    );
+    return (
+      <div
+        className="kx-viewfinder"
+        data-viewfinder="true"
+        style={{
+          display: "inline-block",
+          position: "relative",
+          maxWidth: "94cqw",
+          margin:
+            node.align === "center"
+              ? "0 auto"
+              : node.align === "right"
+                ? "0 0 0 auto"
+                : 0,
+          opacity: vfProgress,
+          transform: `scale(${lerpScale(1.06, 1, vfProgress).toFixed(4)})`,
+        }}
+      >
+        {el}
+      </div>
+    );
+  };
 
   // Special text-content animations: typewriter & scramble
   if (node.enter === "typewriter") {
@@ -281,16 +374,22 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
     const cursorOn = localT >= effectiveDelay && (!isDone || Math.sin(localT * 8) > 0);
     const segments = splitTextByHighlight(revealed, node.highlight);
 
-    return (
+    return wrapWithViewfinder(
       <div
         data-component="KineticText"
         data-variant={node.variant}
+        data-bloom={node.bloom ? "true" : undefined}
         style={{ ...containerStyle, ...enterCss }}
       >
         {segments.map((seg, idx) =>
           seg.highlighted ? (
             <React.Fragment key={idx}>
-              {renderHighlightWrapper(seg.text, node.highlightStyle, sweepProgress)}
+              {renderHighlightWrapper(
+                seg.text,
+                node.highlightStyle,
+                sweepProgress,
+                isOutlineStroke
+              )}
             </React.Fragment>
           ) : (
             <React.Fragment key={idx}>{seg.text}</React.Fragment>
@@ -329,16 +428,22 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
       ? splitTextByHighlight(scrambled, node.highlight)
       : [{ text: scrambled, highlighted: false }];
 
-    return (
+    return wrapWithViewfinder(
       <div
         data-component="KineticText"
         data-variant={node.variant}
+        data-bloom={node.bloom ? "true" : undefined}
         style={{ ...containerStyle, ...enterCss }}
       >
         {segments.map((seg, idx) =>
           seg.highlighted ? (
             <React.Fragment key={idx}>
-              {renderHighlightWrapper(seg.text, node.highlightStyle, sweepProgress)}
+              {renderHighlightWrapper(
+                seg.text,
+                node.highlightStyle,
+                sweepProgress,
+                isOutlineStroke
+              )}
             </React.Fragment>
           ) : (
             <React.Fragment key={idx}>{seg.text}</React.Fragment>
@@ -354,16 +459,22 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
       getEnterStyle(node.enter, localT, effectiveDelay, node.duration)
     );
     const segments = splitTextByHighlight(node.text, node.highlight);
-    return (
+    return wrapWithViewfinder(
       <div
         data-component="KineticText"
         data-variant={node.variant}
+        data-bloom={node.bloom ? "true" : undefined}
         style={{ ...containerStyle, ...enterCss }}
       >
         {segments.map((seg, idx) =>
           seg.highlighted ? (
             <React.Fragment key={idx}>
-              {renderHighlightWrapper(seg.text, node.highlightStyle, sweepProgress)}
+              {renderHighlightWrapper(
+                seg.text,
+                node.highlightStyle,
+                sweepProgress,
+                isOutlineStroke
+              )}
             </React.Fragment>
           ) : (
             <React.Fragment key={idx}>{seg.text}</React.Fragment>
@@ -378,10 +489,11 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
   const unitStep = node.stagger === "char" ? 0.018 : 0.048;
   let tokenCounter = 0;
 
-  return (
+  return wrapWithViewfinder(
     <div
       data-component="KineticText"
       data-variant={node.variant}
+      data-bloom={node.bloom ? "true" : undefined}
       style={containerStyle}
     >
       {segments.map((seg, segIdx) => {
@@ -392,7 +504,14 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
 
         const renderedTokens = tokens.map((tok, tokIdx) => {
           if (/^\s+$/.test(tok)) {
-            return <React.Fragment key={`${segIdx}-${tokIdx}`}>{tok}</React.Fragment>;
+            return (
+              <span
+                key={`${segIdx}-${tokIdx}`}
+                style={{ letterSpacing: "0.05em", whiteSpace: "normal" }}
+              >
+                {" "}
+              </span>
+            );
           }
 
           const myDelay = effectiveDelay + tokenCounter * unitStep;
@@ -434,7 +553,8 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
               {renderHighlightWrapper(
                 renderedTokens,
                 node.highlightStyle,
-                sweepProgress
+                sweepProgress,
+                isOutlineStroke
               )}
             </React.Fragment>
           );
@@ -445,3 +565,7 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
     </div>
   );
 };
+
+function lerpScale(a: number, b: number, t: number): number {
+  return a + (b - a) * clamp(t, 0, 1);
+}

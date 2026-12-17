@@ -204,7 +204,11 @@ export const BentoGridView: React.FC<{ node: BentoGridNode }> = ({ node }) => {
           child.kind === "MediaCutout" ||
           child.kind === "DeviceFrame" ||
           child.kind === "CodeBlock" ||
-          child.kind === "Chart";
+          child.kind === "Chart" ||
+          child.kind === "TimelineUI" ||
+          child.kind === "ChatBubble" ||
+          child.kind === "CompareSplit" ||
+          child.kind === "AudioWave";
 
         return (
           <SceneContext.Provider
