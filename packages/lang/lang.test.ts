@@ -243,9 +243,9 @@ test("All library components compile cleanly and extract subtitles & videoClips"
     ]
   );
 
-  // Verify SUPPORTED_COMPONENTS registry length (27 semantic components)
-  assert.equal(SUPPORTED_COMPONENTS.length, 27);
-  assert.equal(Object.keys(kintaxLibrary.components).length, 27);
+  // Verify SUPPORTED_COMPONENTS registry length (30 semantic components)
+  assert.equal(SUPPORTED_COMPONENTS.length, 30);
+  assert.equal(Object.keys(kintaxLibrary.components).length, 30);
 });
 
 test("Circular references are caught safely without infinite recursion", () => {
@@ -261,7 +261,7 @@ test("Circular references are caught safely without infinite recursion", () => {
   assert.equal(tl.scenes.length, 1);
 });
 
-test("getOpenUISystemPrompt uses kintaxLibrary.prompt(), covers all 27 components, and passes Rule 5 on its canonical example", () => {
+test("getOpenUISystemPrompt uses kintaxLibrary.prompt(), covers all 30 components, and passes Rule 5 on its canonical example", () => {
   const prompt = getOpenUISystemPrompt("whoosh-fast, pop-ui, sub-slam");
 
   assert.ok(prompt.includes("whoosh-fast, pop-ui, sub-slam"));
@@ -434,5 +434,43 @@ test("W2: CursorClick(target, clickAt, label) validates same-scene targets, earl
   assert.equal(fbNode.target, undefined);
   assert.equal(fbNode.from, "top-left");
   assert.equal(fbNode.to, "bottom-right");
+});
+
+test("Phase 2 precision layout primitives (Overlay, Pin, SafeZone) and Camera(follow) compile & validate cleanly", () => {
+  const script = `
+    root = Video("16:9", "midnight-saas", [s1])
+    s1 = Scene(4, [
+      Camera("static", 0.5, { follow: "heroCard", followZoom: 1.45, followFrom: 0.4, followDuration: 0.8 }),
+      MediaCutout("studio desk", "full-bleed", { mode: "background" }),
+      SafeZone([
+        heroCard,
+        VectorStage("radar", "SCAN", { labelPosition: "outside-bottom", labelGap: 2.0 })
+      ], { justify: "center", align: "center", gap: "lg" }),
+      Overlay([Badge("LIVE HUD")], { space: "screen", anchor: "top-right", x: 94, y: 6, zIndex: 40 }),
+      Pin("heroCard", "bottom-right", [Badge("PINNED")], { gap: 10, align: "end", offsetX: 4, offsetY: -2 })
+    ], { padding: "none" })
+    heroCard = KineticText("Precision Launch", "hero")
+  `;
+  const tl = compileOpenUI(script);
+  assert.equal(tl.valid, true);
+  assert.equal(tl.errors.length, 0);
+  assert.equal(tl.warnings.length, 0);
+  const s1 = tl.scenes[0];
+  assert.equal(s1.camera?.follow, "heroCard");
+  assert.equal(s1.camera?.followZoom, 1.45);
+  assert.ok(s1.children.some((c) => c.kind === "Overlay" && c.space === "screen"));
+  assert.ok(s1.children.some((c) => c.kind === "Pin" && c.target === "heroCard" && c.edge === "bottom-right"));
+  assert.ok(s1.children.some((c) => c.kind === "SafeZone" && c.justify === "center"));
+
+  // Missing Pin / Camera follow target emits warning
+  const missingTl = compileOpenUI(`
+    root = Video("16:9", "editorial-light", [s1])
+    s1 = Scene(3, [
+      Camera("static", 0.5, { follow: "ghostId" }),
+      Pin("ghostId", "top", [Badge("Lost")])
+    ])
+  `);
+  assert.ok(missingTl.warnings.some((w) => w.code === "PIN_TARGET_NOT_FOUND"));
+  assert.ok(missingTl.warnings.some((w) => w.code === "CAMERA_FOLLOW_TARGET_NOT_FOUND"));
 });
 

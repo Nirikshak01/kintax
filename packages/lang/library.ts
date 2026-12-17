@@ -172,6 +172,11 @@ export const CameraDef = defineComponent({
         shakeIntensity: z.number().optional(),
         shakeDuration: z.number().optional(),
         ease: z.enum(["linear", "ease-in-out", "spring", "cubic"]).optional(),
+        follow: z.string().optional(),
+        followZoom: z.number().optional(),
+        followFrom: z.number().optional(),
+        followDuration: z.number().optional(),
+        followEasing: z.enum(["linear", "ease-in-out", "spring", "cubic"]).optional(),
       })
       .optional(),
   }),
@@ -328,6 +333,7 @@ export const MediaCutoutDef = defineComponent({
         blurFrom: z.number().optional(),
         blurTo: z.number().optional(),
         caption: z.string().optional(),
+        mode: z.enum(["card", "raw", "background"]).optional(),
         ...baseAnimOptFields,
       })
       .optional(),
@@ -492,6 +498,10 @@ export const VectorStageDef = defineComponent({
         secondaryColor: z.string().optional(),
         speed: z.number().optional(),
         intensity: z.number().optional(),
+        labelPosition: z
+          .enum(["inside", "outside-bottom", "outside-top", "none"])
+          .optional(),
+        labelGap: z.number().optional(),
         ...baseAnimOptFields,
       })
       .optional(),
@@ -564,6 +574,9 @@ export const ContentChildSchema: z.ZodTypeAny = z.lazy(() =>
     PosterGridDef.ref,
     SplitDef.ref,
     CompareSplitDef.ref,
+    OverlayDef.ref,
+    PinDef.ref,
+    SafeZoneDef.ref,
   ])
 );
 tagSchemaId(ContentChildSchema, "ContentNode");
@@ -708,6 +721,81 @@ export const CompareSplitDef = defineComponent({
   component: () => null,
 });
 
+export const OverlayAnchorSchema = SemanticPointSchema;
+
+export const PinEdgeSchema = z.enum([
+  "top",
+  "bottom",
+  "left",
+  "right",
+  "top-left",
+  "top-right",
+  "bottom-left",
+  "bottom-right",
+  "center",
+]);
+tagSchemaId(PinEdgeSchema, "PinEdge");
+
+export const OverlayDef = defineComponent({
+  name: "Overlay",
+  description: "Non-flow absolute overlay layer in world (moves with Camera) or screen (locked to viewport) space.",
+  props: z.object({
+    children: z.array(ContentChildSchema),
+    opts: z
+      .object({
+        space: z.enum(["world", "screen"]).optional(),
+        zIndex: z.number().optional(),
+        x: z.union([z.number(), z.string()]).optional(),
+        y: z.union([z.number(), z.string()]).optional(),
+        width: z.union([z.number(), z.string()]).optional(),
+        height: z.union([z.number(), z.string()]).optional(),
+        anchor: OverlayAnchorSchema.optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const PinDef = defineComponent({
+  name: "Pin",
+  description: "Non-flow callout pinned deterministically to an edge of another element's statementId in the same scene.",
+  props: z.object({
+    target: z.string(),
+    edge: PinEdgeSchema,
+    children: z.array(ContentChildSchema),
+    opts: z
+      .object({
+        gap: z.number().optional(),
+        align: z.enum(["start", "center", "end"]).optional(),
+        offsetX: z.number().optional(),
+        offsetY: z.number().optional(),
+        zIndex: z.number().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const SafeZoneDef = defineComponent({
+  name: "SafeZone",
+  description: "Explicit safe-area container respecting 6% outer margins and 14% bottom caption reserve.",
+  props: z.object({
+    children: z.array(ContentChildSchema),
+    opts: z
+      .object({
+        justify: z.enum(["start", "center", "end", "space-between"]).optional(),
+        align: z.enum(["start", "center", "end", "stretch"]).optional(),
+        gap: SpacingTokenSchema.optional(),
+        maxWidth: z.enum(["sm", "md", "lg", "full"]).optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
 /* ============================================================================
  * 3. Scene & Root Video
  * ========================================================================== */
@@ -739,6 +827,9 @@ export const SceneChildSchema: z.ZodTypeAny = z.lazy(() =>
     PosterGridDef.ref,
     SplitDef.ref,
     CompareSplitDef.ref,
+    OverlayDef.ref,
+    PinDef.ref,
+    SafeZoneDef.ref,
   ])
 );
 tagSchemaId(SceneChildSchema, "SceneChild");
@@ -816,6 +907,9 @@ const COMPONENT_GROUPS: ComponentGroup[] = [
       "BentoGrid",
       "PosterGrid",
       "CompareSplit",
+      "Overlay",
+      "Pin",
+      "SafeZone",
       "DeviceFrame",
       "SketchAnnotate",
     ],
@@ -885,6 +979,9 @@ export const kintaxLibrary: Library = createLibrary({
     PosterGridDef,
     SplitDef,
     CompareSplitDef,
+    OverlayDef,
+    PinDef,
+    SafeZoneDef,
     // Scene & Root
     SceneDef,
     VideoDef,

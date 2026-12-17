@@ -30,9 +30,14 @@ import {
   MetricCounterNode,
   NodeFlowItem,
   NodeFlowNode,
+  OverlayAnchor,
+  OverlayNode,
   ParsedProgram,
+  PinEdge,
+  PinNode,
   PosterGridNode,
   PostFxConfig,
+  SafeZoneNode,
   SketchAnnotateNode,
   SpacingToken,
   SplitNode,
@@ -203,6 +208,16 @@ function checkForbiddenProps(ctx: CompilerContext, call: AstCallExpr): void {
     ) {
       continue;
     }
+    // `x`, `y`, `width`, `height` are valid non-flow placement props on Overlay(...)
+    if (
+      call.callee === "Overlay" &&
+      (arg.name === "x" ||
+        arg.name === "y" ||
+        arg.name === "width" ||
+        arg.name === "height")
+    ) {
+      continue;
+    }
     if (FORBIDDEN_COORDINATE_PROPS.has(arg.name)) {
       addError(
         ctx,
@@ -219,6 +234,13 @@ function asString(val: AstValue | undefined): string | undefined {
   if (val.kind === "string") return val.value;
   if (val.kind === "number") return String(val.value);
   if (val.kind === "boolean") return String(val.value);
+  return undefined;
+}
+
+function asStringOrNumber(val: AstValue | undefined): number | string | undefined {
+  if (!val) return undefined;
+  if (val.kind === "number") return val.value;
+  if (val.kind === "string") return val.value;
   return undefined;
 }
 
@@ -491,6 +513,32 @@ function compileComponent(
         "ease-in-out",
         "ease"
       );
+      const follow = asString(getArg(ctx, call, "follow", undefined, visited));
+      const followZoomRaw = asNumber(
+        getArg(ctx, call, "followZoom", undefined, visited)
+      );
+      const followZoom =
+        followZoomRaw !== undefined ? Math.max(1, followZoomRaw) : undefined;
+      const followFromRaw = asDuration(
+        getArg(ctx, call, "followFrom", undefined, visited)
+      );
+      const followFrom =
+        followFromRaw !== undefined ? Math.max(0, followFromRaw) : undefined;
+      const followDurRaw = asDuration(
+        getArg(ctx, call, "followDuration", undefined, visited)
+      );
+      const followDuration =
+        followDurRaw !== undefined ? Math.max(0.05, followDurRaw) : undefined;
+      const followEasingRaw = getArg(ctx, call, "followEasing", undefined, visited);
+      const followEasing = followEasingRaw
+        ? asEnum(
+            ctx,
+            followEasingRaw,
+            ["linear", "ease-in-out", "spring", "cubic"] as const,
+            "ease-in-out",
+            "followEasing"
+          )
+        : undefined;
       const node: CameraNode = {
         kind: "Camera",
         id,
@@ -507,6 +555,11 @@ function compileComponent(
         shakeIntensity,
         shakeDuration,
         ease,
+        follow,
+        followZoom,
+        followFrom,
+        followDuration,
+        followEasing,
       };
       return node;
     }
@@ -1036,6 +1089,13 @@ function compileComponent(
       );
       const blurTo = asNumber(getArg(ctx, call, "blurTo", undefined, visited));
       const caption = asString(getArg(ctx, call, "caption", undefined, visited));
+      const mode = asEnum(
+        ctx,
+        getArg(ctx, call, "mode", undefined, visited),
+        ["card", "raw", "background"] as const,
+        "card",
+        "mode"
+      );
 
       const assetId =
         asString(getArg(ctx, call, "assetId", undefined, visited)) ??
@@ -1069,6 +1129,7 @@ function compileComponent(
         blurFrom,
         blurTo,
         caption,
+        mode,
       };
       return node;
     }
@@ -1648,6 +1709,17 @@ function compileComponent(
         asNumber(getArg(ctx, call, "speed", undefined, visited)) ?? 1
       );
       const label = asString(getArg(ctx, call, "label", undefined, visited));
+      const labelPosition = asEnum(
+        ctx,
+        getArg(ctx, call, "labelPosition", undefined, visited),
+        ["inside", "outside-bottom", "outside-top", "none"] as const,
+        "inside",
+        "labelPosition"
+      );
+      const labelGap = Math.max(
+        0,
+        asNumber(getArg(ctx, call, "labelGap", undefined, visited)) ?? 1.4
+      );
       const intensityRaw =
         asNumber(getArg(ctx, call, "intensity", undefined, visited)) ?? 0.75;
       const intensity = Math.max(0, Math.min(1, intensityRaw));
@@ -1659,6 +1731,8 @@ function compileComponent(
         secondaryColor,
         speed,
         label,
+        labelPosition,
+        labelGap,
         intensity,
       };
       return node;
@@ -1807,6 +1881,146 @@ function compileComponent(
       return node;
     }
 
+    case "Overlay": {
+      const base = compileBaseProps(ctx, call, "overlay", visited, "none", 0.45);
+      const space = asEnum(
+        ctx,
+        getArg(ctx, call, "space", undefined, visited),
+        ["world", "screen"] as const,
+        "world",
+        "space"
+      );
+      const zIndex =
+        asNumber(getArg(ctx, call, "zIndex", undefined, visited)) ?? 25;
+      const x = asStringOrNumber(getArg(ctx, call, "x", undefined, visited));
+      const y = asStringOrNumber(getArg(ctx, call, "y", undefined, visited));
+      const width = asStringOrNumber(
+        getArg(ctx, call, "width", undefined, visited)
+      );
+      const height = asStringOrNumber(
+        getArg(ctx, call, "height", undefined, visited)
+      );
+      const anchor = asEnum<OverlayAnchor>(
+        ctx,
+        getArg(ctx, call, "anchor", undefined, visited),
+        VALID_SEMANTIC_POINTS,
+        "center",
+        "anchor"
+      );
+      const childrenAst = collectChildAstList(ctx, call, visited, 0);
+      const children = compileChildComponents(ctx, childrenAst, sceneId, visited);
+      const node: OverlayNode = {
+        kind: "Overlay",
+        ...base,
+        space,
+        zIndex,
+        x,
+        y,
+        width,
+        height,
+        anchor,
+        children,
+      };
+      return node;
+    }
+
+    case "Pin": {
+      const base = compileBaseProps(ctx, call, "pin", visited, "none", 0.45);
+      const targetArg = getArg(ctx, call, "target", 0, visited);
+      const target =
+        targetArg?.kind === "ref"
+          ? targetArg.name
+          : asString(targetArg) ?? "";
+      const edge = asEnum<PinEdge>(
+        ctx,
+        getArg(ctx, call, "edge", 1, visited),
+        [
+          "top",
+          "bottom",
+          "left",
+          "right",
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right",
+          "center",
+        ] as const,
+        "top",
+        "edge"
+      );
+      const gap = asNumber(getArg(ctx, call, "gap", undefined, visited)) ?? 12;
+      const align = asEnum(
+        ctx,
+        getArg(ctx, call, "align", undefined, visited),
+        ["start", "center", "end"] as const,
+        "center",
+        "align"
+      );
+      const offsetX =
+        asNumber(getArg(ctx, call, "offsetX", undefined, visited)) ?? 0;
+      const offsetY =
+        asNumber(getArg(ctx, call, "offsetY", undefined, visited)) ?? 0;
+      const zIndex =
+        asNumber(getArg(ctx, call, "zIndex", undefined, visited)) ?? 28;
+      const childrenAst = collectChildAstList(ctx, call, visited, 2);
+      const children = compileChildComponents(ctx, childrenAst, sceneId, visited);
+      const node: PinNode = {
+        kind: "Pin",
+        ...base,
+        target,
+        edge,
+        gap,
+        align,
+        offsetX,
+        offsetY,
+        zIndex,
+        children,
+      };
+      return node;
+    }
+
+    case "SafeZone": {
+      const base = compileBaseProps(ctx, call, "safe", visited, "none", 0.5);
+      const justify = asEnum(
+        ctx,
+        getArg(ctx, call, "justify", undefined, visited),
+        ["start", "center", "end", "space-between"] as const,
+        "center",
+        "justify"
+      );
+      const align = asEnum(
+        ctx,
+        getArg(ctx, call, "align", undefined, visited),
+        ["start", "center", "end", "stretch"] as const,
+        "center",
+        "align"
+      );
+      const gap = asSpacing(
+        ctx,
+        getArg(ctx, call, "gap", undefined, visited),
+        "md"
+      );
+      const maxWidth = asEnum(
+        ctx,
+        getArg(ctx, call, "maxWidth", undefined, visited),
+        ["sm", "md", "lg", "full"] as const,
+        "full",
+        "maxWidth"
+      );
+      const childrenAst = collectChildAstList(ctx, call, visited, 0);
+      const children = compileChildComponents(ctx, childrenAst, sceneId, visited);
+      const node: SafeZoneNode = {
+        kind: "SafeZone",
+        ...base,
+        justify,
+        align,
+        gap,
+        maxWidth,
+        children,
+      };
+      return node;
+    }
+
     default: {
       addError(
         ctx,
@@ -1875,7 +2089,10 @@ function collectAudioCuesFromComponent(
   if (
     node.kind === "CenterStack" ||
     node.kind === "DeviceFrame" ||
-    node.kind === "SketchAnnotate"
+    node.kind === "SketchAnnotate" ||
+    node.kind === "Overlay" ||
+    node.kind === "Pin" ||
+    node.kind === "SafeZone"
   ) {
     for (const child of node.children) {
       collectAudioCuesFromComponent(
@@ -1920,7 +2137,10 @@ function collectVideoClipsFromComponent(
     node.kind === "DeviceFrame" ||
     node.kind === "SketchAnnotate" ||
     node.kind === "Split" ||
-    node.kind === "CompareSplit"
+    node.kind === "CompareSplit" ||
+    node.kind === "Overlay" ||
+    node.kind === "Pin" ||
+    node.kind === "SafeZone"
   ) {
     for (const child of node.children) {
       collectVideoClipsFromComponent(ctx, child, sceneId, startTime, duration);
@@ -1938,7 +2158,8 @@ function indexSceneNodes(
   nodes: ComponentNode[],
   parentDelay: number,
   targets: Map<string, SceneTargetEntry>,
-  cursors: Array<{ node: CursorClickNode; parentDelay: number }>
+  cursors: Array<{ node: CursorClickNode; parentDelay: number }>,
+  pins: PinNode[] = []
 ): void {
   for (const node of nodes) {
     if (node.kind === "Camera" || node.kind === "Backdrop") continue;
@@ -1950,6 +2171,9 @@ function indexSceneNodes(
         effectiveDelay + (node.enter === "none" ? 0 : node.duration);
       targets.set(node.id, { node, effectiveDelay, enterEnd });
     }
+    if (node.kind === "Pin") {
+      pins.push(node);
+    }
 
     if (node.kind === "BentoGrid" || node.kind === "PosterGrid") {
       node.children.forEach((child, idx) => {
@@ -1957,7 +2181,8 @@ function indexSceneNodes(
           [child],
           effectiveDelay + idx * node.stagger,
           targets,
-          cursors
+          cursors,
+          pins
         );
       });
     } else if (
@@ -1965,9 +2190,12 @@ function indexSceneNodes(
       node.kind === "Split" ||
       node.kind === "CompareSplit" ||
       node.kind === "DeviceFrame" ||
-      node.kind === "SketchAnnotate"
+      node.kind === "SketchAnnotate" ||
+      node.kind === "Overlay" ||
+      node.kind === "Pin" ||
+      node.kind === "SafeZone"
     ) {
-      indexSceneNodes(node.children, effectiveDelay, targets, cursors);
+      indexSceneNodes(node.children, effectiveDelay, targets, cursors, pins);
     }
   }
 }
@@ -2099,7 +2327,8 @@ function compileSceneCall(
   if (!isPlaceholder && !ctx.isStreamingPartial) {
     const targets = new Map<string, SceneTargetEntry>();
     const cursors: Array<{ node: CursorClickNode; parentDelay: number }> = [];
-    indexSceneNodes(children, 0, targets, cursors);
+    const pins: PinNode[] = [];
+    indexSceneNodes(children, 0, targets, cursors, pins);
     for (const { node: cur, parentDelay } of cursors) {
       if (!cur.target) continue;
       const targetEntry = targets.get(cur.target);
@@ -2124,6 +2353,26 @@ function compileSceneCall(
           id
         );
       }
+    }
+    for (const pin of pins) {
+      if (!pin.target || !targets.has(pin.target)) {
+        addWarning(
+          ctx,
+          "PIN_TARGET_NOT_FOUND",
+          `Pin '${pin.id}' target '${pin.target}' was not found in scene '${id}'.`,
+          call,
+          id
+        );
+      }
+    }
+    if (camera?.follow && !targets.has(camera.follow)) {
+      addWarning(
+        ctx,
+        "CAMERA_FOLLOW_TARGET_NOT_FOUND",
+        `Camera '${camera.id}' follow target '${camera.follow}' was not found in scene '${id}'.`,
+        call,
+        id
+      );
     }
   }
 

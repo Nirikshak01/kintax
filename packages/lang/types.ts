@@ -87,7 +87,10 @@ export type ComponentTypeName =
   | "VectorStage"
   | "AudioWave"
   | "ChatBubble"
-  | "CompareSplit";
+  | "CompareSplit"
+  | "Overlay"
+  | "Pin"
+  | "SafeZone";
 
 export const SUPPORTED_COMPONENTS: readonly ComponentTypeName[] = [
   "Video",
@@ -117,6 +120,9 @@ export const SUPPORTED_COMPONENTS: readonly ComponentTypeName[] = [
   "AudioWave",
   "ChatBubble",
   "CompareSplit",
+  "Overlay",
+  "Pin",
+  "SafeZone",
 ] as const;
 
 export const VALID_ASPECT_RATIOS: readonly AspectRatio[] = [
@@ -350,6 +356,11 @@ export interface CameraNode {
   shakeIntensity?: number;
   shakeDuration?: number;
   ease: "linear" | "ease-in-out" | "spring" | "cubic";
+  follow?: string;
+  followZoom?: number;
+  followFrom?: number;
+  followDuration?: number;
+  followEasing?: "linear" | "ease-in-out" | "spring" | "cubic";
 }
 
 export type BackdropVariant =
@@ -507,6 +518,7 @@ export interface MediaCutoutNode extends BaseComponentProps {
   blurFrom?: number;
   blurTo?: number;
   caption?: string;
+  mode: "card" | "raw" | "background";
 }
 
 export interface MetricCounterNode extends BaseComponentProps {
@@ -655,6 +667,8 @@ export interface VectorStageNode extends BaseComponentProps {
   secondaryColor?: string;
   speed: number;
   label?: string;
+  labelPosition: "inside" | "outside-bottom" | "outside-top" | "none";
+  labelGap: number;
   intensity: number;
 }
 
@@ -688,6 +702,61 @@ export interface CompareSplitNode extends BaseComponentProps {
   children: ComponentNode[];
 }
 
+export type OverlayAnchor =
+  | "top-left"
+  | "top-center"
+  | "top-right"
+  | "center-left"
+  | "center"
+  | "center-right"
+  | "bottom-left"
+  | "bottom-center"
+  | "bottom-right";
+
+export type PinEdge =
+  | "top"
+  | "bottom"
+  | "left"
+  | "right"
+  | "top-left"
+  | "top-right"
+  | "bottom-left"
+  | "bottom-right"
+  | "center";
+
+export interface OverlayNode extends BaseComponentProps {
+  kind: "Overlay";
+  space: "world" | "screen";
+  zIndex: number;
+  x?: number | string;
+  y?: number | string;
+  width?: number | string;
+  height?: number | string;
+  anchor: OverlayAnchor;
+  children: ComponentNode[];
+}
+
+export interface PinNode extends BaseComponentProps {
+  kind: "Pin";
+  target: string;
+  edge: PinEdge;
+  gap: number;
+  align: "start" | "center" | "end";
+  offsetX: number;
+  offsetY: number;
+  zIndex: number;
+  children: ComponentNode[];
+}
+
+export interface SafeZoneNode extends BaseComponentProps {
+  kind: "SafeZone";
+  justify: "start" | "center" | "end" | "space-between";
+  align: "start" | "center" | "end" | "stretch";
+  gap: SpacingToken;
+  maxWidth: "sm" | "md" | "lg" | "full";
+  children: ComponentNode[];
+}
+
 export type ComponentNode =
   | CameraNode
   | BackdropNode
@@ -713,7 +782,10 @@ export type ComponentNode =
   | VectorStageNode
   | AudioWaveNode
   | ChatBubbleNode
-  | CompareSplitNode;
+  | CompareSplitNode
+  | OverlayNode
+  | PinNode
+  | SafeZoneNode;
 
 /* ============================================================================
  * Compiled Timeline Output (Consumed by Player, Renderer, Audio & Exporter)
