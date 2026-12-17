@@ -10,9 +10,29 @@ export {
   ClickTargetsContext,
   useClickTargets,
   useSceneTime,
+  useAutoFitText,
+  computeAutoFitFontSize,
+  resolveAssetSrc,
   type ClickTargetTiming,
 } from "./context";
-export { CameraRig } from "./Camera";
+export {
+  CameraRig,
+  computeCameraTransform,
+  computeCameraFollowTransform,
+  type CameraFollowGeometry,
+} from "./Camera";
+export {
+  OverlayView,
+  computeOverlayPlacement,
+  type OverlayPlacement,
+} from "./Overlay";
+export {
+  PinView,
+  computePinPosition,
+  type PinBoxSize,
+  type PinCoordsPct,
+} from "./Pin";
+export { SafeZoneView } from "./SafeZone";
 export { BackdropRenderer } from "./Backdrop";
 export {
   CenterStackView,

@@ -518,7 +518,7 @@ export interface MediaCutoutNode extends BaseComponentProps {
   blurFrom?: number;
   blurTo?: number;
   caption?: string;
-  mode: "card" | "raw" | "background";
+  mode?: "card" | "raw" | "background";
 }
 
 export interface MetricCounterNode extends BaseComponentProps {
@@ -667,8 +667,8 @@ export interface VectorStageNode extends BaseComponentProps {
   secondaryColor?: string;
   speed: number;
   label?: string;
-  labelPosition: "inside" | "outside-bottom" | "outside-top" | "none";
-  labelGap: number;
+  labelPosition?: "inside" | "outside-bottom" | "outside-top" | "none";
+  labelGap?: number;
   intensity: number;
 }
 

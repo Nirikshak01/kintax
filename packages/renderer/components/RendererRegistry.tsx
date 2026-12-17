@@ -25,6 +25,9 @@ import {
 import { MediaCutoutView } from "./MediaCutout";
 import { MetricCounterView } from "./MetricCounter";
 import { NodeFlowView } from "./NodeFlow";
+import { OverlayView } from "./Overlay";
+import { PinView } from "./Pin";
+import { SafeZoneView } from "./SafeZone";
 import { SketchAnnotateView } from "./SketchAnnotate";
 import { SubtitleTrackView } from "./SubtitleTrack";
 import { TickerView } from "./Ticker";
@@ -79,6 +82,39 @@ function getWrapperBaseStyle(node: ComponentNode): CSSProperties {
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
+        minWidth: 0,
+        minHeight: 0,
+      };
+    case "MediaCutout":
+      if (node.mode === "background") {
+        return {
+          position: "absolute",
+          inset: 0,
+          pointerEvents: "none",
+          zIndex: 1,
+        };
+      }
+      return {
+        width: "100%",
+        maxWidth: "100%",
+        minWidth: 0,
+      };
+    case "Overlay":
+    case "Pin":
+      return {
+        position: "absolute",
+        inset: 0,
+        pointerEvents: "none",
+        zIndex: node.zIndex,
+      };
+    case "SafeZone":
+      return {
+        width: "100%",
+        height: "100%",
+        maxWidth: "100%",
+        flex: 1,
+        display: "flex",
+        flexDirection: "column",
         minWidth: 0,
         minHeight: 0,
       };
@@ -263,6 +299,24 @@ export const RendererRegistry: React.FC<{ node: ComponentNode }> = ({
       return (
         <TargetIdWrapper node={node}>
           <CompareSplitView node={node} />
+        </TargetIdWrapper>
+      );
+    case "Overlay":
+      return (
+        <TargetIdWrapper node={node}>
+          <OverlayView node={node} />
+        </TargetIdWrapper>
+      );
+    case "Pin":
+      return (
+        <TargetIdWrapper node={node}>
+          <PinView node={node} />
+        </TargetIdWrapper>
+      );
+    case "SafeZone":
+      return (
+        <TargetIdWrapper node={node}>
+          <SafeZoneView node={node} />
         </TargetIdWrapper>
       );
     default: {

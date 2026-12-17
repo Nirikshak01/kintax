@@ -4,6 +4,9 @@ import type {
   CompiledScene,
   ComponentNode,
   CursorClickNode,
+  MediaCutoutNode,
+  OverlayNode,
+  PinNode,
   TransitionType,
 } from "../../lang/types";
 import {
@@ -23,6 +26,9 @@ import {
   type ClickTargetTiming,
 } from "./context";
 import { CursorClickView } from "./CursorClick";
+import { MediaCutoutView } from "./MediaCutout";
+import { OverlayView } from "./Overlay";
+import { PinView } from "./Pin";
 import { SubtitleTrackView } from "./SubtitleTrack";
 import { VideoClipView } from "./VideoClip";
 
@@ -462,7 +468,10 @@ export const SceneView: React.FC<SceneViewProps> = ({
         n.kind === "Split" ||
         n.kind === "CompareSplit" ||
         n.kind === "DeviceFrame" ||
-        n.kind === "SketchAnnotate"
+        n.kind === "SketchAnnotate" ||
+        n.kind === "Overlay" ||
+        n.kind === "Pin" ||
+        n.kind === "SafeZone"
       ) {
         out.push(...collectSceneCursors(n.children, effDelay));
       }
@@ -471,8 +480,24 @@ export const SceneView: React.FC<SceneViewProps> = ({
   };
 
   const backgroundClips = scene.children.filter((c) => c.kind === "VideoClip");
+  const backgroundCutouts = scene.children.filter(
+    (c): c is MediaCutoutNode =>
+      c.kind === "MediaCutout" && c.mode === "background"
+  );
+  const worldOverlays = scene.children.filter(
+    (c): c is OverlayNode => c.kind === "Overlay" && c.space !== "screen"
+  );
+  const screenOverlays = scene.children.filter(
+    (c): c is OverlayNode => c.kind === "Overlay" && c.space === "screen"
+  );
+  const scenePins = scene.children.filter((c): c is PinNode => c.kind === "Pin");
   const foregroundChildren = scene.children.filter(
-    (c) => c.kind !== "VideoClip" && c.kind !== "CursorClick"
+    (c) =>
+      c.kind !== "VideoClip" &&
+      c.kind !== "CursorClick" &&
+      c.kind !== "Overlay" &&
+      c.kind !== "Pin" &&
+      !(c.kind === "MediaCutout" && c.mode === "background")
   );
   const sceneCursors = collectSceneCursors(scene.children, 0);
   const clickTargets: ClickTargetTiming[] = sceneCursors
@@ -493,11 +518,20 @@ export const SceneView: React.FC<SceneViewProps> = ({
           fullBleed={true}
         />
       ))}
+      {backgroundCutouts.map((bgImg) => (
+        <MediaCutoutView key={bgImg.id} node={bgImg} />
+      ))}
       {hasOverlayContent && (
         <div className="kx-scene-content" style={contentStyle}>
           <ComponentListRenderer nodes={foregroundChildren} />
         </div>
       )}
+      {worldOverlays.map((ov) => (
+        <OverlayView key={ov.id} node={ov} />
+      ))}
+      {scenePins.map((pin) => (
+        <PinView key={pin.id} node={pin} />
+      ))}
     </>
   );
 
@@ -509,6 +543,7 @@ export const SceneView: React.FC<SceneViewProps> = ({
           sceneStartTime: scene.startTime,
           sceneDuration: scene.duration,
           hasSubtitles,
+          scenePadding: scene.padding,
           parentDelay: 0,
           hideTreeCursor: true,
         }}
@@ -527,6 +562,9 @@ export const SceneView: React.FC<SceneViewProps> = ({
           ) : (
             innerContent
           )}
+          {screenOverlays.map((ov) => (
+            <OverlayView key={ov.id} node={ov} />
+          ))}
           {sceneCursors.length > 0 && (
             <div
               data-cursor-overlay="true"
