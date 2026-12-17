@@ -77,6 +77,23 @@ func (mgr *Manager) Search(query, kind string) []SearchResult {
 	return mgr.Manifest.Search(query, kind)
 }
 
+// v25AudioAliases maps semantic v2.5 preset SFX/BGM tags to verified manifest IDs or DSP recipes.
+var v25AudioAliases = map[string]string{
+	"sub-drop":             "impact_sub_boom",
+	"bass-drop":            "dsp_sub_boom",
+	"riser-hit":            "riser_short_2s",
+	"whoosh-tech":          "whoosh_whip_chop",
+	"whoosh-soft":          "whoosh_fast_air",
+	"click-confirm":        "ui_click_crisp",
+	"pop-crisp":            "ui_pop_button",
+	"servo-whir":           "dsp_hover_tick",
+	"chime-warm":           "dsp_success_chord",
+	"hyper-katana-drive":   "cyborg_ninja",
+	"titanium-keynote-pad": "floating_cities",
+	"warm-analog-pulse":    "digital_lemonade",
+	"deep-synth-pulse":     "neon_laser_horizon",
+}
+
 // ResolveAudio resolves an SFX or BGM identifier or local file path to a local audio file path.
 // It lazily downloads matched catalog entries into ~/.kintax/cache/{sfx,bgm}/ and falls back
 // to pure-Go procedural DSP WAV synthesis for unknown/offline SFX.
@@ -89,6 +106,11 @@ func (mgr *Manager) ResolveAudio(idOrPath string) (string, error) {
 	// 1. Direct local file path
 	if info, err := os.Stat(trimmed); err == nil && !info.IsDir() {
 		return filepath.Abs(trimmed)
+	}
+
+	// Map semantic v2.5 preset audio tags to verified catalog IDs or DSP recipes.
+	if mapped, ok := v25AudioAliases[strings.ToLower(trimmed)]; ok {
+		trimmed = mapped
 	}
 
 	// 2. Direct procedural DSP recipe match

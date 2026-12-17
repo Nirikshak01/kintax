@@ -176,3 +176,45 @@ func TestLazyDownloadCreditsAndCacheClean(t *testing.T) {
 		t.Fatalf("expected cacheDir to be removed")
 	}
 }
+
+func TestV25AudioAliasesResolution(t *testing.T) {
+	mgr, err := NewManager(t.TempDir(), nil)
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+
+	tags := []string{
+		"sub-drop",
+		"riser-hit",
+		"whoosh-tech",
+		"click-confirm",
+		"pop-crisp",
+		"servo-whir",
+		"bass-drop",
+		"chime-warm",
+		"whoosh-soft",
+		"hyper-katana-drive",
+		"titanium-keynote-pad",
+	}
+
+	for _, tag := range tags {
+		mapped, ok := v25AudioAliases[tag]
+		if !ok {
+			t.Fatalf("missing v2.5 alias for %q", tag)
+		}
+		if !IsDSPRecipe(mapped) && mgr.findBestSFX(mapped) == nil && mgr.findBestBGM(mapped) == nil {
+			t.Fatalf("alias %q -> %q did not match DSP recipe, SFX, or BGM in manifest", tag, mapped)
+		}
+	}
+
+	// Verify DSP-mapped tags resolve offline to valid WAV files
+	for _, dspTag := range []string{"bass-drop", "servo-whir", "chime-warm"} {
+		wavPath, err := mgr.ResolveAudio(dspTag)
+		if err != nil {
+			t.Fatalf("ResolveAudio(%q): %v", dspTag, err)
+		}
+		if !isNonEmptyFile(wavPath) {
+			t.Fatalf("expected synthesized WAV for %q at %s", dspTag, wavPath)
+		}
+	}
+}
