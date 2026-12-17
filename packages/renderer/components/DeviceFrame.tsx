@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import type { DeviceFrameNode } from "../../lang/types";
 import { enterStyleToCss, getEnterStyle } from "../core/physics";
 import { ComponentListRenderer } from "./ComponentRenderer";
-import { SceneContext, useSceneTime } from "./context";
+import { resolveAssetSrc, SceneContext, useSceneTime } from "./context";
 
 export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
   node,
@@ -30,10 +30,11 @@ export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
     )
   );
 
-  const resolvedSrc =
-    node.src ||
-    (node.assetId ? assets[node.assetId] : undefined) ||
-    (node.query ? assets[node.query] : undefined);
+  const resolvedSrc = resolveAssetSrc(assets, {
+    src: node.src,
+    assetId: node.assetId,
+    query: node.query,
+  });
 
   const [imgFailed, setImgFailed] = useState(false);
   useEffect(() => {

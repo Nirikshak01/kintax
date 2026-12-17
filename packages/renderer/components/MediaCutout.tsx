@@ -9,7 +9,7 @@ import {
   getEnterStyle,
   lerp,
 } from "../core/physics";
-import { useSceneTime } from "./context";
+import { resolveAssetSrc, useSceneTime } from "./context";
 
 const EditorialFallbackArtwork: React.FC<{
   seed: string;
@@ -119,10 +119,11 @@ export const MediaCutoutView: React.FC<{ node: MediaCutoutNode }> = ({
   );
   const enterCss = enterStyleToCss(enterStyle);
 
-  const resolvedSrc =
-    node.src ||
-    assets[node.assetId] ||
-    (node.query ? assets[node.query] : undefined);
+  const resolvedSrc = resolveAssetSrc(assets, {
+    src: node.src,
+    assetId: node.assetId,
+    query: node.query,
+  });
 
   const [imgFailed, setImgFailed] = useState(false);
   useEffect(() => {

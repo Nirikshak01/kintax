@@ -21,6 +21,7 @@ import {
 import { computeNodeFlowState } from "./NodeFlow";
 import { buildSketchPaths, hashStringToSeed } from "./SketchAnnotate";
 import { Stage } from "./Stage";
+import { resolveAssetSrc } from "./context";
 import { computeTimelinePlayhead } from "./TimelineUI";
 import { computeVectorStageMetrics } from "./VectorStage";
 
@@ -394,4 +395,28 @@ test("All 7 Phase 3 components compile and SSR-render cleanly across 16:9 and 9:
       assert.ok(!html.includes("NaN"), `NaN leaked into rendered DOM at t=${t} (${aspect})`);
     }
   }
+});
+
+test("resolveAssetSrc resolves asset:// URIs via assetMap, preserves data: URIs, and drops unresolved asset://", () => {
+  const assetMap = {
+    "asset://hero-desk": "http://127.0.0.1:54321/__kintax_media__/hero-desk.png",
+    "img_1": "http://127.0.0.1:54321/__kintax_media__/fallback.png",
+    "studio desk": "http://127.0.0.1:54321/__kintax_media__/query.jpg",
+  };
+  assert.equal(
+    resolveAssetSrc(assetMap, { src: "asset://hero-desk", assetId: "img_1" }),
+    "http://127.0.0.1:54321/__kintax_media__/hero-desk.png"
+  );
+  assert.equal(
+    resolveAssetSrc(assetMap, { src: "asset://missing-id" }),
+    undefined
+  );
+  assert.equal(
+    resolveAssetSrc(assetMap, { src: "data:image/png;base64,abc123" }),
+    "data:image/png;base64,abc123"
+  );
+  assert.equal(
+    resolveAssetSrc(assetMap, { query: "studio desk" }),
+    "http://127.0.0.1:54321/__kintax_media__/query.jpg"
+  );
 });

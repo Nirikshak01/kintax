@@ -2,7 +2,7 @@ import React from "react";
 import type { CSSProperties } from "react";
 import type { BackdropNode } from "../../lang/types";
 import { clamp, deterministicUnit, lerp } from "../core/physics";
-import { useSceneTime } from "./context";
+import { resolveAssetSrc, useSceneTime } from "./context";
 
 export interface BackdropRendererProps {
   node?: BackdropNode;
@@ -75,8 +75,10 @@ export const BackdropRenderer: React.FC<BackdropRendererProps> = ({ node }) => {
   const driftY = Math.cos(localT * 0.35) * 1.1;
 
   const patternClass = resolvePatternClass(variant);
-  const resolvedSrc =
-    node?.src || (node?.assetId ? assets[node.assetId] : undefined);
+  const resolvedSrc = resolveAssetSrc(assets, {
+    src: node?.src,
+    assetId: node?.assetId,
+  });
 
   const isStaticLayer =
     variant === "solid" ||

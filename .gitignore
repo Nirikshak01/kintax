@@ -16,5 +16,9 @@ internal/embed/assets-manifest.json
 internal/embed/SKILL.md
 /kintax
 demos/
+.kintax/assets/
+.kintax/monid.json
+.kintax/secrets*
+
 
 

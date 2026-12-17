@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { VideoClipNode } from "../../lang/types";
 import { enterStyleToCss, getEnterStyle } from "../core/physics";
-import { useSceneTime } from "./context";
+import { resolveAssetSrc, useSceneTime } from "./context";
 
 export interface VideoClipViewProps {
   node: VideoClipNode;
@@ -116,8 +116,7 @@ export const VideoClipView: React.FC<VideoClipViewProps> = ({
     getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration)
   );
 
-  const resolvedSrc =
-    (node.src ? assets[node.src] ?? node.src : "").trim();
+  const resolvedSrc = resolveAssetSrc(assets, { src: node.src }) ?? "";
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [videoFailed, setVideoFailed] = useState(false);

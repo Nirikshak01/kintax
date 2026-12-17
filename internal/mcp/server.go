@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"bufio"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -253,6 +254,77 @@ func (s *Server) callTool(name string, rawArgs json.RawMessage) toolCallResult {
 			Content: []contentBlock{{Type: "text", Text: string(b)}},
 		}
 
+	case "kintax_assets_add":
+		var args struct {
+			Source   string `json:"source"`
+			ID       string `json:"id"`
+			AssetDir string `json:"assetDir"`
+			Replace  bool   `json:"replace"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errResult(err)
+		}
+		reg := assets.NewRegistry(args.AssetDir)
+		entry, err := reg.Add(args.ID, args.Source, assets.AddOptions{Replace: args.Replace})
+		if err != nil {
+			return errResult(err)
+		}
+		b, _ := json.MarshalIndent(entry, "", "  ")
+		return toolCallResult{
+			Content: []contentBlock{{Type: "text", Text: string(b)}},
+		}
+
+	case "kintax_assets_list":
+		var args struct {
+			AssetDir string `json:"assetDir"`
+		}
+		_ = json.Unmarshal(rawArgs, &args)
+		reg := assets.NewRegistry(args.AssetDir)
+		entries, err := reg.List()
+		if err != nil {
+			return errResult(err)
+		}
+		b, _ := json.MarshalIndent(entries, "", "  ")
+		return toolCallResult{
+			Content: []contentBlock{{Type: "text", Text: string(b)}},
+		}
+
+	case "kintax_assets_fetch":
+		var args struct {
+			Provider string `json:"provider"`
+			Query    string `json:"query"`
+			Type     string `json:"type"`
+			ID       string `json:"id"`
+			AssetDir string `json:"assetDir"`
+			Replace  bool   `json:"replace"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errResult(err)
+		}
+		if args.Provider != "" && !strings.EqualFold(args.Provider, "monid") {
+			return errResult(fmt.Errorf("unsupported provider %q (only \"monid\" is supported)", args.Provider))
+		}
+		client, err := assets.NewMonidClient("")
+		if err != nil {
+			return errResult(err)
+		}
+		reg := assets.NewRegistry(args.AssetDir)
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		entry, err := client.FetchAsset(ctx, reg, assets.MonidFetchRequest{
+			ID:      args.ID,
+			Query:   args.Query,
+			Type:    args.Type,
+			Replace: args.Replace,
+		})
+		if err != nil {
+			return errResult(err)
+		}
+		b, _ := json.MarshalIndent(entry, "", "  ")
+		return toolCallResult{
+			Content: []contentBlock{{Type: "text", Text: string(b)}},
+		}
+
 	case "kintax_voiceover":
 		var args struct {
 			Text       string `json:"text"`
@@ -282,6 +354,7 @@ func (s *Server) callTool(name string, rawArgs json.RawMessage) toolCallResult {
 		var args struct {
 			OuiSource string `json:"ouiSource"`
 			FilePath  string `json:"filePath"`
+			AssetDir  string `json:"assetDir"`
 		}
 		if err := json.Unmarshal(rawArgs, &args); err != nil {
 			return errResult(err)
@@ -294,7 +367,7 @@ func (s *Server) callTool(name string, rawArgs json.RawMessage) toolCallResult {
 		if err != nil {
 			return errResult(err)
 		}
-		res, err := eng.Validate(src)
+		res, err := eng.ValidateWithAssetDir(src, args.AssetDir)
 		if err != nil {
 			return errResult(err)
 		}
@@ -311,6 +384,7 @@ func (s *Server) callTool(name string, rawArgs json.RawMessage) toolCallResult {
 			Aspect     string            `json:"aspect"`
 			Frames     int               `json:"frames"`
 			OutputPath string            `json:"outputPath"`
+			AssetDir   string            `json:"assetDir"`
 			AssetMap   map[string]string `json:"assetMap"`
 		}
 		if err := json.Unmarshal(rawArgs, &args); err != nil {
@@ -328,6 +402,7 @@ func (s *Server) callTool(name string, rawArgs json.RawMessage) toolCallResult {
 			OuiSource: src,
 			Aspect:    args.Aspect,
 			Frames:    args.Frames,
+			AssetDir:  args.AssetDir,
 			AssetMap:  args.AssetMap,
 		})
 		if err != nil {
@@ -375,6 +450,7 @@ func (s *Server) callTool(name string, rawArgs json.RawMessage) toolCallResult {
 			FPS           int               `json:"fps"`
 			VoiceoverPath string            `json:"voiceover_path"`
 			CleanCache    bool              `json:"clean_cache"`
+			AssetDir      string            `json:"assetDir"`
 			AssetMap      map[string]string `json:"assetMap"`
 		}
 		if err := json.Unmarshal(rawArgs, &args); err != nil {
@@ -398,6 +474,7 @@ func (s *Server) callTool(name string, rawArgs json.RawMessage) toolCallResult {
 			Aspect:        args.Aspect,
 			FPS:           args.FPS,
 			VoiceoverPath: args.VoiceoverPath,
+			AssetDir:      args.AssetDir,
 			AssetMap:      args.AssetMap,
 			CleanCache:    args.CleanCache,
 		})
@@ -469,6 +546,46 @@ func toolDefinitions() []map[string]any {
 			},
 		},
 		{
+			"name":        "kintax_assets_add",
+			"description": "Copies or downloads a local file or URL into .kintax/assets/, hashes with sha256, and registers it in assets.lock.json for asset://<id> use.",
+			"inputSchema": map[string]any{
+				"type":     "object",
+				"required": []string{"source", "id"},
+				"properties": map[string]any{
+					"source":   map[string]any{"type": "string"},
+					"id":       map[string]any{"type": "string"},
+					"assetDir": map[string]any{"type": "string"},
+					"replace":  map[string]any{"type": "boolean"},
+				},
+			},
+		},
+		{
+			"name":        "kintax_assets_list",
+			"description": "Lists all external assets locked in assets.lock.json.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"assetDir": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			"name":        "kintax_assets_fetch",
+			"description": "Fetches an external asset via Monid (image, logo, icon, audio, brand), saves it to .kintax/assets/, and registers it in assets.lock.json.",
+			"inputSchema": map[string]any{
+				"type":     "object",
+				"required": []string{"query", "id"},
+				"properties": map[string]any{
+					"provider": map[string]any{"type": "string", "enum": []string{"monid"}},
+					"query":    map[string]any{"type": "string"},
+					"type":     map[string]any{"type": "string", "enum": []string{"image", "logo", "icon", "audio", "brand"}},
+					"id":       map[string]any{"type": "string"},
+					"assetDir": map[string]any{"type": "string"},
+					"replace":  map[string]any{"type": "boolean"},
+				},
+			},
+		},
+		{
 			"name":        "kintax_voiceover",
 			"description": "Synthesizes Edge-TTS voiceover MP3 (or transcribes media_path via Whisper) and returns audio_path, duration, and word-timed subtitle_cues for SubtitleTrack.",
 			"inputSchema": map[string]any{
@@ -489,6 +606,7 @@ func toolDefinitions() []map[string]any {
 				"properties": map[string]any{
 					"ouiSource": map[string]any{"type": "string"},
 					"filePath":  map[string]any{"type": "string"},
+					"assetDir":  map[string]any{"type": "string"},
 				},
 			},
 		},
@@ -503,6 +621,7 @@ func toolDefinitions() []map[string]any {
 					"aspect":     map[string]any{"type": "string", "enum": []string{"16:9", "9:16", "1:1"}},
 					"frames":     map[string]any{"type": "integer", "minimum": 1, "maximum": 16},
 					"outputPath": map[string]any{"type": "string"},
+					"assetDir":   map[string]any{"type": "string"},
 					"assetMap":   map[string]any{"type": "object"},
 				},
 			},
@@ -521,6 +640,7 @@ func toolDefinitions() []map[string]any {
 					"fps":            map[string]any{"type": "integer"},
 					"voiceover_path": map[string]any{"type": "string"},
 					"clean_cache":    map[string]any{"type": "boolean"},
+					"assetDir":       map[string]any{"type": "string"},
 					"assetMap":       map[string]any{"type": "object"},
 				},
 			},

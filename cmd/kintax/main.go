@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/Nirikshak01/kintax/internal/assets"
 	"github.com/Nirikshak01/kintax/internal/mcp"
@@ -113,12 +115,13 @@ func parseFlexibleFlags(fs *flag.FlagSet, args []string, valueFlags map[string]b
 func runValidate(args []string) error {
 	fs := flag.NewFlagSet("validate", flag.ContinueOnError)
 	asJSON := fs.Bool("json", false, "output JSON")
-	pos, err := parseFlexibleFlags(fs, args, map[string]bool{})
+	assetDir := fs.String("asset-dir", "", "project directory containing assets.lock.json")
+	pos, err := parseFlexibleFlags(fs, args, map[string]bool{"asset-dir": true})
 	if err != nil {
 		return err
 	}
 	if len(pos) < 1 {
-		return fmt.Errorf("usage: kintax validate <script.oui> [--json]")
+		return fmt.Errorf("usage: kintax validate <script.oui> [--asset-dir <dir>] [--json]")
 	}
 
 	sourceBytes, err := os.ReadFile(pos[0])
@@ -132,7 +135,7 @@ func runValidate(args []string) error {
 	}
 	defer eng.Close()
 
-	res, err := eng.Validate(string(sourceBytes))
+	res, err := eng.ValidateWithAssetDir(string(sourceBytes), *assetDir)
 	if err != nil {
 		return err
 	}
@@ -167,12 +170,13 @@ func runInspect(args []string) error {
 	outPath := fs.String("o", "inspect.jpg", "output contact sheet JPEG path")
 	frames := fs.Int("frames", 8, "number of frames to sample")
 	aspect := fs.String("aspect", "", "aspect override (16:9 | 9:16 | 1:1)")
-	pos, err := parseFlexibleFlags(fs, args, map[string]bool{"o": true, "frames": true, "aspect": true})
+	assetDir := fs.String("asset-dir", "", "project directory containing assets.lock.json")
+	pos, err := parseFlexibleFlags(fs, args, map[string]bool{"o": true, "frames": true, "aspect": true, "asset-dir": true})
 	if err != nil {
 		return err
 	}
 	if len(pos) < 1 {
-		return fmt.Errorf("usage: kintax inspect <script.oui> [-o inspect.jpg] [--frames 8] [--aspect 16:9|9:16|1:1]")
+		return fmt.Errorf("usage: kintax inspect <script.oui> [-o inspect.jpg] [--frames 8] [--aspect 16:9|9:16|1:1] [--asset-dir <dir>]")
 	}
 
 	sourceBytes, err := os.ReadFile(pos[0])
@@ -190,6 +194,7 @@ func runInspect(args []string) error {
 		OuiSource: string(sourceBytes),
 		Aspect:    *aspect,
 		Frames:    *frames,
+		AssetDir:  *assetDir,
 	})
 	if err != nil {
 		return err
@@ -220,11 +225,12 @@ func runRender(args []string) error {
 	aspect := fs.String("aspect", "", "aspect override (16:9 | 9:16 | 1:1)")
 	fps := fs.Int("fps", 0, "FPS override")
 	voiceover := fs.String("voiceover", "", "voiceover audio file path")
+	assetDir := fs.String("asset-dir", "", "project directory containing assets.lock.json")
 	cleanCache := fs.Bool("clean-cache", false, "clean ~/.kintax/cache after render completes")
 	asJSON := fs.Bool("json", false, "output JSON summary")
 
 	pos, err := parseFlexibleFlags(fs, args, map[string]bool{
-		"o": true, "aspect": true, "fps": true, "voiceover": true,
+		"o": true, "aspect": true, "fps": true, "voiceover": true, "asset-dir": true,
 	})
 	if err != nil {
 		return err
@@ -262,6 +268,7 @@ func runRender(args []string) error {
 		Aspect:        *aspect,
 		FPS:           *fps,
 		VoiceoverPath: *voiceover,
+		AssetDir:      *assetDir,
 		CleanCache:    *cleanCache,
 		OnProgress:    progressCb,
 	})
@@ -326,38 +333,150 @@ func runCache(args []string) error {
 
 func runAssets(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: kintax assets search <query> [--kind sfx|bgm|icons|vectors|textures|voices] [--json]")
-	}
-	if args[0] != "search" {
-		return fmt.Errorf("unknown assets subcommand %q", args[0])
+		return fmt.Errorf("usage: kintax assets <search|add|replace|list|fetch> [options]")
 	}
 
-	fs := flag.NewFlagSet("assets search", flag.ContinueOnError)
-	kind := fs.String("kind", "", "filter kind (sfx, bgm, icons, vectors, textures, voices)")
-	asJSON := fs.Bool("json", false, "output JSON")
-	pos, err := parseFlexibleFlags(fs, args[1:], map[string]bool{"kind": true})
-	if err != nil {
-		return err
-	}
+	switch args[0] {
+	case "search":
+		fs := flag.NewFlagSet("assets search", flag.ContinueOnError)
+		kind := fs.String("kind", "", "filter kind (sfx, bgm, icons, vectors, textures, voices)")
+		asJSON := fs.Bool("json", false, "output JSON")
+		pos, err := parseFlexibleFlags(fs, args[1:], map[string]bool{"kind": true})
+		if err != nil {
+			return err
+		}
+		query := ""
+		if len(pos) > 0 {
+			query = pos[0]
+		}
+		mgr, err := assets.NewManager("", nil)
+		if err != nil {
+			return err
+		}
+		results := mgr.Search(query, *kind)
+		if *asJSON {
+			enc := json.NewEncoder(os.Stdout)
+			enc.SetIndent("", "  ")
+			return enc.Encode(results)
+		}
+		for _, r := range results {
+			fmt.Printf("[%s] %s — %s (%s)\n", r.Kind, r.ID, r.Meta, r.License)
+		}
+		return nil
 
-	query := ""
-	if len(pos) > 0 {
-		query = pos[0]
-	}
+	case "add":
+		fs := flag.NewFlagSet("assets add", flag.ContinueOnError)
+		id := fs.String("id", "", "asset ID (referenced as asset://<id>)")
+		assetDir := fs.String("asset-dir", "", "project directory containing assets.lock.json")
+		asJSON := fs.Bool("json", false, "output JSON")
+		pos, err := parseFlexibleFlags(fs, args[1:], map[string]bool{"id": true, "asset-dir": true})
+		if err != nil {
+			return err
+		}
+		if len(pos) < 1 || strings.TrimSpace(*id) == "" {
+			return fmt.Errorf("usage: kintax assets add <file-or-url> --id <id> [--asset-dir <dir>] [--json]")
+		}
+		reg := assets.NewRegistry(*assetDir)
+		entry, err := reg.Add(*id, pos[0], assets.AddOptions{})
+		if err != nil {
+			return err
+		}
+		return printAssetEntry(entry, *asJSON)
 
-	mgr, err := assets.NewManager("", nil)
-	if err != nil {
-		return err
+	case "replace":
+		fs := flag.NewFlagSet("assets replace", flag.ContinueOnError)
+		assetDir := fs.String("asset-dir", "", "project directory containing assets.lock.json")
+		asJSON := fs.Bool("json", false, "output JSON")
+		pos, err := parseFlexibleFlags(fs, args[1:], map[string]bool{"asset-dir": true})
+		if err != nil {
+			return err
+		}
+		if len(pos) < 2 {
+			return fmt.Errorf("usage: kintax assets replace <id> <file-or-url> [--asset-dir <dir>] [--json]")
+		}
+		reg := assets.NewRegistry(*assetDir)
+		entry, err := reg.Replace(pos[0], pos[1], assets.AddOptions{})
+		if err != nil {
+			return err
+		}
+		return printAssetEntry(entry, *asJSON)
+
+	case "list":
+		fs := flag.NewFlagSet("assets list", flag.ContinueOnError)
+		assetDir := fs.String("asset-dir", "", "project directory containing assets.lock.json")
+		asJSON := fs.Bool("json", false, "output JSON")
+		if _, err := parseFlexibleFlags(fs, args[1:], map[string]bool{"asset-dir": true}); err != nil {
+			return err
+		}
+		reg := assets.NewRegistry(*assetDir)
+		entries, err := reg.List()
+		if err != nil {
+			return err
+		}
+		if *asJSON {
+			enc := json.NewEncoder(os.Stdout)
+			enc.SetIndent("", "  ")
+			return enc.Encode(entries)
+		}
+		if len(entries) == 0 {
+			fmt.Println("No external assets locked in assets.lock.json")
+			return nil
+		}
+		for _, e := range entries {
+			fmt.Printf("asset://%s -> %s (%s, sha256:%s)\n", e.ID, e.LocalPath, e.MimeType, e.SHA256[:12])
+		}
+		return nil
+
+	case "fetch":
+		fs := flag.NewFlagSet("assets fetch", flag.ContinueOnError)
+		provider := fs.String("provider", "monid", "asset provider (monid)")
+		query := fs.String("query", "", "search query or domain")
+		assetType := fs.String("type", "image", "asset type (image|logo|icon|audio|brand)")
+		id := fs.String("id", "", "asset ID (referenced as asset://<id>)")
+		assetDir := fs.String("asset-dir", "", "project directory containing assets.lock.json")
+		replace := fs.Bool("replace", false, "overwrite existing asset if ID already exists")
+		asJSON := fs.Bool("json", false, "output JSON")
+		if _, err := parseFlexibleFlags(fs, args[1:], map[string]bool{
+			"provider": true, "query": true, "type": true, "id": true, "asset-dir": true,
+		}); err != nil {
+			return err
+		}
+		if !strings.EqualFold(*provider, "monid") {
+			return fmt.Errorf("unsupported provider %q (only \"monid\" is supported)", *provider)
+		}
+		if strings.TrimSpace(*query) == "" || strings.TrimSpace(*id) == "" {
+			return fmt.Errorf("usage: kintax assets fetch --provider monid --query \"<q>\" --type <image|logo|icon|audio|brand> --id <id> [--asset-dir <dir>] [--json]")
+		}
+		client, err := assets.NewMonidClient("")
+		if err != nil {
+			return err
+		}
+		reg := assets.NewRegistry(*assetDir)
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		entry, err := client.FetchAsset(ctx, reg, assets.MonidFetchRequest{
+			ID:      *id,
+			Query:   *query,
+			Type:    *assetType,
+			Replace: *replace,
+		})
+		if err != nil {
+			return err
+		}
+		return printAssetEntry(entry, *asJSON)
+
+	default:
+		return fmt.Errorf("unknown assets subcommand %q (expected search, add, replace, list, or fetch)", args[0])
 	}
-	results := mgr.Search(query, *kind)
-	if *asJSON {
+}
+
+func printAssetEntry(entry *assets.AssetEntry, asJSON bool) error {
+	if asJSON {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
-		return enc.Encode(results)
+		return enc.Encode(entry)
 	}
-	for _, r := range results {
-		fmt.Printf("[%s] %s — %s (%s)\n", r.Kind, r.ID, r.Meta, r.License)
-	}
+	fmt.Printf("asset://%s -> %s (sha256:%s, mime=%s)\n", entry.ID, entry.LocalPath, entry.SHA256[:12], entry.MimeType)
 	return nil
 }
 

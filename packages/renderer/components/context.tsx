@@ -46,3 +46,24 @@ export function useSceneTime() {
     localT,
   };
 }
+
+/**
+ * Resolves an asset:// URI, local path, data: URI, or query through the runtime assetMap.
+ * Never returns an unresolved asset:// URI to DOM media elements.
+ */
+export function resolveAssetSrc(
+  assets: Record<string, string>,
+  opts: { src?: string; assetId?: string; query?: string }
+): string | undefined {
+  const { src, assetId, query } = opts;
+  if (src) {
+    const trimmed = src.trim();
+    if (assets[trimmed]) return assets[trimmed];
+    if (assetId && assets[assetId]) return assets[assetId];
+    if (trimmed.startsWith("asset://")) return undefined;
+    return trimmed;
+  }
+  if (assetId && assets[assetId]) return assets[assetId];
+  if (query && assets[query]) return assets[query];
+  return undefined;
+}

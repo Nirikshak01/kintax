@@ -59,6 +59,13 @@ func (e *Engine) Assets() *assets.Manager {
 	return e.assets
 }
 
+// SetAssetDir configures the project-local asset registry directory (containing assets.lock.json).
+func (e *Engine) SetAssetDir(dir string) {
+	if strings.TrimSpace(dir) != "" {
+		e.assets.SetAssetDir(dir)
+	}
+}
+
 func (e *Engine) ensureBrowser() (*Browser, error) {
 	if e.browser != nil {
 		return e.browser, nil
@@ -81,8 +88,17 @@ type ValidateResult struct {
 
 // Validate compiles ouiSource inside the headless stage and returns diagnostics.
 func (e *Engine) Validate(ouiSource string) (*ValidateResult, error) {
+	return e.ValidateWithAssetDir(ouiSource, "")
+}
+
+// ValidateWithAssetDir compiles ouiSource and validates asset:// references against assetDir.
+func (e *Engine) ValidateWithAssetDir(ouiSource, assetDir string) (*ValidateResult, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+
+	if strings.TrimSpace(assetDir) != "" {
+		e.assets.SetAssetDir(assetDir)
+	}
 
 	b, err := e.ensureBrowser()
 	if err != nil {
@@ -92,6 +108,10 @@ func (e *Engine) Validate(ouiSource string) (*ValidateResult, error) {
 	res, err := b.Load(ouiSource, nil)
 	if err != nil {
 		return nil, err
+	}
+	if missing := e.validateExternalAssets(res); len(missing) > 0 {
+		res.Errors = append(res.Errors, missing...)
+		res.Valid = false
 	}
 	seenClips := make(map[string]struct{})
 	var clipSrcs []string
@@ -117,6 +137,7 @@ type InspectOptions struct {
 	OuiSource string
 	Aspect    string
 	Frames    int
+	AssetDir  string
 	AssetMap  map[string]string
 }
 
@@ -139,6 +160,10 @@ type InspectResult struct {
 func (e *Engine) Inspect(opts InspectOptions) (*InspectResult, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+
+	if strings.TrimSpace(opts.AssetDir) != "" {
+		e.assets.SetAssetDir(opts.AssetDir)
+	}
 
 	b, err := e.ensureBrowser()
 	if err != nil {
@@ -167,6 +192,12 @@ func (e *Engine) Inspect(opts InspectOptions) (*InspectResult, error) {
 			Warnings: preRes.Warnings,
 			Errors:   preRes.Errors,
 		}, fmt.Errorf("OpenUI unresolved references: %s", strings.Join(preRes.Unresolved, ", "))
+	}
+	if missing := e.validateExternalAssets(preRes); len(missing) > 0 {
+		return &InspectResult{
+			Warnings: preRes.Warnings,
+			Errors:   append(preRes.Errors, missing...),
+		}, fmt.Errorf("missing external asset (%s): %s", missing[0].Code, missing[0].Message)
 	}
 
 	assetMap := e.resolveAssetMap(preRes.ImageAssets, preRes.VideoClips, opts.AssetMap)
@@ -253,6 +284,7 @@ type RenderOptions struct {
 	Aspect        string
 	FPS           int
 	VoiceoverPath string
+	AssetDir      string
 	AssetMap      map[string]string
 	CleanCache    bool
 	OnProgress    func(frame, total int)
@@ -297,6 +329,10 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
+	if strings.TrimSpace(opts.AssetDir) != "" {
+		e.assets.SetAssetDir(opts.AssetDir)
+	}
+
 	b, err := e.ensureBrowser()
 	if err != nil {
 		return nil, err
@@ -314,6 +350,9 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 	}
 	if len(preRes.Unresolved) > 0 {
 		return nil, fmt.Errorf("OpenUI unresolved references: %s", strings.Join(preRes.Unresolved, ", "))
+	}
+	if missing := e.validateExternalAssets(preRes); len(missing) > 0 {
+		return nil, fmt.Errorf("missing external asset (%s): %s", missing[0].Code, missing[0].Message)
 	}
 
 	// 2. Resolve imageAssets and VideoClip local files into assetMap
@@ -450,6 +489,9 @@ func (e *Engine) resolveAssetMap(refs []ImageAssetRef, videoClips []VideoClipRef
 		}
 		if resolved, err := e.assets.ResolveImage(candidate); err == nil && resolved != "" {
 			out[ref.ID] = resolved
+			if strings.HasPrefix(ref.Src, assets.AssetURIPrefix) {
+				out[ref.Src] = resolved
+			}
 			if ref.Query != "" {
 				if _, ok := out[ref.Query]; !ok {
 					out[ref.Query] = resolved
@@ -471,4 +513,42 @@ func (e *Engine) resolveAssetMap(refs []ImageAssetRef, videoClips []VideoClipRef
 	}
 
 	return out
+}
+
+func (e *Engine) validateExternalAssets(res *LoadResult) []CompilerDiagnostic {
+	if res == nil || e.assets == nil || e.assets.Registry == nil {
+		return nil
+	}
+	var diags []CompilerDiagnostic
+	seen := make(map[string]struct{})
+	checkURI := func(uri string) {
+		trimmed := strings.TrimSpace(uri)
+		if !strings.HasPrefix(trimmed, assets.AssetURIPrefix) {
+			return
+		}
+		if _, ok := seen[trimmed]; ok {
+			return
+		}
+		seen[trimmed] = struct{}{}
+		if _, err := e.assets.Registry.ResolvePath(trimmed); err != nil {
+			diags = append(diags, CompilerDiagnostic{
+				Severity: "error",
+				Code:     "MISSING_ASSET",
+				Message:  err.Error(),
+			})
+		}
+	}
+
+	for _, ref := range res.ImageAssets {
+		checkURI(ref.Src)
+		checkURI(ref.Query)
+	}
+	for _, clip := range res.VideoClips {
+		checkURI(clip.Src)
+	}
+	checkURI(res.BGM)
+	for _, cue := range res.AudioCues {
+		checkURI(cue.SFX)
+	}
+	return diags
 }

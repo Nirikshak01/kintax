@@ -36,6 +36,7 @@ type Manager struct {
 	Manifest   *Manifest
 	HTTPClient *http.Client
 	Registrar  MediaRegistrar
+	Registry   *Registry
 
 	creditsMu sync.Mutex
 }
@@ -69,7 +70,13 @@ func NewManager(cacheDir string, registrar MediaRegistrar) (*Manager, error) {
 			Timeout: 12 * time.Second,
 		},
 		Registrar: registrar,
+		Registry:  NewRegistry("."),
 	}, nil
+}
+
+// SetAssetDir configures the project-local asset registry directory (containing assets.lock.json).
+func (mgr *Manager) SetAssetDir(dir string) {
+	mgr.Registry = NewRegistry(dir)
 }
 
 // Search delegates to the manifest Search returning up to 10 compact results.
@@ -103,9 +110,23 @@ func (mgr *Manager) ResolveAudio(idOrPath string) (string, error) {
 		return "", errors.New("empty audio identifier")
 	}
 
+	// 0. External asset:// URI
+	if strings.HasPrefix(trimmed, AssetURIPrefix) {
+		if mgr.Registry == nil {
+			return "", fmt.Errorf("missing asset %q: asset registry is not initialized", trimmed)
+		}
+		return mgr.Registry.ResolvePath(trimmed)
+	}
+
 	// 1. Direct local file path
 	if info, err := os.Stat(trimmed); err == nil && !info.IsDir() {
 		return filepath.Abs(trimmed)
+	}
+	if mgr.Registry != nil && !filepath.IsAbs(trimmed) {
+		candidate := filepath.Join(mgr.Registry.Dir, trimmed)
+		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+			return filepath.Abs(candidate)
+		}
 	}
 
 	// Map semantic v2.5 preset audio tags to verified catalog IDs or DSP recipes.
@@ -178,6 +199,18 @@ func (mgr *Manager) ResolveImage(queryOrSrc string) (string, error) {
 		return "", nil
 	}
 
+	// 0. External asset:// URI (strict: return error if missing)
+	if strings.HasPrefix(trimmed, AssetURIPrefix) {
+		if mgr.Registry == nil {
+			return "", fmt.Errorf("missing asset %q: asset registry is not initialized", trimmed)
+		}
+		abs, err := mgr.Registry.ResolvePath(trimmed)
+		if err != nil {
+			return "", err
+		}
+		return mgr.registerOrPath(abs)
+	}
+
 	// 1. Local file path
 	if info, err := os.Stat(trimmed); err == nil && !info.IsDir() {
 		abs, err := filepath.Abs(trimmed)
@@ -186,9 +219,19 @@ func (mgr *Manager) ResolveImage(queryOrSrc string) (string, error) {
 		}
 		return mgr.registerOrPath(abs)
 	}
+	if mgr.Registry != nil && !filepath.IsAbs(trimmed) {
+		candidate := filepath.Join(mgr.Registry.Dir, trimmed)
+		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+			abs, err := filepath.Abs(candidate)
+			if err != nil {
+				return "", err
+			}
+			return mgr.registerOrPath(abs)
+		}
+	}
 
-	// 2. Explicit HTTP(S) or root-relative URL
-	if strings.HasPrefix(trimmed, "http://") || strings.HasPrefix(trimmed, "https://") || strings.HasPrefix(trimmed, "/") {
+	// 2. Explicit HTTP(S), data: URI, or root-relative URL
+	if strings.HasPrefix(trimmed, "http://") || strings.HasPrefix(trimmed, "https://") || strings.HasPrefix(trimmed, "data:") || strings.HasPrefix(trimmed, "/") {
 		return trimmed, nil
 	}
 
