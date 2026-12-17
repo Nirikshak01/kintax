@@ -87,13 +87,23 @@ args = ["mcp", "--manifest", "~/.kintax/audio-manifest.json"]`,
 const COMPONENT_REF = [
   {
     name: "Video",
-    props: "aspect, theme, fps, title, bgm, bgmVolume, subtitles, scenes",
-    role: "Root timeline container declaring aspect ratio, theme, audio bed, and ordered Scene list.",
+    props: "aspect, theme, fps, title, bgm, bgmVolume, postFx, subtitles, scenes",
+    role: "Root timeline container declaring aspect ratio, 7 curated themes, audio bed, PostFX (bloom, chromatic, grain, vignette, letterbox), and Scene list.",
   },
   {
     name: "Scene",
-    props: "duration, transition, transitionDuration, padding, sfx, children",
-    role: "Time-bounded scene block supporting 8 deterministic transitions (wipe-up, iris, zoom-punch, morph-blur, etc.).",
+    props: "duration, transition, transitionDuration, padding, flashColor, sfx, children",
+    role: "Time-bounded scene block (min 0.35s) supporting 14 deterministic transitions (whip-left/right/up, flash-slam, split-curtain, shutter-slice, iris, zoom-punch, morph-blur, etc.).",
+  },
+  {
+    name: "Camera",
+    props: "motion, intensity, rackBlurFrom, rackBlurTo, shakeAt, shakeIntensity, shakeDuration",
+    role: "Virtual cinema camera (push-in, whip-zoom, ken-burns, handheld, etc.), focus rack blur, and deterministic impact micro-shake.",
+  },
+  {
+    name: "Backdrop",
+    props: "variant, vignette",
+    role: "13 deterministic canvas layers including paper-grain, swiss-grid, perspective-grid, bokeh-particles, spotlight-sweep, and flash-strobe.",
   },
   {
     name: "VideoClip",
@@ -102,8 +112,8 @@ const COMPONENT_REF = [
   },
   {
     name: "KineticText",
-    props: "text, variant, align, highlight, highlightStyle, stagger, emphasis",
-    role: "Word/char staggered typography with marker/underline/pill/glow highlights, typewriter, and scramble.",
+    props: "text, variant, align, highlight, highlightStyle, stagger, viewfinder, bloom",
+    role: "Word/char staggered typography (hero, poster-slam, outline-stroke) with 14 enters (stretch-x, slam-blur, flip-3d, glitch-cut, mask-rise, scramble).",
   },
   {
     name: "SketchAnnotate",
@@ -119,6 +129,41 @@ const COMPONENT_REF = [
     name: "BentoGrid / PosterGrid",
     props: "columns, gap, tilt, stagger, children",
     role: "Responsive multi-card grids with staggered spring entrances and editorial framing.",
+  },
+  {
+    name: "CompareSplit",
+    props: "leftLabel, rightLabel, sweepFrom, sweepTo, left, right",
+    role: "Sweeping before/after comparison card with animated clipPath reveal, handle bar, and labels.",
+  },
+  {
+    name: "CursorClick",
+    props: "from, to, clickAt, label, style",
+    role: "Curved quadratic Bezier pointer (pointer, crosshair, dot), click dip, dual concentric ripples, and tooltip badge.",
+  },
+  {
+    name: "NodeFlow",
+    props: "nodes, direction, beamStyle, activeIndex",
+    role: "2–5 framed pipeline nodes (16:9 horizontal / auto-vertical on 9:16) with SVG strokeDashoffset connectors and pulse dots.",
+  },
+  {
+    name: "TimelineUI",
+    props: "tracks, playheadSpeed, title",
+    role: "Keyframe track timeline editor UI with timecode ruler, staggered layer bars, diamond keyframes, and deterministic playhead.",
+  },
+  {
+    name: "VectorStage",
+    props: "preset, speed, label",
+    role: "6 zero-WebGL vector/CSS 3D geometry presets (starburst, radar, bezier-editor, wireframe-cube, orbit-rings, wave-ribbon).",
+  },
+  {
+    name: "AudioWave",
+    props: "style, bars, intensity, label",
+    role: "Deterministic multi-frequency harmonic waveform visualizer (bars, oscilloscope, radial).",
+  },
+  {
+    name: "ChatBubble",
+    props: "prompt, reply, sender, typing, bubbleTheme",
+    role: "Typewriter prompt reveal, 3-dot thinking indicator, and spring-up assistant reply (dark or light card theme).",
   },
   {
     name: "MediaCutout",
@@ -257,7 +302,7 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
             {/* Header */}
             <div className="border-b border-[#141413]/10 pb-8">
               <span className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#D97757]">
-                Kintax v2 Documentation
+                Kintax v2.5 Documentation
               </span>
               <h1
                 className="mt-2 text-4xl sm:text-5xl tracking-[-0.025em] text-[#141413]"
@@ -344,8 +389,9 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
                 <code className="font-mono text-xs text-[#141413]">kintax mcp</code>{" "}
                 configuration. Pair it with{" "}
                 <code className="font-mono text-xs text-[#141413]">SKILL.md</code>{" "}
-                so your agent enforces tight 2.2s–4.0s pacing and self-inspects
-                an 8-frame contact sheet before final export.
+                so your agent selects Profile A (Editorial/Keynote, 2.2s–4.0s) or
+                Profile B (Hyper-Kinetic, 0.5s–1.8s) and self-inspects an
+                8-frame contact sheet before final export.
               </p>
 
               {/* Agent Selector Tabs */}
@@ -423,10 +469,10 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
                 className="text-3xl tracking-[-0.02em] text-[#141413]"
                 style={{ fontFamily: '"Instrument Serif", Georgia, serif' }}
               >
-                3. OpenUI Lang v2 Reference
+                3. OpenUI Lang v2.5 Reference (27 Components)
               </h2>
               <p className="text-sm leading-relaxed text-[#6B6860]">
-                OpenUI Lang is a declarative, streaming-safe scene graph with{" "}
+                OpenUI Lang v2.5 is a declarative, streaming-safe scene graph with{" "}
                 <strong className="text-[#141413]">zero pixel coordinates</strong>.
                 All sizing and alignment resolve via CSS Container Queries (
                 <code className="font-mono text-xs text-[#141413]">cqw</code> /{" "}
@@ -437,6 +483,33 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
                 and{" "}
                 <code className="font-mono text-xs text-[#141413]">1:1</code>.
               </p>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="rounded-xl border border-[#141413]/10 bg-white p-3.5">
+                  <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#D97757]">
+                    7 Curated Themes
+                  </div>
+                  <p className="mt-1 font-mono text-[11px] leading-relaxed text-[#6B6860]">
+                    editorial-light · apple-keynote · midnight-saas · katana-crimson · nothing-mono · poster-pop · cyber-terminal
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#141413]/10 bg-white p-3.5">
+                  <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#D97757]">
+                    14 Transitions
+                  </div>
+                  <p className="mt-1 font-mono text-[11px] leading-relaxed text-[#6B6860]">
+                    cut · fade · wipe-up · wipe-left · iris · blinds · zoom-punch · morph-blur · whip-left/right/up · flash-slam · split-curtain · shutter-slice
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#141413]/10 bg-white p-3.5">
+                  <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#D97757]">
+                    PostFX &amp; Camera Shake
+                  </div>
+                  <p className="mt-1 font-mono text-[11px] leading-relaxed text-[#6B6860]">
+                    Video(postFx=&#123;bloom, chromatic, grain, vignette, letterbox&#125;) + Camera(whip-zoom, shakeAt, shakeIntensity)
+                  </p>
+                </div>
+              </div>
 
               <div className="overflow-hidden rounded-2xl border border-[#141413]/10 bg-white">
                 <div className="overflow-x-auto">

@@ -43,7 +43,7 @@ const HOW_IT_WORKS_STEPS = [
     description:
       "Semantic scenes and components with zero (x,y) coordinate math—cutting LLM output by ~70% fewer tokens than raw React/JSX.",
     icon: Code2,
-    tag: "prompt.ts · ~600 tokens",
+    tag: "prompt.ts · ~750–950 tokens",
   },
   {
     step: "02",
@@ -464,7 +464,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
         </section>
 
         {/* ================================================================
-         * 3 LIVE PRESETS PREVIEW CARDS
+         * 5 LIVE PRESETS PREVIEW CARDS
          * ============================================================== */}
         <section
           id="presets"
@@ -480,7 +480,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                   className="mt-1.5 text-3xl sm:text-4xl tracking-[-0.02em] text-[#141413]"
                   style={{ fontFamily: '"Instrument Serif", Georgia, serif' }}
                 >
-                  Four curated themes. Infinite aspect reflow.
+                  Seven curated themes. Infinite aspect reflow.
                 </h2>
               </div>
               <p className="max-w-sm text-sm text-[#6B6860]">
@@ -490,7 +490,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
               </p>
             </div>
 
-            <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {presetThumbnails.map(({ preset, timeline }) => (
                 <button
                   key={preset.id}
@@ -575,7 +575,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                 Ready to direct motion with code?
               </h2>
               <p className="mt-1 text-sm text-[#6B6860]">
-                Try all 3 presets, stream OpenUI Lang live, or wire{" "}
+                Try all 5 presets, stream OpenUI Lang live, or wire{" "}
                 <code className="font-mono text-xs text-[#141413]">kintax mcp</code>{" "}
                 into your agent.
               </p>
