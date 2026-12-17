@@ -1,8 +1,8 @@
-# Kintax v2 — Agentic Motion Director Skill (`SKILL.md`)
+# Kintax v2.5 — Agentic Motion Director Skill (`SKILL.md`)
 
-Use this skill whenever generating, editing, or rendering a Kintax v2 `.oui` motion graphics video via MCP, CLI, or web chat.
+Use this skill whenever generating, editing, or rendering a Kintax v2.5 `.oui` motion graphics video via MCP, CLI, or web chat.
 
-Kintax v2 is a deterministic, container-query-driven motion engine. Every visual property is a pure function `f(t)` with zero raw pixel coordinates—meaning a single `.oui` script renders cleanly across `16:9` widescreen, `9:16` vertical reels, and `1:1` square formats.
+Kintax is a deterministic, container-query-driven motion engine. Every visual property, spring, velocity blur, camera shake, and PostFX layer is a pure mathematical function `f(t)` with zero raw pixel coordinates—meaning a single `.oui` script renders cleanly across `16:9` widescreen, `9:16` vertical reels, and `1:1` square formats.
 
 ---
 
@@ -10,80 +10,77 @@ Kintax v2 is a deterministic, container-query-driven motion engine. Every visual
 
 Never treat a first draft `.oui` script as final. Always execute this closed loop:
 
-1. **Draft `.oui` Script:** Call `getOpenUISystemPrompt(sfxCatalogSummary)` to load the compact dialect spec and compose your multi-scene script.
+1. **Draft `.oui` Script:** Call `getOpenUISystemPrompt(sfxCatalogSummary)` (via `kintax_schema`) to load the compact v2.5 dialect spec (27 components, 7 themes, 14 transitions, 14 enter animations, `postFx`, and `Camera` shake) and select **Profile A** or **Profile B**.
 2. **Validate (`kintax_validate`):** Compile the script via `compileOpenUI(source)`.
    - Must return `errors.length === 0`.
    - Check `warnings` for clamped transitions, missing `MediaCutout` sources, or invalid enum fallbacks.
    - Verify `audioCues` timestamps and `imageAssets` queries look intentional.
 3. **Inspect (`kintax_inspect`):** Capture the **8-frame contact sheet** (`F1..F8`) at the target aspect ratio (and check `9:16` portrait reflow if targeting multi-aspect). Visually verify:
    - No empty opening frames at `t = 0.25s`.
-   - Zero vertical/horizontal text clipping or card overflow.
+   - Zero vertical/horizontal text clipping or card overflow (`poster-slam`, `NodeFlow`, `TimelineUI`, `CompareSplit`).
    - Subtitles never collide with hero metrics, charts, or cutouts.
-   - Hand-drawn `SketchAnnotate` shapes and highlights settle cleanly before the scene exits.
+   - Hand-drawn `SketchAnnotate` shapes and `CursorClick` ripples settle cleanly before the scene exits.
 4. **Refine:** Fix any density, word-count, timing, or contrast defects directly in the `.oui` source, then re-run `kintax_validate` + `kintax_inspect`.
 5. **Render (`kintax_render`):** Dispatch the verified `.oui` script + resolved `assetMap` to the single-tab Chromium CDP -> zero-disk FFmpeg render worker to output the final MP4 with mixed SFX and ducked BGM.
 
 ---
 
-## 2. Pacing & Timing Choreography
+## 2. Two Explicit Director Profiles (Choose Before Writing)
 
-- **Scene Duration:** Keep every scene tight between **`2.2s` and `4.0s`**. Longer scenes feel static unless carrying a multi-step `CodeBlock` or `Chart` reveal (`3.5s–4.5s`).
-- **Zero Dead Air on Frame 1:** Always stage an anchor element (`Badge`, `KineticText`, `Ticker`, or `Backdrop` + `GlowOrb`) with `delay <= 0.25s` so the first frame of every scene already feels alive.
-- **Layered Stagger Beats:** Cascade elements inside a scene in musical micro-steps:
+### Profile A — Editorial / Keynote Mode
+Best for product launches, SaaS walkthroughs, hardware specs, and storytelling explainers.
+- **Pacing:** **`2.2s–4.0s`** per scene; `transitionDuration=400ms..550ms` (never >50% of adjacent scenes).
+- **Themes:** `editorial-light`, `apple-keynote`, `midnight-saas`, `nothing-mono`.
+- **Transitions & Optics:** `wipe-up`, `split-curtain`, `morph-blur`, `iris`, `fade`; `Camera(rackBlurFrom=4..6, rackBlurTo=0)` for smooth focus pulls.
+- **Components:** `Split`, `CompareSplit`, `BentoGrid`, `Chart`, `SketchAnnotate`, `MediaCutout("polaroid"|"cutout")`, `DeviceFrame`, `CodeBlock`, `AudioWave("oscilloscope"|"radial")`, `CursorClick`.
+- **PostFX:** Subtle polish (`postFx={ bloom: 0.22, vignette: 0.25, grain: 0.02 }`).
+
+### Profile B — Hyper-Kinetic Hype Mode
+Best for viral developer hooks, brutalist trailers, AI drops, and high-energy launch reels (Katana / Higgsfield energy).
+- **Pacing:** Rapid **`0.5s–1.8s`** cuts (`min 0.35s` scene duration; `60fps` recommended); `transitionDuration=180ms..280ms`.
+- **Themes:** `katana-crimson`, `poster-pop`, `cyber-terminal`.
+- **Transitions & Optics:** `flash-slam` (`flashColor="#FF2A3B"`), `whip-left`, `whip-right`, `whip-up` (automatic SVG directional velocity motion blur), `shutter-slice`, `zoom-punch`. Pair impact beats with `Camera(motion="whip-zoom", shakeAt=0.12s, shakeIntensity=0.6..0.85, shakeDuration=0.25s)`.
+- **Components & Motion:** `KineticText(variant="poster-slam"|"outline-stroke", enter="stretch-x"|"slam-blur", viewfinder=true, bloom=true)`, `Backdrop("perspective-grid"|"bokeh-particles"|"spotlight-sweep"|"flash-strobe")`, `ChatBubble`, `NodeFlow(beamStyle="pulse")`, `TimelineUI`, `VectorStage("bezier-editor"|"starburst"|"radar")`, `Ticker("ribbon")`.
+- **PostFX & Audio:** `postFx={ bloom: 0.45, grain: 0.14, vignette: 0.4, letterbox: true }` and heavy SFX hits (`sub-drop`, `riser-hit`, `whoosh-tech`, `bass-drop`) on every scene boundary.
+
+---
+
+## 3. Pacing, Zero Coordinates & Layout Alternation
+
+- **Zero Dead Air on Frame 1:** Always stage an anchor element (`Badge`, `KineticText`, `Ticker`, or `Backdrop` + `GlowOrb`) with `delay <= 0.25s` so the first frame of every scene is immediately alive.
+- **Layered Stagger Beats:**
   - `0.00s`: `Backdrop` + `Camera` + scene `sfx`
-  - `0.05s–0.15s`: `Badge` eyebrow or `Ticker`
-  - `0.15s–0.30s`: Primary `KineticText` or `MediaCutout`
-  - `0.35s–0.60s`: `SketchAnnotate` stroke draw, `MetricCounter` count-up, or secondary subtitle
-- **Transition Overlap Discipline:** Use `transitionDuration` between **`350ms` and `550ms`**. Never exceed 50% of either adjacent scene's duration.
+  - `0.04s–0.15s`: `Badge` eyebrow or `Ticker`
+  - `0.10s–0.28s`: Primary `KineticText`, `ChatBubble`, `NodeFlow`, or `MediaCutout`
+  - `0.35s–0.65s`: `SketchAnnotate` stroke draw, `CursorClick` ripple, or `MetricCounter` count-up
+- **Alternate Layouts & Transitions:** Avoid repeating the same container (`CenterStack` -> `Split` -> `BentoGrid` -> `DeviceFrame` -> `CompareSplit`) or transition twice in a row.
+- **Zero Coordinates:** NEVER emit `x`, `y`, `width`, `height`, `top`, `bottom`, `left`, or `right` (except `Split(left=[...], right=[...])` and `CompareSplit(left=[...], right=[...])`). Let CSS Container Queries (`cqw`/`cqh`) reflow `16:9`, `9:16`, and `1:1` automatically.
 
 ---
 
-## 3. Visual Rhythm & Layout Alternation
-
-Human-crafted After Effects and Apple Keynote edits avoid repeating the same framing twice in a row. Alternate both **layout structure** and **scene transitions** on every beat:
-
-- **Layout Cadence Example (4-Scene Reel):**
-  1. `s1` (Hook): `CenterStack` + `KineticText(variant="hero")` + `SketchAnnotate("underline")`
-  2. `s2` (Proof / Visual): `Split(ratio="50-50", direction="auto")` with `MediaCutout` + `MetricCounter`
-  3. `s3` (Data / System): `BentoGrid(columns=2, stagger=0.16s)` with `Chart(type="area")` + `Chart(type="ring")`
-  4. `s4` (Product / CTA): `Split(ratio="40-60")` with `DeviceFrame(device="browser"|"phone")` + `CodeBlock` or `PosterGrid`
-- **Transition Pairing:**
-  - `cut` -> opening scene (`s1`) or sharp beat drop
-  - `wipe-up` / `wipe-left` -> energetic editorial or spec shift (`450ms–500ms`)
-  - `iris` -> reveal into product/hardware macro (`500ms`)
-  - `zoom-punch` -> dramatic metric or chart impact (`400ms–450ms`)
-  - `morph-blur` -> smooth atmospheric closing beat (`450ms`)
-  - `blinds` -> graphic Swiss/poster grid reveal (`480ms`)
-- **Camera Depth:** Pair `Camera(motion="push-in", intensity=0.35..0.5)` on hooks, `ken-burns` on photo scenes, and `rackBlurFrom=4, rackBlurTo=0` for subtle cinematic focus pulls.
-- **Zero Coordinates:** NEVER emit `x`, `y`, `width`, `height`, `top`, `bottom`, `left`, or `right` (except `Split(left=[...], right=[...])`). Let CSS Container Queries (`cqw`/`cqh`) handle `16:9`, `9:16`, and `1:1` automatically.
-
----
-
-## 4. Theme & Surface Direction
-
-Pick one cohesive `theme` per video based on subject matter:
+## 4. Theme & Surface Direction (All 7 Curated Themes)
 
 | Theme | Aesthetic | Best For | Recommended Backdrops |
 | --- | --- | --- | --- |
-| `editorial-light` | Warm cream paper (`#F7F5F0`), terracotta accent, serif + sans | Creator reels, design essays, lifestyle brands | `paper-grain`, `swiss-grid`, `solid` |
-| `midnight-saas` | Deep obsidian (`#07080D`), cyan/emerald glow, tabular display | Developer tools, SaaS metrics, AI launches | `mesh-glow`, `swiss-grid`, `radial-spot` |
-| `nothing-mono` | Crisp chalk (`#F2F2F2`), signal red (`#D71921`), monospace | Hardware specs, technical teardowns, engineering | `dot-grid`, `scanlines` |
-| `poster-pop` | High-contrast ink & vivid yellow/cobalt pop | Bold campaigns, fast social ads, brutalist decks | `halftone`, `swiss-grid` |
+| `editorial-light` | Warm cream paper (`#F7F5F0`), terracotta accent, serif + sans | Creator reels, design essays, lifestyle | `paper-grain`, `swiss-grid`, `solid` |
+| `apple-keynote` | Pure obsidian-titanium (`#050507`), electric blue/violet, clean geometric sans | Product keynotes, hardware/AI flagship demos | `radial-spot`, `mesh-glow`, `bokeh-particles` |
+| `midnight-saas` | Deep navy (`#07090F`), cyan/emerald glow, tabular display | Developer tools, SaaS metrics, dashboards | `mesh-glow`, `swiss-grid`, `radial-spot` |
+| `katana-crimson` | Pitch charcoal (`#070608`), signal crimson (`#FF2A3B`), condensed Anton display | Hyper-kinetic hype reels, AI drops, trailers | `perspective-grid`, `bokeh-particles`, `spotlight-sweep`, `flash-strobe` |
+| `nothing-mono` | Crisp chalk (`#F4F4F2`), signal red (`#FF3B30`), monospace | Hardware specs, technical teardowns | `dot-grid`, `scanlines` |
+| `poster-pop` | High-contrast white ink, cobalt/lime pop, brutalist shadows | Bold social ads, loud typography decks | `halftone`, `swiss-grid` |
+| `cyber-terminal` | Phosphor terminal (`#040A07`), neon mint (`#10FF88`), monospace | CLI workflows, agent pipelines, security telemetry | `scanlines`, `dot-grid`, `perspective-grid` |
 
 ---
 
 ## 5. Typography & Safe-Zone Rules
 
 - **Word Budget:**
-  - `KineticText(variant="hero")`: **3 to 8 words max**. Tight, punchy phrasing prevents multi-line bloat on `9:16`.
+  - `KineticText(variant="hero"|"poster-slam")`: **2 to 8 words max** so condensed/serif headlines stay bold without wrapping off-canvas on `9:16`.
   - `KineticText(variant="title")`: **3 to 6 words**.
   - `KineticText(variant="subtitle")`: **6 to 12 words max**.
-- **One Focal Emphasis per Headline:** Pair each hero headline with EITHER `highlight="key phrase"` (`highlightStyle="marker" | "underline" | "pill" | "glow"`) OR wrap it inside `SketchAnnotate(shape="underline" | "circle" | "box" | "squiggle")`. Never stack competing highlights.
-- **Match Motion to Voice:**
-  - `mask-rise` / `spring-up`: clean editorial/Apple reveals
-  - `scramble`: hardware, matrix, or tech specs (`duration=0.9s..1.1s`)
-  - `typewriter`: terminal/code intros (`typing=true` on `CodeBlock`)
-- **Subtitle Safe Zone:** When `SubtitleTrack(position="bottom")` is active, keep scene content concise (`CenterStack` or `Split` with `1–3` focal children) so nothing crowds the bottom `10cqh` caption band. Keep cues synced within `1–2` short sentences per scene.
+- **One Focal Emphasis per Headline:** Pair each hero headline with EITHER `highlight="key phrase"` (`highlightStyle="marker"|"underline"|"pill"|"accent"|"glow"`) OR wrap inside `SketchAnnotate`.
+- **Match Enter Animation to Voice:** `mask-rise`/`spring-up` (Editorial/Keynote), `scramble` (Hardware/Terminal), `typewriter` (`CodeBlock`/`ChatBubble`), `stretch-x`/`slam-blur`/`flip-3d`/`glitch-cut` (Hyper-Kinetic Hype).
+- **Subtitle Safe Zone:** When `SubtitleTrack(position="bottom")` is active, keep scene content concise so nothing crowds the bottom `10cqh` caption band.
 
 ---
 
