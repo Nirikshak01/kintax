@@ -1,6 +1,6 @@
 import React from "react";
 import type { CompiledScene, TransitionType } from "../../lang/types";
-import { clamp } from "../core/physics";
+import { clamp, getVelocityBlur } from "../core/physics";
 import { getAspectClassName, useClock } from "../core/clock";
 import { SceneView, type SceneRole } from "./Scene";
 import { SubtitleTrackView } from "./SubtitleTrack";
@@ -115,50 +115,203 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
   const { t, aspect, theme, themeTokens, timeline } = useClock();
 
   const scenes = timeline?.scenes ?? [];
+  const postFx = timeline?.postFx;
   const activeEntries = resolveActiveScenes(scenes, t);
   const hasGlobalSubtitles = Boolean(
     timeline?.subtitles && timeline.subtitles.cues.length > 0
   );
+
+  // Compute deterministic directional velocity blur & flash-slam chromatic spike
+  let blurX = 0;
+  let blurY = 0;
+  let flashPeak = 0;
+
+  for (const entry of activeEntries) {
+    if (entry.role === "incoming" && entry.transitionProgress < 1) {
+      const p = entry.transitionProgress;
+      if (
+        entry.transitionType === "whip-left" ||
+        entry.transitionType === "whip-right"
+      ) {
+        blurX = Math.max(blurX, getVelocityBlur(p));
+      } else if (entry.transitionType === "whip-up") {
+        blurY = Math.max(blurY, getVelocityBlur(p));
+      } else if (
+        entry.transitionType === "flash-slam" &&
+        p >= 0.35 &&
+        p <= 0.65
+      ) {
+        flashPeak = Math.max(
+          flashPeak,
+          Math.sin(((p - 0.35) / 0.3) * Math.PI)
+        );
+      }
+    }
+  }
+
+  const baseChromatic = clamp(postFx?.chromatic ?? 0, 0, 1);
+  const chromaticPx = Number((baseChromatic * 3.5 + flashPeak * 4.5).toFixed(2));
+  const chromaticActive = chromaticPx > 0.05;
+
+  const bloomIntensity = clamp(postFx?.bloom ?? 0, 0, 1);
+  const vignetteOpacity = postFx?.vignette !== undefined ? clamp(postFx.vignette, 0, 1) : 0;
+  const grainOpacity =
+    postFx?.grain !== undefined ? clamp(postFx.grain, 0, 1) : undefined;
+  const hasLetterbox = postFx?.letterbox === true;
 
   return (
     <div
       data-kintax-stage=""
       data-theme={theme}
       data-aspect={aspect}
+      data-letterbox={hasLetterbox ? "true" : "false"}
       className={`kintax-stage ${getAspectClassName(aspect)} ${className}`.trim()}
       style={themeTokens.cssVars}
     >
-      {activeEntries.length === 0 ? (
-        <div
-          className="kx-scene-layer"
-          style={{
-            backgroundColor: "var(--kx-bg)",
-            color: "var(--kx-muted)",
-            fontSize: "var(--kx-text-body)",
-            fontFamily: "var(--kx-font-mono)",
-          }}
-        >
-          <span>No scenes compiled yet</span>
-        </div>
-      ) : (
-        activeEntries.map((entry) => (
-          <SceneView
-            key={entry.scene.id}
-            scene={entry.scene}
-            role={entry.role}
-            transitionProgress={entry.transitionProgress}
-            transitionType={entry.transitionType}
-            hasGlobalSubtitles={hasGlobalSubtitles}
-            zIndex={entry.zIndex}
-          />
-        ))
-      )}
+      {/* Deterministic SVG Filter Defs for Velocity Blur & RGB Chromatic Aberration */}
+      <svg
+        width="0"
+        height="0"
+        aria-hidden="true"
+        style={{ position: "absolute", width: 0, height: 0, pointerEvents: "none" }}
+      >
+        <defs>
+          <filter id="kx-blur-x" x="-15%" y="0%" width="130%" height="100%">
+            <feGaussianBlur
+              in="SourceGraphic"
+              stdDeviation={`${blurX.toFixed(2)} 0`}
+            />
+          </filter>
+          <filter id="kx-blur-y" x="0%" y="-15%" width="100%" height="130%">
+            <feGaussianBlur
+              in="SourceGraphic"
+              stdDeviation={`0 ${blurY.toFixed(2)}`}
+            />
+          </filter>
+          <filter id="kx-chromatic" x="-5%" y="-5%" width="110%" height="110%">
+            <feColorMatrix
+              in="SourceGraphic"
+              type="matrix"
+              values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"
+              result="redOnly"
+            />
+            <feOffset
+              in="redOnly"
+              dx={chromaticPx}
+              dy="0"
+              result="redShifted"
+            />
+            <feColorMatrix
+              in="SourceGraphic"
+              type="matrix"
+              values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0"
+              result="greenOnly"
+            />
+            <feColorMatrix
+              in="SourceGraphic"
+              type="matrix"
+              values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0"
+              result="blueOnly"
+            />
+            <feOffset
+              in="blueOnly"
+              dx={-chromaticPx}
+              dy="0"
+              result="blueShifted"
+            />
+            <feBlend in="redShifted" in2="greenOnly" mode="screen" result="rg" />
+            <feBlend in="rg" in2="blueShifted" mode="screen" />
+          </filter>
+        </defs>
+      </svg>
+
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          filter: chromaticActive ? "url(#kx-chromatic)" : undefined,
+        }}
+      >
+        {activeEntries.length === 0 ? (
+          <div
+            className="kx-scene-layer"
+            style={{
+              backgroundColor: "var(--kx-bg)",
+              color: "var(--kx-muted)",
+              fontSize: "var(--kx-text-body)",
+              fontFamily: "var(--kx-font-mono)",
+            }}
+          >
+            <span>No scenes compiled yet</span>
+          </div>
+        ) : (
+          activeEntries.map((entry) => (
+            <SceneView
+              key={entry.scene.id}
+              scene={entry.scene}
+              role={entry.role}
+              transitionProgress={entry.transitionProgress}
+              transitionType={entry.transitionType}
+              hasGlobalSubtitles={hasGlobalSubtitles}
+              zIndex={entry.zIndex}
+            />
+          ))
+        )}
+      </div>
 
       {timeline?.subtitles && (
         <SubtitleTrackView node={timeline.subtitles} useGlobalClock={true} />
       )}
 
-      <div className="kx-grain" aria-hidden="true" />
+      {/* Global PostFX Layers (all pointer-events: none) */}
+      {bloomIntensity > 0 && (
+        <div
+          data-postfx-bloom="true"
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            inset: 0,
+            pointerEvents: "none",
+            zIndex: 38,
+            mixBlendMode: "screen",
+            opacity: Number((bloomIntensity * 0.45).toFixed(3)),
+            background:
+              "radial-gradient(ellipse 75% 65% at 50% 48%, var(--kx-bloom, var(--kx-highlight)) 0%, transparent 72%)",
+          }}
+        />
+      )}
+
+      {vignetteOpacity > 0 && (
+        <div
+          className="kx-vignette"
+          data-postfx-vignette="true"
+          aria-hidden="true"
+          style={{ zIndex: 39, opacity: vignetteOpacity }}
+        />
+      )}
+
+      <div
+        className="kx-grain"
+        aria-hidden="true"
+        style={grainOpacity !== undefined ? { opacity: grainOpacity } : undefined}
+      />
+
+      {hasLetterbox && (
+        <>
+          <div
+            className="kx-letterbox-bar"
+            data-postfx-letterbox="top"
+            aria-hidden="true"
+            style={{ top: 0, height: "8cqh" }}
+          />
+          <div
+            className="kx-letterbox-bar"
+            data-postfx-letterbox="bottom"
+            aria-hidden="true"
+            style={{ bottom: 0, height: "8cqh" }}
+          />
+        </>
+      )}
     </div>
   );
 };

@@ -6,6 +6,7 @@ import {
   easeInOutQuint,
   easeOutCubic,
   easeOutExpo,
+  getImpactShake,
   lerp,
   linear,
 } from "../core/physics";
@@ -16,8 +17,11 @@ export interface CameraRigProps {
   children: React.ReactNode;
 }
 
-export const CameraRig: React.FC<CameraRigProps> = ({ node, children }) => {
-  const { localT, sceneDuration } = useSceneTime();
+export function computeCameraTransform(
+  node: CameraNode,
+  localT: number,
+  sceneDuration: number
+): { scale: number; tx: number; ty: number; rot: number; filter: string; shakeActive: boolean } {
   const safeDur = Math.max(0.1, sceneDuration);
   const rawU = clamp(localT / safeDur, 0, 1);
 
@@ -82,6 +86,18 @@ export const CameraRig: React.FC<CameraRigProps> = ({ node, children }) => {
       rot = Math.sin(localT * 1.1) * 0.5 * intensity;
       break;
     }
+    case "whip-zoom": {
+      const punch = easeOutExpo(clamp(rawU / 0.25, 0, 1));
+      const from = node.zoomFrom ?? 1.38;
+      const settle = 1 + 0.04 * intensity;
+      const to = node.zoomTo ?? 1 + 0.09 * intensity;
+      scale =
+        rawU < 0.25
+          ? lerp(from, settle, punch)
+          : lerp(settle, to, clamp((rawU - 0.25) / 0.75, 0, 1));
+      rot = lerp(-1.6 * intensity, 0, punch);
+      break;
+    }
     case "static":
     default: {
       scale = lerp(node.zoomFrom ?? 1, node.zoomTo ?? 1, u);
@@ -100,6 +116,18 @@ export const CameraRig: React.FC<CameraRigProps> = ({ node, children }) => {
     rot += lerp(0, node.tiltDeg, u);
   }
 
+  // Deterministic impact micro-shake
+  const shake = getImpactShake(
+    localT,
+    node.shakeAt,
+    node.shakeIntensity,
+    node.shakeDuration
+  );
+  const shakeActive = shake.x !== 0 || shake.y !== 0 || shake.rotDeg !== 0;
+  tx += shake.x;
+  ty += shake.y;
+  rot += shake.rotDeg;
+
   // Deterministic rack-focus blur effect over the opening 45% of scene
   let filter = "none";
   if (node.rackBlurFrom !== undefined || node.rackBlurTo !== undefined) {
@@ -110,13 +138,29 @@ export const CameraRig: React.FC<CameraRigProps> = ({ node, children }) => {
     }
   }
 
+  return { scale, tx, ty, rot, filter, shakeActive };
+}
+
+export const CameraRig: React.FC<CameraRigProps> = ({ node, children }) => {
+  const { localT, sceneDuration } = useSceneTime();
+  const { scale, tx, ty, rot, filter, shakeActive } = computeCameraTransform(
+    node,
+    localT,
+    sceneDuration
+  );
+
   const rigStyle: CSSProperties = {
     transform: `translate3d(${tx.toFixed(3)}cqw, ${ty.toFixed(3)}cqh, 0) scale(${scale.toFixed(4)}) rotate(${rot.toFixed(3)}deg)`,
     filter,
   };
 
   return (
-    <div className="kx-camera-rig" data-camera-motion={node.motion} style={rigStyle}>
+    <div
+      className="kx-camera-rig"
+      data-camera-motion={node.motion}
+      data-shake-active={shakeActive ? "true" : "false"}
+      style={rigStyle}
+    >
       {children}
     </div>
   );

@@ -6,6 +6,7 @@ import {
   easeInOutQuint,
   easeOutCubic,
   easeOutExpo,
+  getVelocityBlur,
   lerp,
 } from "../core/physics";
 import { BackdropRenderer } from "./Backdrop";
@@ -39,6 +40,21 @@ function buildBlindsMask(p: number): string {
     stops.push(`transparent ${endPct}%`);
   }
   return `linear-gradient(to bottom, ${stops.join(", ")})`;
+}
+
+function buildShutterSliceMask(p: number): string {
+  const stops: string[] = [];
+  for (let i = 0; i < 5; i++) {
+    const stripP = easeOutExpo(clamp((p - i * 0.06) / 0.76, 0, 1));
+    const startPct = i * 20;
+    const fillPct = startPct + stripP * 20;
+    const endPct = (i + 1) * 20;
+    stops.push(`#000 ${startPct}%`);
+    stops.push(`#000 ${fillPct.toFixed(2)}%`);
+    stops.push(`transparent ${fillPct.toFixed(2)}%`);
+    stops.push(`transparent ${endPct}%`);
+  }
+  return `linear-gradient(112deg, ${stops.join(", ")})`;
 }
 
 /**
@@ -76,10 +92,11 @@ export function getTransitionStyles(
         };
       case "zoom-punch": {
         const e = easeOutCubic(clampedP);
+        const blur = lerp(0, 12, clampedP);
         return {
           opacity: Number((1 - e).toFixed(4)),
           transform: `scale(${lerp(1, 1.18, e).toFixed(4)})`,
-          filter: `blur(${lerp(0, 12, clampedP).toFixed(2)}px)`,
+          filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
           clipPath: "none",
           maskImage: "none",
           WebkitMaskImage: "none",
@@ -87,15 +104,65 @@ export function getTransitionStyles(
       }
       case "morph-blur": {
         const e = easeInOutQuint(clampedP);
+        const blur = lerp(0, 22, e);
         return {
           opacity: Number((1 - e).toFixed(4)),
           transform: `scale(${lerp(1, 1.05, e).toFixed(4)})`,
-          filter: `blur(${lerp(0, 22, e).toFixed(2)}px)`,
+          filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
           clipPath: "none",
           maskImage: "none",
           WebkitMaskImage: "none",
         };
       }
+      case "whip-left": {
+        const e = easeInOutQuint(clampedP);
+        const blur = getVelocityBlur(clampedP);
+        return {
+          opacity: 1,
+          transform: `translate3d(${lerp(0, -100, e).toFixed(2)}%, 0, 0)`,
+          filter: blur > 0.05 ? "url(#kx-blur-x)" : "none",
+          clipPath: "none",
+          maskImage: "none",
+          WebkitMaskImage: "none",
+        };
+      }
+      case "whip-right": {
+        const e = easeInOutQuint(clampedP);
+        const blur = getVelocityBlur(clampedP);
+        return {
+          opacity: 1,
+          transform: `translate3d(${lerp(0, 100, e).toFixed(2)}%, 0, 0)`,
+          filter: blur > 0.05 ? "url(#kx-blur-x)" : "none",
+          clipPath: "none",
+          maskImage: "none",
+          WebkitMaskImage: "none",
+        };
+      }
+      case "whip-up": {
+        const e = easeInOutQuint(clampedP);
+        const blur = getVelocityBlur(clampedP);
+        return {
+          opacity: 1,
+          transform: `translate3d(0, ${lerp(0, -100, e).toFixed(2)}%, 0)`,
+          filter: blur > 0.05 ? "url(#kx-blur-y)" : "none",
+          clipPath: "none",
+          maskImage: "none",
+          WebkitMaskImage: "none",
+        };
+      }
+      case "flash-slam": {
+        const e = easeOutExpo(clampedP);
+        return {
+          opacity: Number((1 - e).toFixed(4)),
+          transform: `scale(${lerp(1, 0.94, e).toFixed(4)})`,
+          filter: "none",
+          clipPath: "none",
+          maskImage: "none",
+          WebkitMaskImage: "none",
+        };
+      }
+      case "split-curtain":
+      case "shutter-slice":
       case "wipe-up":
       case "wipe-left":
       case "iris":
@@ -205,6 +272,85 @@ export function getTransitionStyles(
         WebkitMaskImage: "none",
       };
     }
+
+    case "whip-left": {
+      const e = easeInOutQuint(clampedP);
+      const blur = getVelocityBlur(clampedP);
+      return {
+        opacity: 1,
+        transform: `translate3d(${lerp(100, 0, e).toFixed(2)}%, 0, 0)`,
+        filter: blur > 0.05 ? "url(#kx-blur-x)" : "none",
+        clipPath: "none",
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
+
+    case "whip-right": {
+      const e = easeInOutQuint(clampedP);
+      const blur = getVelocityBlur(clampedP);
+      return {
+        opacity: 1,
+        transform: `translate3d(${lerp(-100, 0, e).toFixed(2)}%, 0, 0)`,
+        filter: blur > 0.05 ? "url(#kx-blur-x)" : "none",
+        clipPath: "none",
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
+
+    case "whip-up": {
+      const e = easeInOutQuint(clampedP);
+      const blur = getVelocityBlur(clampedP);
+      return {
+        opacity: 1,
+        transform: `translate3d(0, ${lerp(100, 0, e).toFixed(2)}%, 0)`,
+        filter: blur > 0.05 ? "url(#kx-blur-y)" : "none",
+        clipPath: "none",
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
+
+    case "flash-slam": {
+      const e = easeOutExpo(clampedP);
+      return {
+        opacity: Number(clamp(clampedP * 3.2, 0, 1).toFixed(4)),
+        transform: `scale(${lerp(1.18, 1, e).toFixed(4)})`,
+        filter: "none",
+        clipPath: "none",
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
+
+    case "split-curtain": {
+      const e = easeInOutQuint(clampedP);
+      const insetX = lerp(50, 0, e);
+      return {
+        opacity: 1,
+        transform: "none",
+        filter: "none",
+        clipPath:
+          insetX <= 0.1
+            ? "none"
+            : `inset(0 ${insetX.toFixed(2)}% 0 ${insetX.toFixed(2)}%)`,
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
+
+    case "shutter-slice": {
+      const mask = buildShutterSliceMask(clampedP);
+      return {
+        opacity: 1,
+        transform: "none",
+        filter: "none",
+        clipPath: "none",
+        maskImage: mask,
+        WebkitMaskImage: mask,
+      };
+    }
   }
 }
 
@@ -233,6 +379,17 @@ export const SceneView: React.FC<SceneViewProps> = ({
     transitionProgress,
     role
   );
+
+  const showFlashSlamOverlay =
+    transitionType === "flash-slam" &&
+    role === "incoming" &&
+    transitionProgress >= 0.35 &&
+    transitionProgress <= 0.65;
+  const flashOverlayAlpha = showFlashSlamOverlay
+    ? Number(
+        (Math.sin(((transitionProgress - 0.35) / 0.3) * Math.PI) * 0.85).toFixed(4)
+      )
+    : 0;
 
   const layerStyle: CSSProperties = {
     zIndex,
@@ -300,6 +457,21 @@ export const SceneView: React.FC<SceneViewProps> = ({
         )}
         {scene.subtitles && (
           <SubtitleTrackView node={scene.subtitles} useGlobalClock={false} />
+        )}
+        {showFlashSlamOverlay && (
+          <div
+            data-flash-overlay="true"
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              inset: 0,
+              zIndex: 36,
+              pointerEvents: "none",
+              backgroundColor: scene.flashColor ?? "var(--kx-accent)",
+              opacity: flashOverlayAlpha,
+              mixBlendMode: "screen",
+            }}
+          />
         )}
       </div>
     </SceneContext.Provider>
