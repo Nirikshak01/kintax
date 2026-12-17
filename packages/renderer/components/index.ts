@@ -30,6 +30,29 @@ export {
 } from "./SketchAnnotate";
 export { GlowOrbView } from "./GlowOrb";
 export { VideoClipView } from "./VideoClip";
+export {
+  CursorClickView,
+  computeCursorClickState,
+  type CursorClickState,
+} from "./CursorClick";
+export {
+  NodeFlowView,
+  computeNodeFlowState,
+  type NodeFlowState,
+} from "./NodeFlow";
+export { TimelineUIView, computeTimelinePlayhead } from "./TimelineUI";
+export {
+  VectorStageView,
+  computeVectorStageMetrics,
+  type VectorStageMetrics,
+} from "./VectorStage";
+export { AudioWaveView, computeAudioWaveLevels } from "./AudioWave";
+export {
+  ChatBubbleView,
+  computeChatBubbleState,
+  type ChatBubbleState,
+} from "./ChatBubble";
+export { CompareSplitView, computeCompareSplitRatio } from "./CompareSplit";
 export { RendererRegistry, RendererRegistryList } from "./RendererRegistry";
 export {
   ComponentNodeRenderer,
