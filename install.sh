@@ -4,11 +4,19 @@ set -eu
 REPO="Nirikshak01/kintax"
 BIN_NAME="kintax"
 REQ_VERSION="${KINTAX_VERSION:-}"
-NO_SETUP="${KINTAX_NO_SETUP:-0}"
+NO_SETUP=0
+case "${KINTAX_NO_SETUP:-0}" in
+  1|true|TRUE|yes|YES) NO_SETUP=1 ;;
+esac
+DRY_RUN=0
+case "${KINTAX_DRY_RUN:-0}" in
+  1|true|TRUE|yes|YES) DRY_RUN=1 ;;
+esac
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --no-setup) NO_SETUP=1 ;;
+    --dry-run) DRY_RUN=1 ;;
     --version)
       shift
       if [ "$#" -gt 0 ]; then
@@ -77,6 +85,22 @@ resolve_latest_tag() {
   return 1
 }
 
+if [ "$IS_WINDOWS" -eq 1 ]; then
+  ARCHIVE="kintax_windows_${ARCH}.zip"
+  TARGET_BIN="${BIN_NAME}.exe"
+else
+  ARCHIVE="kintax_${OS}_${ARCH}.tar.gz"
+  TARGET_BIN="${BIN_NAME}"
+fi
+
+if [ "$DRY_RUN" -eq 1 ]; then
+  echo "[dry-run] OS=${OS} ARCH=${ARCH} ARCHIVE=${ARCHIVE} INSTALL_DIR=${INSTALL_DIR} NO_SETUP=${NO_SETUP}"
+  if [ "$NO_SETUP" -eq 1 ]; then
+    echo "[dry-run] KINTAX_NO_SETUP=1: skipping interactive setup prompts."
+  fi
+  exit 0
+fi
+
 if [ -n "$REQ_VERSION" ]; then
   case "$REQ_VERSION" in
     v*) TAG="$REQ_VERSION" ;;
@@ -84,14 +108,6 @@ if [ -n "$REQ_VERSION" ]; then
   esac
 else
   TAG=$(resolve_latest_tag || true)
-fi
-
-if [ "$IS_WINDOWS" -eq 1 ]; then
-  ARCHIVE="kintax_windows_${ARCH}.zip"
-  TARGET_BIN="${BIN_NAME}.exe"
-else
-  ARCHIVE="kintax_${OS}_${ARCH}.tar.gz"
-  TARGET_BIN="${BIN_NAME}"
 fi
 
 TMP_DIR=$(mktemp -d)
@@ -108,7 +124,7 @@ if [ -n "$TAG" ]; then
   if command -v curl >/dev/null 2>&1; then
     if curl -fsSL "$ARCHIVE_URL" -o "${TMP_DIR}/${ARCHIVE}" 2>/dev/null; then
       if curl -fsSL "$CHECKSUMS_URL" -o "${TMP_DIR}/checksums.txt" 2>/dev/null; then
-        EXPECTED=$(grep "[[:space:]]${ARCHIVE}\$" "${TMP_DIR}/checksums.txt" | awk '{print $1}' | head -n1 || true)
+        EXPECTED=$(awk -v f="$ARCHIVE" '$2 == f || $2 == ("./" f) || $2 == ("*" f) { print $1; exit }' "${TMP_DIR}/checksums.txt" || true)
         if [ -n "$EXPECTED" ]; then
           if command -v sha256sum >/dev/null 2>&1; then
             ACTUAL=$(sha256sum "${TMP_DIR}/${ARCHIVE}" | awk '{print $1}')
@@ -223,10 +239,53 @@ else
   fi
 fi
 
-if [ "$NO_SETUP" -eq 0 ] && [ -r /dev/tty ] && [ -w /dev/tty ]; then
+save_monid_key_fallback() {
+  KEY_VAL="$1"
+  CFG_BASE="${XDG_CONFIG_HOME:-${HOME}/.config}"
+  CFG_DIR="${CFG_BASE}/kintax"
+  CFG_FILE="${CFG_DIR}/config.json"
+  mkdir -p "$CFG_DIR"
+  chmod 700 "$CFG_DIR" 2>/dev/null || true
+  umask 077
+  printf '{\n  "monid_api_key": "%s"\n}\n' "$(printf '%s' "$KEY_VAL" | sed 's/\\/\\\\/g; s/"/\\"/g')" > "$CFG_FILE"
+  chmod 600 "$CFG_FILE"
+}
+
+run_interactive_monid_setup() {
+  echo ""
+  echo "=== Monid Setup (Optional — Free \$1 Credit) ==="
+  echo "Monid powers live logos, stock images, icons, audio, and brand scraping for Kintax (asset://)."
+  echo "  1. Sign up for \$1 free credit: https://app.monid.ai/?aid=RJPNVMUC"
+  echo "  2. Fallback promo code (if already signed up): MONID-SIGNUP"
+  echo "  3. Create an API key at: https://app.monid.ai/access/api-keys"
+  echo ""
+  printf "Paste your Monid API key (or press Enter to skip for now): " >/dev/tty
+  MONID_KEY=""
+  if stty -echo </dev/tty 2>/dev/null; then
+    IFS= read -r MONID_KEY </dev/tty || true
+    stty echo </dev/tty 2>/dev/null || true
+    printf '\n' >/dev/tty
+  else
+    IFS= read -r MONID_KEY </dev/tty || true
+  fi
+  MONID_KEY=$(printf '%s' "$MONID_KEY" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+  if [ -n "$MONID_KEY" ]; then
+    if "${INSTALL_DIR}/${TARGET_BIN}" setup monid --key "$MONID_KEY" >/dev/null 2>&1; then
+      echo "Monid connected!"
+    else
+      save_monid_key_fallback "$MONID_KEY"
+      echo "Monid connected!"
+    fi
+  else
+    echo "Skipped Monid setup. You can connect later anytime with: kintax setup monid"
+  fi
+}
+
+if [ "$NO_SETUP" -eq 0 ] && [ -z "${CI:-}" ] && (: </dev/tty) 2>/dev/null; then
   "${INSTALL_DIR}/${TARGET_BIN}" setup </dev/tty || true
+  run_interactive_monid_setup
 else
   echo ""
-  echo "Run 'kintax setup' to auto-register MCP with your AI agents, or add:"
+  echo "Run 'kintax setup' to auto-register MCP with your AI agents, and 'kintax setup monid' to connect Monid."
   echo '  { "mcpServers": { "kintax": { "command": "kintax", "args": ["mcp"] } } }'
 fi

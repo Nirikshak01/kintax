@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/Nirikshak01/kintax/internal/config"
 )
 
 const DefaultMonidBaseURL = "https://api.monid.ai"
@@ -37,13 +39,13 @@ func MonidSetupInstructions() string {
 To set up Monid:
   1. Sign up at https://app.monid.ai/?aid=RJPNVMUC ($1 free signup credit; fallback promo code: MONID-SIGNUP)
   2. Generate an API key at https://app.monid.ai/access/api-keys
-  3. Export it: export MONID_API_KEY="monid_live_..."
-     (or run: monid keys add -k <your-api-key> -l main)`)
+  3. Run: kintax setup monid
+     (or export MONID_API_KEY="monid_live_...")`)
 }
 
-// ResolveMonidAPIKey checks MONID_API_KEY and ~/.kintax/monid.json.
+// ResolveMonidAPIKey checks MONID_API_KEY, platform config.json, and legacy ~/.kintax/monid.json.
 func ResolveMonidAPIKey() string {
-	if k := strings.TrimSpace(os.Getenv("MONID_API_KEY")); k != "" {
+	if k, _ := config.ResolveMonidAPIKey(); k != "" {
 		return k
 	}
 	if home, err := os.UserHomeDir(); err == nil {

@@ -124,6 +124,8 @@ func TestRegistryAddReplaceListResolve(t *testing.T) {
 func TestMonidMissingKeyInstructions(t *testing.T) {
 	t.Setenv("MONID_API_KEY", "")
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("APPDATA", t.TempDir())
 
 	_, err := NewMonidClient("")
 	if err == nil {

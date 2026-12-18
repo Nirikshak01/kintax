@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/Nirikshak01/kintax/internal/config"
 	"github.com/Nirikshak01/kintax/internal/voice"
 )
 
@@ -56,9 +57,9 @@ type SubtitlesResult struct {
 	OpenUICode   string              `json:"openuiCode"`
 }
 
-// ResolveElevenLabsAPIKey reads ELEVENLABS_API_KEY or ~/.kintax/elevenlabs.json (never logs secret).
+// ResolveElevenLabsAPIKey reads ELEVENLABS_API_KEY, platform config.json, or legacy ~/.kintax/elevenlabs.json (never logs secret).
 func ResolveElevenLabsAPIKey() string {
-	if k := strings.TrimSpace(os.Getenv("ELEVENLABS_API_KEY")); k != "" {
+	if k, _ := config.ResolveElevenLabsAPIKey(); k != "" {
 		return k
 	}
 	if home, err := os.UserHomeDir(); err == nil {

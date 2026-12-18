@@ -100,7 +100,7 @@ Commands:
   voiceover   Generate Edge-TTS narration + word-level timestamps
   transcribe  Transcribe audio/video with Whisper word-level timestamps
   cache       Inspect or clean ~/.kintax/cache (status | clean)
-  setup       Verify environment & register kintax MCP with AI agents
+  setup       Verify environment, register kintax MCP, or run 'setup monid'
   version     Print kintax version`)
 }
 
