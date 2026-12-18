@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import type { CompiledScene, TransitionType } from "../../lang/types";
 import { clamp, getVelocityBlur } from "../core/physics";
 import { getAspectClassName, useClock } from "../core/clock";
@@ -9,6 +9,107 @@ import {
   computeGlitchBurstChromaticPx,
   computeProEffectWrapperStyle,
 } from "./ProEffectsLayer";
+
+interface AnnotateBox {
+  id: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  isSubTarget: boolean;
+}
+
+const AnnotateOverlay: React.FC<{
+  stageRef: React.RefObject<HTMLDivElement | null>;
+  activeKey: string;
+}> = ({ stageRef, activeKey }) => {
+  const [boxes, setBoxes] = useState<AnnotateBox[]>([]);
+
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const stageRect = stage.getBoundingClientRect();
+    if (stageRect.width < 1 || stageRect.height < 1) return;
+
+    const nodes = stage.querySelectorAll<HTMLElement>("[data-kintax-id]");
+    const next: AnnotateBox[] = [];
+    nodes.forEach((el) => {
+      if (el.closest('[data-audit-ignore="true"]')) return;
+      const id = el.getAttribute("data-kintax-id");
+      if (!id) return;
+      const r = el.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) return;
+      const style = window.getComputedStyle(el);
+      if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) < 0.05) {
+        return;
+      }
+      next.push({
+        id,
+        left: r.left - stageRect.left,
+        top: r.top - stageRect.top,
+        width: r.width,
+        height: r.height,
+        isSubTarget: id.includes(":"),
+      });
+    });
+    setBoxes(next);
+  }, [stageRef, activeKey]);
+
+  return (
+    <div
+      data-annotate-overlay="true"
+      data-audit-ignore="true"
+      aria-hidden="true"
+      style={{
+        position: "absolute",
+        inset: 0,
+        zIndex: 99,
+        pointerEvents: "none",
+        overflow: "hidden",
+      }}
+    >
+      {boxes.map((box, idx) => {
+        const stroke = box.isSubTarget ? "#22D3EE" : "#FF6B4A";
+        const bg = box.isSubTarget ? "rgba(34,211,238,0.08)" : "rgba(255,107,74,0.07)";
+        return (
+          <div
+            key={`${box.id}-${idx}`}
+            data-annotate-id={box.id}
+            style={{
+              position: "absolute",
+              left: box.left,
+              top: box.top,
+              width: box.width,
+              height: box.height,
+              border: `1.5px ${box.isSubTarget ? "dashed" : "solid"} ${stroke}`,
+              backgroundColor: bg,
+              boxSizing: "border-box",
+            }}
+          >
+            <span
+              style={{
+                position: "absolute",
+                top: box.top < 18 ? 2 : -18,
+                left: 0,
+                padding: "1px 5px",
+                fontSize: 11,
+                lineHeight: "14px",
+                fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+                fontWeight: 700,
+                color: "#09090B",
+                backgroundColor: stroke,
+                borderRadius: 3,
+                whiteSpace: "nowrap",
+              }}
+            >
+              {box.id}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
 
 export interface ActiveSceneEntry {
   scene: CompiledScene;
@@ -163,10 +264,18 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
     }
   }
 
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const { annotate } = useClock();
+  const totalDur = timeline?.duration ?? 4;
   const burstPx = Math.max(
-    computeGlitchBurstChromaticPx(postFx?.effects, t),
+    computeGlitchBurstChromaticPx(postFx?.effects, t, postFx?.effectRamp, totalDur),
     ...activeEntries.map((e) =>
-      computeGlitchBurstChromaticPx(e.scene.effects, t - e.scene.startTime)
+      computeGlitchBurstChromaticPx(
+        e.scene.effects,
+        t - e.scene.startTime,
+        e.scene.effectRamp,
+        e.scene.duration
+      )
     )
   );
   const baseChromatic = clamp(postFx?.chromatic ?? 0, 0, 1);
@@ -177,7 +286,7 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
   const globalWrapperEffect = computeProEffectWrapperStyle(
     postFx?.effects,
     t,
-    timeline?.duration ?? 4
+    totalDur
   );
 
   const bloomIntensity = clamp(postFx?.bloom ?? 0, 0, 1);
@@ -188,11 +297,13 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
 
   return (
     <div
+      ref={stageRef}
       data-kintax-stage=""
       data-theme={theme}
       data-aspect={aspect}
       data-letterbox={hasLetterbox ? "true" : "false"}
       data-has-captions={hasGlobalSubtitles ? "true" : "false"}
+      data-annotate={annotate ? "true" : undefined}
       className={`kintax-stage ${getAspectClassName(aspect)} ${className}`.trim()}
       style={themeTokens.cssVars}
     >
@@ -303,8 +414,9 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
       {/* Global PostFX & Pro Effects Layers (all pointer-events: none) */}
       <ProEffectsLayer
         effects={postFx?.effects}
+        effectRamp={postFx?.effectRamp}
         t={t}
-        duration={timeline?.duration ?? 4}
+        duration={totalDur}
         zIndexBase={37}
         scope="stage"
       />
@@ -360,6 +472,13 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
             style={{ bottom: 0, height: "8cqh" }}
           />
         </>
+      )}
+
+      {annotate && (
+        <AnnotateOverlay
+          stageRef={stageRef}
+          activeKey={`${t.toFixed(3)}:${activeEntries.map((e) => e.scene.id).join(",")}`}
+        />
       )}
     </div>
   );

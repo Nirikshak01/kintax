@@ -1,10 +1,12 @@
 import React from "react";
 import type { CSSProperties } from "react";
+import { computeGridItemTiming } from "../../lang/targets";
 import type {
   CalloutNode,
   CompiledScene,
   ComponentNode,
   CursorClickNode,
+  CursorDragNode,
   MediaBgNode,
   MediaCutoutNode,
   OverlayNode,
@@ -31,6 +33,7 @@ import {
   type ClickTargetTiming,
 } from "./context";
 import { CursorClickView } from "./CursorClick";
+import { CursorDragView } from "./CursorDrag";
 import { MediaBgView } from "./MediaBg";
 import { MediaCutoutView } from "./MediaCutout";
 import { OverlayView } from "./Overlay";
@@ -684,16 +687,22 @@ export const SceneView: React.FC<SceneViewProps> = ({
   const collectSceneCursors = (
     nodes: ComponentNode[],
     parentDelay = 0
-  ): Array<{ node: CursorClickNode; parentDelay: number }> => {
-    const out: Array<{ node: CursorClickNode; parentDelay: number }> = [];
+  ): Array<{ node: CursorClickNode | CursorDragNode; parentDelay: number }> => {
+    const out: Array<{ node: CursorClickNode | CursorDragNode; parentDelay: number }> = [];
     for (const n of nodes) {
       if (n.kind === "Camera" || n.kind === "Backdrop") continue;
       const effDelay = parentDelay + (n.delay ?? 0);
-      if (n.kind === "CursorClick") {
+      if (n.kind === "CursorClick" || n.kind === "CursorDrag") {
         out.push({ node: n, parentDelay });
       } else if (n.kind === "BentoGrid" || n.kind === "PosterGrid") {
         n.children.forEach((child, idx) => {
-          out.push(...collectSceneCursors([child], effDelay + idx * n.stagger));
+          const itemTiming = computeGridItemTiming(
+            effDelay,
+            idx,
+            n.stagger,
+            n.children.length
+          );
+          out.push(...collectSceneCursors([child], itemTiming.cardDelay));
         });
       } else if (
         n.kind === "CenterStack" ||
@@ -734,6 +743,7 @@ export const SceneView: React.FC<SceneViewProps> = ({
     (c) =>
       c.kind !== "VideoClip" &&
       c.kind !== "CursorClick" &&
+      c.kind !== "CursorDrag" &&
       c.kind !== "Overlay" &&
       c.kind !== "Pin" &&
       c.kind !== "Callout" &&
@@ -743,7 +753,10 @@ export const SceneView: React.FC<SceneViewProps> = ({
   );
   const sceneCursors = collectSceneCursors(scene.children, 0);
   const clickTargets: ClickTargetTiming[] = sceneCursors
-    .filter((c) => Boolean(c.node.target))
+    .filter(
+      (c): c is { node: CursorClickNode; parentDelay: number } =>
+        c.node.kind === "CursorClick" && Boolean(c.node.target)
+    )
     .map((c) => ({
       targetId: c.node.target!,
       clickAt: c.parentDelay + c.node.clickAt,
@@ -865,6 +878,7 @@ export const SceneView: React.FC<SceneViewProps> = ({
           )}
           <ProEffectsLayer
             effects={scene.effects}
+            effectRamp={scene.effectRamp}
             t={localT}
             duration={scene.duration}
             zIndexBase={37}
@@ -896,7 +910,11 @@ export const SceneView: React.FC<SceneViewProps> = ({
                     hideTreeCursor: false,
                   }}
                 >
-                  <CursorClickView node={curNode} />
+                  {curNode.kind === "CursorDrag" ? (
+                    <CursorDragView node={curNode} />
+                  ) : (
+                    <CursorClickView node={curNode} />
+                  )}
                 </SceneContext.Provider>
               ))}
             </div>

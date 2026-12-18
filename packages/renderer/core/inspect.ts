@@ -1,4 +1,6 @@
-import type { AspectRatio, CompiledTimeline } from "../../lang/types";
+import { computeGridItemTiming, getSubTargetIdsForNode } from "../../lang/targets";
+import type { AspectRatio, CompiledTimeline, ComponentNode } from "../../lang/types";
+import { resolveTarget } from "../components/targets";
 import {
   collectDomElementsForCollision,
   computeCollisions,
@@ -21,6 +23,19 @@ export interface KintaxInspectStage {
   aspect: AspectRatio;
 }
 
+export interface KintaxInspectSubTarget {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface KintaxInspectTiming {
+  enterStart: number;
+  enterEnd: number;
+}
+
 export interface KintaxInspectElement {
   id: string;
   component: string;
@@ -38,6 +53,8 @@ export interface KintaxInspectElement {
   clippedByStage: boolean;
   inSafeArea: boolean;
   inCaptionZone: boolean;
+  subTargets?: KintaxInspectSubTarget[];
+  timing?: KintaxInspectTiming;
 }
 
 export interface KintaxInspectCursor {
@@ -282,6 +299,47 @@ export function runKintaxInspect(
     height: round2(r.height * scaleY),
   });
 
+  // Index AST nodes in the active scene for sub-target lookup and exact entrance timing
+  const nodeMetaMap = new Map<
+    string,
+    { node: ComponentNode; enterStart: number; enterEnd: number }
+  >();
+  if (compiledScene) {
+    const walkNodes = (
+      nodes: ComponentNode[],
+      parentDelay = 0,
+      gridCardTiming?: { cardDelay: number; cardDuration: number; enterEnd: number }
+    ) => {
+      for (const n of nodes) {
+        if (n.kind === "Camera" || n.kind === "Backdrop") continue;
+        const ownDelay = "delay" in n ? (n.delay ?? 0) : 0;
+        const ownDur = "duration" in n ? (n.duration ?? 0) : 0;
+        const enterStart = gridCardTiming
+          ? gridCardTiming.cardDelay
+          : Number((parentDelay + ownDelay).toFixed(4));
+        const enterEnd = gridCardTiming
+          ? gridCardTiming.enterEnd
+          : Number((enterStart + ownDur).toFixed(4));
+        nodeMetaMap.set(n.id, { node: n, enterStart, enterEnd });
+
+        const effDelay = parentDelay + ownDelay;
+        if (n.kind === "BentoGrid" || n.kind === "PosterGrid") {
+          n.children.forEach((child, idx) => {
+            const ct = computeGridItemTiming(effDelay, idx, n.stagger, n.children.length);
+            walkNodes([child], ct.cardDelay, ct);
+          });
+        } else if ("children" in n && Array.isArray(n.children)) {
+          walkNodes(n.children as ComponentNode[], effDelay);
+        }
+        if (n.kind === "CompareSplit") {
+          walkNodes(n.left, effDelay);
+          walkNodes(n.right, effDelay);
+        }
+      }
+    };
+    walkNodes(compiledScene.children, 0);
+  }
+
   const { items: collectedItems, collisions } = collectDomElementsForCollision(
     activeLayer,
     stageDomRect,
@@ -308,6 +366,31 @@ export function runKintaxInspect(
       lineHeight = Number.isFinite(lhRaw) ? round2(lhRaw * scaleY) : 0;
     }
 
+    const meta = nodeMetaMap.get(entry.id);
+    let subTargets: KintaxInspectSubTarget[] | undefined;
+    if (meta) {
+      const subIds = getSubTargetIdsForNode(meta.node);
+      if (subIds.length > 0) {
+        const resolvedSubs: KintaxInspectSubTarget[] = [];
+        for (const subId of subIds) {
+          const subEl = resolveTarget(activeLayer, subId);
+          if (!subEl) continue;
+          const r = toStageRect(subEl.getBoundingClientRect());
+          if (r.width <= 0 || r.height <= 0) continue;
+          resolvedSubs.push({
+            id: subId,
+            x: r.x,
+            y: r.y,
+            width: r.width,
+            height: r.height,
+          });
+        }
+        if (resolvedSubs.length > 0) {
+          subTargets = resolvedSubs;
+        }
+      }
+    }
+
     return {
       id: entry.id,
       component: entry.component,
@@ -325,19 +408,23 @@ export function runKintaxInspect(
       clippedByStage: flags.clippedByStage,
       inSafeArea: flags.inSafeArea,
       inCaptionZone: flags.inCaptionZone,
+      ...(subTargets ? { subTargets } : {}),
+      ...(meta ? { timing: { enterStart: meta.enterStart, enterEnd: meta.enterEnd } } : {}),
     };
   });
 
-  // Active CursorClick inspection
+  // Active CursorClick / CursorDrag inspection
   let cursor: KintaxInspectCursor | null = null;
   const hotspots = Array.from(
     activeLayer.querySelectorAll<HTMLElement>(
-      '[data-component="CursorClick"] [data-cursor-hotspot="true"]'
+      '[data-component="CursorClick"] [data-cursor-hotspot="true"], [data-component="CursorDrag"] [data-cursor-hotspot="true"]'
     )
   );
   if (hotspots.length > 0) {
     const hotspotEl = hotspots[hotspots.length - 1];
-    const cursorRoot = hotspotEl.closest('[data-component="CursorClick"]');
+    const cursorRoot = hotspotEl.closest(
+      '[data-component="CursorClick"], [data-component="CursorDrag"]'
+    );
     const xPct = parseFloat(hotspotEl.getAttribute("data-x-pct") || "");
     const yPct = parseFloat(hotspotEl.getAttribute("data-y-pct") || "");
     const hotspotRect = hotspotEl.getBoundingClientRect();
@@ -350,24 +437,21 @@ export function runKintaxInspect(
       : round2((hotspotRect.top - stageDomRect.top) * scaleY);
 
     const targetId = cursorRoot?.getAttribute("data-cursor-target") ?? "";
-    const clicking = cursorRoot?.getAttribute("data-clicked") === "true";
+    const clicking =
+      cursorRoot?.getAttribute("data-clicked") === "true" ||
+      cursorRoot?.getAttribute("data-grabbing") === "true";
 
     let targetHit = false;
     if (targetId) {
-      const safeId =
-        typeof CSS !== "undefined" && typeof CSS.escape === "function"
-          ? CSS.escape(targetId)
-          : targetId.replace(/"/g, '\\"');
-      const targetEl = activeLayer.querySelector(
-        `[data-kintax-id="${safeId}"]`
-      ) as HTMLElement | null;
+      const targetEl = resolveTarget(activeLayer, targetId, {
+        preferCopyButton: true,
+      });
       if (targetEl) {
-        const copyBtn = targetEl.matches('[data-command-copy-button="true"]')
+        const hitEl = targetId.includes(":")
           ? targetEl
-          : (targetEl.querySelector(
-              '[data-command-copy-button="true"]'
-            ) as HTMLElement | null);
-        const hitEl = copyBtn ?? resolveMeasureElement(targetEl);
+          : targetEl.matches('[data-command-copy-button="true"]')
+            ? targetEl
+            : resolveMeasureElement(targetEl);
         const hitRect = toStageRect(hitEl.getBoundingClientRect());
         targetHit = computeCursorHitTest({ x: cx, y: cy }, hitRect);
       }

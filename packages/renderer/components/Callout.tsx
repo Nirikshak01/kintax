@@ -4,6 +4,7 @@ import type { CalloutEdge, CalloutNode } from "../../lang/types";
 import { clamp, easeOutCubic, easeOutExpo, spring } from "../core/physics";
 import { useSceneTime } from "./context";
 import type { RectLike } from "./CursorClick";
+import { resolveTarget } from "./targets";
 
 export interface CalloutGeometry {
   anchorX: number;
@@ -242,13 +243,7 @@ export const CalloutView: React.FC<{ node: CalloutNode }> = ({ node }) => {
     if (rigEl) rigEl.style.transform = "none";
 
     try {
-      const safeId =
-        typeof CSS !== "undefined" && typeof CSS.escape === "function"
-          ? CSS.escape(node.target)
-          : node.target.replace(/"/g, '\\"');
-      const targetEl = sceneEl.querySelector(
-        `[data-kintax-id="${safeId}"]`
-      ) as HTMLElement | null;
+      const targetEl = resolveTarget(sceneEl, node.target);
 
       if (!targetEl) {
         if (warnedRef.current !== `${sceneId}:${node.target}`) {

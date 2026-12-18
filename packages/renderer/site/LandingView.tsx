@@ -25,8 +25,7 @@ import {
 } from "../../lang";
 import type { AspectRatio, CompiledTimeline } from "../../lang/types";
 import { buildSketchPaths } from "../components/SketchAnnotate";
-import { Stage } from "../components/Stage";
-import { StageClockProvider } from "../core/clock";
+import { ScaledStageFrame } from "../components/ScaledStageFrame";
 import { PRESET_ASSET_MAP, PRESETS } from "../presets";
 import { AgentLogoStrip, CopyButton } from "./AgentLogos";
 import { AnnouncementBanner } from "./AnnouncementBanner";
@@ -144,9 +143,9 @@ const V30_HIGHLIGHTS = [
   },
   {
     tag: "Engine",
-    title: "40 Components & 14 Themes",
+    title: "41 Components & 14 Themes",
     detail:
-      "RichText, CommandPill, PromptBox, SelectionBox, DepthStack, LogoRow, 22 transitions & 7 Pro scene effects.",
+      "RichText, CommandPill, PromptBox, SelectionBox, CursorDrag, surface: glass, exitAt, idle, 22 transitions & 11 Pro effects.",
   },
 ];
 
@@ -273,7 +272,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
             {/* Top Pill Badge */}
             <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#141413]/12 bg-[#EFECE4] px-3 sm:px-3.5 py-1.5 font-mono text-[10px] sm:text-[11px] font-semibold tracking-[0.06em] sm:tracking-[0.08em] whitespace-nowrap text-[#141413]">
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D97757]" aria-hidden="true" />
-              <span>OFFICIAL @openuidev/lang-core • v3.0 • MONID-POWERED</span>
+              <span>OFFICIAL @openuidev/lang-core • v3.4 • MONID-POWERED</span>
             </div>
 
             {/* Editorial Serif Headline + Terracotta Rough.js Underline */}
@@ -488,15 +487,13 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                     maxHeight: "480px",
                   }}
                 >
-                  <StageClockProvider
+                  <ScaledStageFrame
                     timeline={heroTimeline}
                     t={heroT}
-                    aspectOverride={heroAspect}
+                    aspect={heroAspect}
                     assets={PRESET_ASSET_MAP}
                     registerCdpBridge={false}
-                  >
-                    <Stage />
-                  </StageClockProvider>
+                  />
                 </div>
               </div>
             </div>
@@ -513,7 +510,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                       {item.tag}
                     </span>
                     <span className="font-mono text-[10px] text-[#6B6860]">
-                      v3.0
+                      v3.4
                     </span>
                   </div>
                   <h2 className="mt-1 text-sm font-bold tracking-tight text-[#141413]">
@@ -664,7 +661,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                   className="mt-1.5 text-3xl sm:text-4xl tracking-[-0.02em] text-[#141413]"
                   style={{ fontFamily: '"Instrument Serif", Georgia, serif' }}
                 >
-                  Fourteen curated themes. Seven showcase presets.
+                  Fourteen curated themes. Eight showcase presets.
                 </h2>
               </div>
               <p className="max-w-sm text-sm text-[#6B6860]">
@@ -675,8 +672,8 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
             </div>
 
             <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
-              {presetThumbnails.map(({ preset, timeline }, index) => {
-                const isV3New = index === presetThumbnails.length - 1 || preset.id === "v3-showcase";
+              {presetThumbnails.map(({ preset, timeline }) => {
+                const isV3New = preset.id === "v34-motion-reel";
                 return (
                   <button
                     key={preset.id}
@@ -687,8 +684,8 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                     {/* Uniform 16:10 Preview Well */}
                     <div className="relative flex aspect-[16/10] w-full items-center justify-center bg-[#EFECE4] p-4 border-b border-[#141413]/8">
                       {isV3New && (
-                        <span className="absolute top-3 right-3 z-10 inline-flex items-center rounded-full border border-[#D97757]/40 bg-[#141413] px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.08em] text-[#10FF88] shadow-xs">
-                          NEW IN v3.0
+                        <span className="absolute top-2.5 right-2.5 z-10 inline-flex items-center rounded-full border border-[#D97757]/40 bg-[#141413] px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.08em] text-[#10FF88] shadow-xs">
+                          NEW IN v3.4
                         </span>
                       )}
                       <div
@@ -696,9 +693,9 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                         style={{
                           width:
                             preset.defaultAspect === "9:16"
-                              ? "38%"
+                              ? "35%"
                               : preset.defaultAspect === "1:1"
-                                ? "62%"
+                                ? "58%"
                                 : "100%",
                           aspectRatio:
                             preset.defaultAspect === "9:16"
@@ -708,15 +705,13 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                                 : "16 / 9",
                         }}
                       >
-                        <StageClockProvider
+                        <ScaledStageFrame
                           timeline={timeline}
                           t={1.2}
-                          aspectOverride={preset.defaultAspect}
+                          aspect={preset.defaultAspect}
                           assets={PRESET_ASSET_MAP}
                           registerCdpBridge={false}
-                        >
-                          <Stage />
-                        </StageClockProvider>
+                        />
                       </div>
                     </div>
 

@@ -11,6 +11,8 @@ import {
 } from "../core/physics";
 import { computeTargetClickPressScale } from "./CursorClick";
 import { useClickTargets, useSceneTime } from "./context";
+import { getSurfaceStyle } from "./surface";
+import { partId } from "./targets";
 
 export interface PromptBoxState {
   visibleText: string;
@@ -117,7 +119,7 @@ export const PromptBoxView: React.FC<{ node: PromptBoxNode }> = ({ node }) => {
   );
 
   const matchingClick = clickTargets.find(
-    (t) => t.targetId === node.id || t.targetId === `${node.id}:submit`
+    (t) => t.targetId === node.id || t.targetId === partId(node.id, "submit")
   );
   const state = computePromptBoxState(
     node,
@@ -139,6 +141,7 @@ export const PromptBoxView: React.FC<{ node: PromptBoxNode }> = ({ node }) => {
       ? "rgba(255, 255, 255, 0.16)"
       : "rgba(20, 20, 19, 0.14)";
 
+  const surfaceCss = getSurfaceStyle(node.surface, isDark);
   const frameStyle: CSSProperties = {
     display: "flex",
     flexDirection: "column",
@@ -154,17 +157,24 @@ export const PromptBoxView: React.FC<{ node: PromptBoxNode }> = ({ node }) => {
     boxShadow: state.isSubmitted
       ? "0 0 0 3px var(--kx-highlight), var(--kx-shadow-elevated)"
       : "var(--kx-shadow-elevated)",
+    ...surfaceCss,
+    ...(state.isSubmitted && node.surface === "glass"
+      ? { border: "1.5px solid var(--kx-accent)" }
+      : {}),
     ...enterCss,
   };
 
   return (
     <div
       data-component="PromptBox"
+      data-surface={node.surface ?? "solid"}
       data-submitted={state.isSubmitted ? "true" : "false"}
       data-typing-done={state.typingDone ? "true" : "false"}
       style={frameStyle}
     >
       <div
+        data-kintax-id={partId(node.id, "input")}
+        data-prompt-input="true"
         style={{
           fontFamily: "var(--kx-font-body)",
           fontSize: "clamp(13px, 2.9cqmin, 38px)",
@@ -206,6 +216,8 @@ export const PromptBoxView: React.FC<{ node: PromptBoxNode }> = ({ node }) => {
         }}
       >
         <div
+          data-kintax-id={partId(node.id, "chips")}
+          data-prompt-chips="true"
           style={{
             display: "flex",
             alignItems: "center",
@@ -254,7 +266,7 @@ export const PromptBoxView: React.FC<{ node: PromptBoxNode }> = ({ node }) => {
         </div>
 
         <div
-          data-kintax-id={`${node.id}:submit`}
+          data-kintax-id={partId(node.id, "submit")}
           data-prompt-submit="true"
           data-submitted={state.isSubmitted ? "true" : "false"}
           style={{

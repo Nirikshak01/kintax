@@ -8,6 +8,7 @@ import {
   getTypewriterText,
 } from "../core/physics";
 import { useSceneTime } from "./context";
+import { getSurfaceStyle } from "./surface";
 
 export interface ChatBubbleState {
   visiblePrompt: string;
@@ -94,12 +95,14 @@ export const ChatBubbleView: React.FC<{ node: ChatBubbleNode }> = ({ node }) => 
       : "1px solid rgba(20, 20, 19, 0.12)",
     boxShadow: "var(--kx-shadow-elevated)",
     color: isDarkCard ? "#F8FAFC" : "#141413",
+    ...getSurfaceStyle(node.surface, isDarkCard),
     ...enterCss,
   };
 
   return (
     <div
       data-component="ChatBubble"
+      data-surface={node.surface ?? "solid"}
       data-thinking={state.isThinking ? "true" : "false"}
       data-reply-visible={state.showReply ? "true" : "false"}
       style={frameStyle}

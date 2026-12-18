@@ -4,6 +4,7 @@ import type { DeviceFrameNode } from "../../lang/types";
 import { enterStyleToCss, getEnterStyle } from "../core/physics";
 import { ComponentListRenderer } from "./ComponentRenderer";
 import { resolveAssetSrc, SceneContext, useAutoFitText, useSceneTime } from "./context";
+import { getSurfaceStyle } from "./surface";
 
 export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
   node,
@@ -92,6 +93,7 @@ export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
       : `1px solid ${chromeBorder}`,
     boxShadow:
       "0 2.6cqmin 6cqmin rgba(0, 0, 0, 0.28), 0 0.6cqmin 1.4cqmin rgba(0, 0, 0, 0.16)",
+    ...getSurfaceStyle(node.surface, isDarkDevice),
     opacity: enterCss.opacity,
     transform: perspectiveTransform,
     filter: enterCss.filter,
@@ -105,6 +107,7 @@ export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
     <div
       data-component="DeviceFrame"
       data-device={node.device}
+      data-surface={node.surface ?? "solid"}
       data-sized-to-content={hasChildren ? "true" : "false"}
       style={frameStyle}
     >

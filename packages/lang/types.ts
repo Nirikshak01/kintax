@@ -68,6 +68,14 @@ export type EnterAnim =
   | "svg-draw-on"
   | "beat-pulse";
 
+export type ExitAnim = "fade" | "scale-out" | "slide-down" | "blur-out";
+
+export type SurfaceStyle = "solid" | "glass" | "outline";
+
+export type IdleAnim = "none" | "float" | "pulse" | "breathe";
+
+export type EffectRamp = "none" | "in" | "out";
+
 export type SceneEffect =
   | "laser-sweep"
   | "halftone-dots"
@@ -75,7 +83,11 @@ export type SceneEffect =
   | "rgb-glitch-burst"
   | "depth-of-field-blur"
   | "diagonal-wipe-mask"
-  | "circle-iris-mask";
+  | "circle-iris-mask"
+  | "chromatic-aberration"
+  | "light-leak"
+  | "crt-scanlines"
+  | "vignette-pulse";
 
 export type SemanticPoint =
   | "top-left"
@@ -110,6 +122,7 @@ export type ComponentTypeName =
   | "GlowOrb"
   | "VideoClip"
   | "CursorClick"
+  | "CursorDrag"
   | "NodeFlow"
   | "TimelineUI"
   | "VectorStage"
@@ -152,6 +165,7 @@ export const SUPPORTED_COMPONENTS: readonly ComponentTypeName[] = [
   "GlowOrb",
   "VideoClip",
   "CursorClick",
+  "CursorDrag",
   "NodeFlow",
   "TimelineUI",
   "VectorStage",
@@ -242,6 +256,32 @@ export const VALID_ENTER_ANIMS: readonly EnterAnim[] = [
   "beat-pulse",
 ] as const;
 
+export const VALID_EXIT_ANIMS: readonly ExitAnim[] = [
+  "fade",
+  "scale-out",
+  "slide-down",
+  "blur-out",
+] as const;
+
+export const VALID_SURFACE_STYLES: readonly SurfaceStyle[] = [
+  "solid",
+  "glass",
+  "outline",
+] as const;
+
+export const VALID_IDLE_ANIMS: readonly IdleAnim[] = [
+  "none",
+  "float",
+  "pulse",
+  "breathe",
+] as const;
+
+export const VALID_EFFECT_RAMPS: readonly EffectRamp[] = [
+  "none",
+  "in",
+  "out",
+] as const;
+
 export const VALID_SCENE_EFFECTS: readonly SceneEffect[] = [
   "laser-sweep",
   "halftone-dots",
@@ -250,6 +290,10 @@ export const VALID_SCENE_EFFECTS: readonly SceneEffect[] = [
   "depth-of-field-blur",
   "diagonal-wipe-mask",
   "circle-iris-mask",
+  "chromatic-aberration",
+  "light-leak",
+  "crt-scanlines",
+  "vignette-pulse",
 ] as const;
 
 export const VALID_SEMANTIC_POINTS: readonly SemanticPoint[] = [
@@ -403,6 +447,10 @@ export interface BaseComponentProps {
   delay: number;
   duration: number;
   enter: EnterAnim;
+  exitAt?: number;
+  exit?: ExitAnim;
+  exitDuration?: number;
+  idle?: IdleAnim;
   sfx?: string;
   sfxVolume?: number;
   sfxAt?: number;
@@ -500,6 +548,7 @@ export interface BentoGridNode extends BaseComponentProps {
   columns: number;
   gap: SpacingToken;
   stagger: number;
+  surface?: SurfaceStyle;
   children: ComponentNode[];
 }
 
@@ -636,6 +685,7 @@ export interface DeviceFrameNode extends BaseComponentProps {
   src?: string;
   assetId?: string;
   deviceTheme: "dark" | "light";
+  surface?: SurfaceStyle;
   scrollSpeed: number;
   children: ComponentNode[];
 }
@@ -648,6 +698,7 @@ export interface CodeBlockNode extends BaseComponentProps {
   highlightLines: number[];
   typing: boolean;
   showLineNumbers: boolean;
+  surface?: SurfaceStyle;
 }
 
 export interface SketchAnnotateNode extends BaseComponentProps {
@@ -696,6 +747,24 @@ export interface CursorClickNode extends BaseComponentProps {
   to: SemanticPoint;
   clickAt: number;
   label?: string;
+  name?: string;
+  color?: string;
+  style: "pointer" | "crosshair" | "dot";
+  rippleColor?: string;
+}
+
+export interface CursorDragNode extends BaseComponentProps {
+  kind: "CursorDrag";
+  target: string;
+  from: SemanticPoint;
+  grabAt: number;
+  releaseAt: number;
+  exitTo: SemanticPoint;
+  dx: number;
+  dy: number;
+  label?: string;
+  name?: string;
+  color?: string;
   style: "pointer" | "crosshair" | "dot";
   rippleColor?: string;
 }
@@ -768,6 +837,7 @@ export interface ChatBubbleNode extends BaseComponentProps {
   assistant?: string;
   typing: boolean;
   bubbleTheme: "dark" | "light";
+  surface?: SurfaceStyle;
 }
 
 export interface CompareSplitNode extends BaseComponentProps {
@@ -875,7 +945,9 @@ export interface CommandPillNode extends BaseComponentProps {
   copyAt?: number;
   prefix: string;
   pillTheme: "dark" | "light" | "auto";
+  surface?: SurfaceStyle;
   fit?: "wrap" | "shrink";
+  layout?: "auto" | "inline" | "stacked";
 }
 
 export interface RichTextNode extends BaseComponentProps {
@@ -896,6 +968,14 @@ export interface PromptBoxNode extends BaseComponentProps {
   chips: string[];
   buttonLabel?: string;
   boxTheme: "dark" | "light" | "auto";
+  surface?: SurfaceStyle;
+}
+
+export interface SelectionBoxResize {
+  from?: number;
+  to: number;
+  startAt: number;
+  duration?: number;
 }
 
 export interface SelectionBoxNode extends BaseComponentProps {
@@ -906,6 +986,8 @@ export interface SelectionBoxNode extends BaseComponentProps {
   dimensions?: string;
   showDimensions: boolean;
   padding: SpacingToken;
+  resize?: SelectionBoxResize;
+  hideChromeAt?: number;
   children: ComponentNode[];
 }
 
@@ -978,6 +1060,7 @@ export type ComponentNode =
   | GlowOrbNode
   | VideoClipNode
   | CursorClickNode
+  | CursorDragNode
   | NodeFlowNode
   | TimelineUINode
   | VectorStageNode
@@ -1009,6 +1092,7 @@ export interface PostFxConfig {
   vignette?: number;
   letterbox?: boolean;
   effects?: SceneEffect[];
+  effectRamp?: EffectRamp;
 }
 
 export interface CompiledScene {
@@ -1025,6 +1109,7 @@ export interface CompiledScene {
   bgAssetId?: string;
   accent?: string;
   effects?: SceneEffect[];
+  effectRamp?: EffectRamp;
   camera?: CameraNode;
   backdrop?: BackdropNode;
   sfx?: string;

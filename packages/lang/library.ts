@@ -93,6 +93,23 @@ export const SceneEffectSchema = z.enum(
 );
 tagSchemaId(SceneEffectSchema, "SceneEffect");
 
+export const ExitAnimSchema = z.enum([
+  "fade",
+  "scale-out",
+  "slide-down",
+  "blur-out",
+]);
+tagSchemaId(ExitAnimSchema, "ExitAnim");
+
+export const SurfaceStyleSchema = z.enum(["solid", "glass", "outline"]);
+tagSchemaId(SurfaceStyleSchema, "SurfaceStyle");
+
+export const IdleAnimSchema = z.enum(["none", "float", "pulse", "breathe"]);
+tagSchemaId(IdleAnimSchema, "IdleAnim");
+
+export const EffectRampSchema = z.enum(["none", "in", "out"]);
+tagSchemaId(EffectRampSchema, "EffectRamp");
+
 export const PostFxSchema = z.object({
   bloom: z.number().optional(),
   chromatic: z.number().optional(),
@@ -100,6 +117,7 @@ export const PostFxSchema = z.object({
   vignette: z.number().optional(),
   letterbox: z.boolean().optional(),
   effects: z.array(SceneEffectSchema).optional(),
+  effectRamp: EffectRampSchema.optional(),
 });
 tagSchemaId(PostFxSchema, "PostFxConfig");
 
@@ -148,6 +166,10 @@ const baseAnimOptFields = {
   delay: z.number().optional(),
   duration: z.number().optional(),
   enter: EnterAnimSchema.optional(),
+  exitAt: z.number().optional(),
+  exit: ExitAnimSchema.optional(),
+  exitDuration: z.number().optional(),
+  idle: IdleAnimSchema.optional(),
   sfx: z.string().optional(),
   sfxVolume: z.number().optional(),
   sfxAt: z.number().optional(),
@@ -435,6 +457,7 @@ export const CodeBlockDef = defineComponent({
         highlightLines: z.array(z.number()).optional(),
         typing: z.boolean().optional(),
         showLineNumbers: z.boolean().optional(),
+        surface: SurfaceStyleSchema.optional(),
         ...baseAnimOptFields,
       })
       .optional(),
@@ -445,7 +468,7 @@ export const CodeBlockDef = defineComponent({
 export const CursorClickDef = defineComponent({
   name: "CursorClick",
   description:
-    "Curved Bezier pointer travel hitting a target statement ID in the same scene + click dip, ripples, and post-click label.",
+    "Curved Bezier pointer travel hitting a target statement ID or id:part in the same scene + click dip, ripples, post-click label, and optional persistent name/color tag.",
   props: z.object({
     target: z.string().optional(),
     clickAt: z.number().optional(),
@@ -454,6 +477,34 @@ export const CursorClickDef = defineComponent({
       .object({
         from: SemanticPointSchema.optional(),
         to: SemanticPointSchema.optional(),
+        name: z.string().optional(),
+        color: z.string().optional(),
+        style: z.enum(["pointer", "crosshair", "dot"]).optional(),
+        rippleColor: z.string().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const CursorDragDef = defineComponent({
+  name: "CursorDrag",
+  description:
+    "Deterministic 2-leg drag pointer: travels to target (or id:part such as sel:handle-br) by grabAt, tracks live target rect (or optional dx/dy offset) until releaseAt, then exits to exitTo.",
+  props: z.object({
+    target: z.string(),
+    opts: z
+      .object({
+        from: SemanticPointSchema.optional(),
+        grabAt: z.number().optional(),
+        releaseAt: z.number().optional(),
+        exitTo: SemanticPointSchema.optional(),
+        dx: z.number().optional(),
+        dy: z.number().optional(),
+        label: z.string().optional(),
+        name: z.string().optional(),
+        color: z.string().optional(),
         style: z.enum(["pointer", "crosshair", "dot"]).optional(),
         rippleColor: z.string().optional(),
         ...baseAnimOptFields,
@@ -556,6 +607,7 @@ export const ChatBubbleDef = defineComponent({
         assistant: z.string().optional(),
         typing: z.boolean().optional(),
         theme: z.enum(["dark", "light"]).optional(),
+        surface: SurfaceStyleSchema.optional(),
         ...baseAnimOptFields,
       })
       .optional(),
@@ -603,7 +655,7 @@ export const LogoRowDef = defineComponent({
 
 export const CommandPillDef = defineComponent({
   name: "CommandPill",
-  description: "Hero CLI/promo pill with targetable copy button and copyAt state swap.",
+  description: "Hero CLI/promo pill with targetable copy button (:copy), copyAt state swap, and portrait-native stacked layout.",
   props: z.object({
     command: z.string(),
     opts: z
@@ -613,7 +665,9 @@ export const CommandPillDef = defineComponent({
         copyAt: z.number().optional(),
         prefix: z.string().optional(),
         theme: z.enum(["dark", "light", "auto"]).optional(),
+        surface: SurfaceStyleSchema.optional(),
         fit: z.enum(["wrap", "shrink"]).optional(),
+        layout: z.enum(["auto", "inline", "stacked"]).optional(),
         ...baseAnimOptFields,
       })
       .optional(),
@@ -652,6 +706,7 @@ export const PromptBoxDef = defineComponent({
         chips: z.array(z.string()).optional(),
         buttonLabel: z.string().optional(),
         theme: z.enum(["dark", "light", "auto"]).optional(),
+        surface: SurfaceStyleSchema.optional(),
         ...baseAnimOptFields,
       })
       .optional(),
@@ -751,6 +806,7 @@ export const ContentChildSchema: z.ZodTypeAny = z.lazy(() =>
     ChartDef.ref,
     CodeBlockDef.ref,
     CursorClickDef.ref,
+    CursorDragDef.ref,
     NodeFlowDef.ref,
     TimelineUIDef.ref,
     VectorStageDef.ref,
@@ -779,9 +835,16 @@ export const ContentChildSchema: z.ZodTypeAny = z.lazy(() =>
 );
 tagSchemaId(ContentChildSchema, "ContentNode");
 
+export const SelectionBoxResizeSchema = z.object({
+  from: z.number().optional(),
+  to: z.number(),
+  startAt: z.number(),
+  duration: z.number().optional(),
+});
+
 export const SelectionBoxDef = defineComponent({
   name: "SelectionBox",
-  description: "Design-tool bounding box with 4 corner handles and optional label/dimensions.",
+  description: "Design-tool bounding box with 4 corner handles (:box, :handle-tl, :handle-tr, :handle-bl, :handle-br), optional live resize, and hideChromeAt fade-out.",
   props: z.object({
     children: z.array(ContentChildSchema),
     opts: z
@@ -792,6 +855,8 @@ export const SelectionBoxDef = defineComponent({
         dimensions: z.string().optional(),
         showDimensions: z.boolean().optional(),
         padding: SpacingTokenSchema.optional(),
+        resize: SelectionBoxResizeSchema.optional(),
+        hideChromeAt: z.number().optional(),
         ...baseAnimOptFields,
       })
       .optional(),
@@ -840,6 +905,7 @@ export const DeviceFrameDef = defineComponent({
         query: z.string().optional(),
         src: z.string().optional(),
         theme: z.enum(["dark", "light"]).optional(),
+        surface: SurfaceStyleSchema.optional(),
         scrollSpeed: z.number().optional(),
         ...baseAnimOptFields,
       })
@@ -875,6 +941,7 @@ export const BentoGridDef = defineComponent({
       .object({
         gap: SpacingTokenSchema.optional(),
         stagger: z.number().optional(),
+        surface: SurfaceStyleSchema.optional(),
         ...baseAnimOptFields,
       })
       .optional(),
@@ -1034,6 +1101,7 @@ export const SceneChildSchema: z.ZodTypeAny = z.lazy(() =>
     ChartDef.ref,
     CodeBlockDef.ref,
     CursorClickDef.ref,
+    CursorDragDef.ref,
     NodeFlowDef.ref,
     TimelineUIDef.ref,
     VectorStageDef.ref,
@@ -1079,6 +1147,7 @@ export const SceneDef = defineComponent({
         bgAsset: z.string().optional(),
         accent: z.string().optional(),
         effects: z.array(SceneEffectSchema).optional(),
+        effectRamp: EffectRampSchema.optional(),
         sfx: z.string().optional(),
         sfxVolume: z.number().optional(),
         sfxDelay: z.number().optional(),
@@ -1180,6 +1249,7 @@ const COMPONENT_GROUPS: ComponentGroup[] = [
       "PromptBox",
       "Callout",
       "CursorClick",
+      "CursorDrag",
       "NodeFlow",
       "TimelineUI",
       "VectorStage",
@@ -1188,6 +1258,7 @@ const COMPONENT_GROUPS: ComponentGroup[] = [
     ],
     notes: [
       `SemanticPoint: ${VALID_SEMANTIC_POINTS.join(" | ")}`,
+      `Sub-Targets (id:part): CommandPill (:copy) | PromptBox (:input, :submit, :chips) | SelectionBox (:box, :handle-tl, :handle-tr, :handle-bl, :handle-br) | NodeFlow (:node-0..) | BentoGrid (:card-0..)`,
       `LogoRowItem: { src?, name?, label?, rounded? }`,
       `NodeFlowItem: { id?, label, sublabel?, icon?, tone? }`,
       `TimelineTrackItem: { label, start?, end?, color?, keyframes? }`,
@@ -1212,6 +1283,7 @@ export const kintaxLibrary: Library = createLibrary({
     ChartDef,
     CodeBlockDef,
     CursorClickDef,
+    CursorDragDef,
     NodeFlowDef,
     TimelineUIDef,
     VectorStageDef,

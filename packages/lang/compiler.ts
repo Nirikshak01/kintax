@@ -1,5 +1,6 @@
 import { isKnownIconName } from "./iconCatalog";
 import { parseOpenUI } from "./parser";
+import { computeGridItemTiming, resolveTargetRef } from "./targets";
 import {
   AspectRatio,
   AstCallExpr,
@@ -25,14 +26,18 @@ import {
   CompilerDiagnostic,
   ComponentNode,
   CursorClickNode,
+  CursorDragNode,
   DepthStackNode,
   DeviceFrameNode,
+  EffectRamp,
   EnterAnim,
+  ExitAnim,
   FORBIDDEN_COORDINATE_PROPS,
   GlowOrbNode,
   IconAnim,
   IconNode,
   IconShape,
+  IdleAnim,
   ImageAssetRef,
   KineticTextNode,
   LogoRowItem,
@@ -54,20 +59,26 @@ import {
   SafeZoneNode,
   SceneEffect,
   SelectionBoxNode,
+  SelectionBoxResize,
   SketchAnnotateNode,
   SpacingToken,
   SplitNode,
   SubtitleCue,
   SubtitleTrackNode,
+  SurfaceStyle,
   ThemeName,
   TickerNode,
   TimelineTrackItem,
   TimelineUINode,
   TransitionType,
   VALID_ASPECT_RATIOS,
+  VALID_EFFECT_RAMPS,
   VALID_ENTER_ANIMS,
+  VALID_EXIT_ANIMS,
+  VALID_IDLE_ANIMS,
   VALID_SCENE_EFFECTS,
   VALID_SEMANTIC_POINTS,
+  VALID_SURFACE_STYLES,
   VALID_THEMES,
   VALID_TRANSITIONS,
   VectorStageNode,
@@ -438,6 +449,29 @@ function compileBaseProps(
     getArg(ctx, call, "enter", undefined, visited),
     defaultEnter
   );
+  const exitAtRaw = asDuration(getArg(ctx, call, "exitAt", undefined, visited));
+  const exitAt = exitAtRaw !== undefined ? Math.max(0, exitAtRaw) : undefined;
+  const exitArg = getArg(ctx, call, "exit", undefined, visited);
+  const exit: ExitAnim | undefined =
+    exitArg !== undefined
+      ? asEnum(ctx, exitArg, VALID_EXIT_ANIMS, "fade", "exit")
+      : exitAt !== undefined
+        ? "fade"
+        : undefined;
+  const exitDurationRaw = asDuration(
+    getArg(ctx, call, "exitDuration", undefined, visited)
+  );
+  const exitDuration =
+    exitDurationRaw !== undefined && exitDurationRaw > 0
+      ? exitDurationRaw
+      : exitAt !== undefined
+        ? 0.3
+        : undefined;
+  const idleArg = getArg(ctx, call, "idle", undefined, visited);
+  const idle: IdleAnim | undefined =
+    idleArg !== undefined
+      ? asEnum(ctx, idleArg, VALID_IDLE_ANIMS, "none", "idle")
+      : undefined;
   const sfx = asString(getArg(ctx, call, "sfx", undefined, visited));
   const sfxVolume = asNumber(getArg(ctx, call, "sfxVolume", undefined, visited));
   const sfxAt = asDuration(getArg(ctx, call, "sfxAt", undefined, visited));
@@ -447,6 +481,8 @@ function compileBaseProps(
     delay,
     duration,
     enter,
+    ...(exitAt !== undefined ? { exitAt, exit, exitDuration } : {}),
+    ...(idle && idle !== "none" ? { idle } : {}),
     sfx,
     sfxVolume:
       sfxVolume !== undefined ? Math.max(0, Math.min(1, sfxVolume)) : undefined,
@@ -774,6 +810,11 @@ function compileComponent(
         0,
         asDuration(getArg(ctx, call, "stagger", undefined, visited)) ?? 0.12
       );
+      const surfaceArg = getArg(ctx, call, "surface", undefined, visited);
+      const surface: SurfaceStyle | undefined =
+        surfaceArg !== undefined
+          ? asEnum(ctx, surfaceArg, VALID_SURFACE_STYLES, "solid", "surface")
+          : undefined;
       const childrenAst = collectChildAstList(ctx, call, visited, 0);
       const children = compileChildComponents(ctx, childrenAst, sceneId, visited);
       const node: BentoGridNode = {
@@ -782,6 +823,7 @@ function compileComponent(
         columns,
         gap,
         stagger,
+        ...(surface ? { surface } : {}),
         children,
       };
       return node;
@@ -1313,6 +1355,11 @@ function compileComponent(
       );
       const scrollSpeed =
         asNumber(getArg(ctx, call, "scrollSpeed", undefined, visited)) ?? 0;
+      const surfaceArg = getArg(ctx, call, "surface", undefined, visited);
+      const surface: SurfaceStyle | undefined =
+        surfaceArg !== undefined
+          ? asEnum(ctx, surfaceArg, VALID_SURFACE_STYLES, "solid", "surface")
+          : undefined;
 
       let assetId: string | undefined;
       if (query || src) {
@@ -1333,6 +1380,7 @@ function compileComponent(
         src,
         assetId,
         deviceTheme,
+        ...(surface ? { surface } : {}),
         scrollSpeed,
         children,
       };
@@ -1365,6 +1413,11 @@ function compileComponent(
       const showLineNumbers =
         asBoolean(getArg(ctx, call, "showLineNumbers", undefined, visited)) ??
         true;
+      const surfaceArg = getArg(ctx, call, "surface", undefined, visited);
+      const surface: SurfaceStyle | undefined =
+        surfaceArg !== undefined
+          ? asEnum(ctx, surfaceArg, VALID_SURFACE_STYLES, "solid", "surface")
+          : undefined;
 
       const node: CodeBlockNode = {
         kind: "CodeBlock",
@@ -1375,6 +1428,7 @@ function compileComponent(
         highlightLines,
         typing,
         showLineNumbers,
+        ...(surface ? { surface } : {}),
       };
       return node;
     }
@@ -1524,6 +1578,8 @@ function compileComponent(
         asDuration(getArg(ctx, call, "clickAt", 1, visited)) ?? 0.85
       );
       const label = asString(getArg(ctx, call, "label", 2, visited));
+      const name = asString(getArg(ctx, call, "name", undefined, visited));
+      const color = asString(getArg(ctx, call, "color", undefined, visited));
       const from = asEnum(
         ctx,
         getArg(ctx, call, "from", undefined, visited),
@@ -1556,6 +1612,71 @@ function compileComponent(
         to,
         clickAt,
         label,
+        name,
+        color,
+        style,
+        rippleColor,
+      };
+      return node;
+    }
+
+    case "CursorDrag": {
+      const base = compileBaseProps(ctx, call, "drag", visited, "none", 0.7);
+      const targetRaw = asString(getArg(ctx, call, "target", 0, visited));
+      const target = targetRaw?.trim() ? targetRaw.trim() : "";
+      const grabAt = Math.max(
+        0,
+        asDuration(getArg(ctx, call, "grabAt", undefined, visited)) ?? 0.8
+      );
+      const releaseAtRaw = asDuration(
+        getArg(ctx, call, "releaseAt", undefined, visited)
+      );
+      const releaseAt =
+        releaseAtRaw !== undefined
+          ? Math.max(grabAt + 0.05, releaseAtRaw)
+          : grabAt + 0.8;
+      const from = asEnum(
+        ctx,
+        getArg(ctx, call, "from", undefined, visited),
+        VALID_SEMANTIC_POINTS,
+        "bottom-right",
+        "from"
+      );
+      const exitTo = asEnum(
+        ctx,
+        getArg(ctx, call, "exitTo", undefined, visited),
+        VALID_SEMANTIC_POINTS,
+        "top-right",
+        "exitTo"
+      );
+      const dx = asNumber(getArg(ctx, call, "dx", undefined, visited)) ?? 0;
+      const dy = asNumber(getArg(ctx, call, "dy", undefined, visited)) ?? 0;
+      const label = asString(getArg(ctx, call, "label", undefined, visited));
+      const name = asString(getArg(ctx, call, "name", undefined, visited));
+      const color = asString(getArg(ctx, call, "color", undefined, visited));
+      const style = asEnum(
+        ctx,
+        getArg(ctx, call, "style", undefined, visited),
+        ["pointer", "crosshair", "dot"] as const,
+        "pointer",
+        "style"
+      );
+      const rippleColor = asString(
+        getArg(ctx, call, "rippleColor", undefined, visited)
+      );
+      const node: CursorDragNode = {
+        kind: "CursorDrag",
+        ...base,
+        target,
+        from,
+        grabAt,
+        releaseAt,
+        exitTo,
+        dx,
+        dy,
+        label,
+        name,
+        color,
         style,
         rippleColor,
       };
@@ -1820,6 +1941,11 @@ function compileComponent(
         "dark",
         "theme"
       );
+      const surfaceArg = getArg(ctx, call, "surface", undefined, visited);
+      const surface: SurfaceStyle | undefined =
+        surfaceArg !== undefined
+          ? asEnum(ctx, surfaceArg, VALID_SURFACE_STYLES, "solid", "surface")
+          : undefined;
       const node: ChatBubbleNode = {
         kind: "ChatBubble",
         ...base,
@@ -1829,6 +1955,7 @@ function compileComponent(
         assistant,
         typing,
         bubbleTheme,
+        ...(surface ? { surface } : {}),
       };
       return node;
     }
@@ -2204,6 +2331,18 @@ function compileComponent(
         "shrink",
         "fit"
       );
+      const layout = asEnum(
+        ctx,
+        getArg(ctx, call, "layout", undefined, visited),
+        ["auto", "inline", "stacked"] as const,
+        "auto",
+        "layout"
+      );
+      const surfaceArg = getArg(ctx, call, "surface", undefined, visited);
+      const surface: SurfaceStyle | undefined =
+        surfaceArg !== undefined
+          ? asEnum(ctx, surfaceArg, VALID_SURFACE_STYLES, "solid", "surface")
+          : undefined;
       const node: CommandPillNode = {
         kind: "CommandPill",
         ...base,
@@ -2213,7 +2352,9 @@ function compileComponent(
         copyAt,
         prefix,
         pillTheme,
+        ...(surface ? { surface } : {}),
         fit,
+        layout,
       };
       return node;
     }
@@ -2293,6 +2434,11 @@ function compileComponent(
         "auto",
         "theme"
       );
+      const surfaceArg = getArg(ctx, call, "surface", undefined, visited);
+      const surface: SurfaceStyle | undefined =
+        surfaceArg !== undefined
+          ? asEnum(ctx, surfaceArg, VALID_SURFACE_STYLES, "solid", "surface")
+          : undefined;
       const node: PromptBoxNode = {
         kind: "PromptBox",
         ...base,
@@ -2303,6 +2449,7 @@ function compileComponent(
         chips,
         buttonLabel,
         boxTheme,
+        ...(surface ? { surface } : {}),
       };
       return node;
     }
@@ -2324,6 +2471,33 @@ function compileComponent(
         getArg(ctx, call, "padding", undefined, visited),
         "sm"
       );
+      const resizeArg = getArg(ctx, call, "resize", undefined, visited);
+      let resize: SelectionBoxResize | undefined;
+      if (resizeArg?.kind === "object") {
+        const rMap = new Map<string, AstValue>();
+        for (const p of resizeArg.properties) rMap.set(p.key, p.value);
+        const toVal = asNumber(resolveRef(ctx, rMap.get("to"), visited));
+        const startAtVal = asDuration(
+          resolveRef(ctx, rMap.get("startAt"), visited)
+        );
+        if (toVal !== undefined && startAtVal !== undefined) {
+          const fromVal = asNumber(resolveRef(ctx, rMap.get("from"), visited));
+          const durVal = asDuration(
+            resolveRef(ctx, rMap.get("duration"), visited)
+          );
+          resize = {
+            from: fromVal !== undefined && fromVal > 0 ? fromVal : 1.0,
+            to: Math.max(0.1, toVal),
+            startAt: Math.max(0, startAtVal),
+            duration: durVal !== undefined ? Math.max(0.05, durVal) : 0.6,
+          };
+        }
+      }
+      const hideChromeAtRaw = asDuration(
+        getArg(ctx, call, "hideChromeAt", undefined, visited)
+      );
+      const hideChromeAt =
+        hideChromeAtRaw !== undefined ? Math.max(0, hideChromeAtRaw) : undefined;
       const childrenAst = collectChildAstList(ctx, call, visited, 0);
       const children = compileChildComponents(ctx, childrenAst, sceneId, visited);
       const node: SelectionBoxNode = {
@@ -2335,6 +2509,8 @@ function compileComponent(
         dimensions,
         showDimensions,
         padding,
+        resize,
+        hideChromeAt,
         children,
       };
       return node;
@@ -2572,7 +2748,9 @@ function collectAudioCuesFromComponent(
     const cueOffset =
       node.kind === "CursorClick" && node.sfxAt === undefined
         ? parentDelay + node.clickAt
-        : effectiveDelay + (node.sfxAt ?? 0);
+        : node.kind === "CursorDrag" && node.sfxAt === undefined
+          ? parentDelay + node.grabAt
+          : effectiveDelay + (node.sfxAt ?? 0);
     const cueTime = Math.max(0, Number((sceneStartTime + cueOffset).toFixed(4)));
     ctx.audioCues.push({
       time: cueTime,
@@ -2585,12 +2763,18 @@ function collectAudioCuesFromComponent(
 
   if (node.kind === "BentoGrid" || node.kind === "PosterGrid") {
     node.children.forEach((child, idx) => {
+      const timing = computeGridItemTiming(
+        effectiveDelay,
+        idx,
+        node.stagger,
+        node.children.length
+      );
       collectAudioCuesFromComponent(
         ctx,
         child,
         sceneId,
         sceneStartTime,
-        effectiveDelay + idx * node.stagger
+        timing.cardDelay
       );
     });
     return;
@@ -2700,9 +2884,10 @@ function indexSceneNodes(
   nodes: ComponentNode[],
   parentDelay: number,
   targets: Map<string, SceneTargetEntry>,
-  cursors: Array<{ node: CursorClickNode; parentDelay: number }>,
+  cursors: Array<{ node: CursorClickNode | CursorDragNode; parentDelay: number }>,
   pins: PinNode[] = [],
-  callouts: CalloutNode[] = []
+  callouts: CalloutNode[] = [],
+  gridCardTiming?: { cardDelay: number; cardDuration: number; enterEnd: number }
 ): void {
   for (const node of nodes) {
     if (
@@ -2712,12 +2897,15 @@ function indexSceneNodes(
     ) {
       continue;
     }
-    const effectiveDelay = parentDelay + (node.delay ?? 0);
-    if (node.kind === "CursorClick") {
+    const effectiveDelay = gridCardTiming
+      ? gridCardTiming.cardDelay
+      : parentDelay + (node.delay ?? 0);
+    if (node.kind === "CursorClick" || node.kind === "CursorDrag") {
       cursors.push({ node, parentDelay });
     } else {
-      const enterEnd =
-        effectiveDelay + (node.enter === "none" ? 0 : node.duration);
+      const enterEnd = gridCardTiming
+        ? gridCardTiming.enterEnd
+        : effectiveDelay + (node.enter === "none" ? 0 : node.duration);
       targets.set(node.id, { node, effectiveDelay, enterEnd });
     }
     if (node.kind === "Pin") {
@@ -2728,13 +2916,20 @@ function indexSceneNodes(
 
     if (node.kind === "BentoGrid" || node.kind === "PosterGrid") {
       node.children.forEach((child, idx) => {
+        const timing = computeGridItemTiming(
+          effectiveDelay,
+          idx,
+          node.stagger,
+          node.children.length
+        );
         indexSceneNodes(
           [child],
-          effectiveDelay + idx * node.stagger,
+          timing.cardDelay,
           targets,
           cursors,
           pins,
-          callouts
+          callouts,
+          timing
         );
       });
     } else if (
@@ -2845,6 +3040,11 @@ function compileSceneCall(
     }
     if (parsedEffects.length > 0) effects = parsedEffects;
   }
+  const effectRampArg = getArg(ctx, call, "effectRamp", undefined, visited);
+  const effectRamp: EffectRamp | undefined =
+    effectRampArg !== undefined
+      ? asEnum(ctx, effectRampArg, VALID_EFFECT_RAMPS, "none", "effectRamp")
+      : undefined;
 
   let bgAssetId: string | undefined;
   const bgAssetIsVideo = Boolean(
@@ -2915,43 +3115,58 @@ function compileSceneCall(
 
   if (!isPlaceholder && !ctx.isStreamingPartial) {
     const targets = new Map<string, SceneTargetEntry>();
-    const cursors: Array<{ node: CursorClickNode; parentDelay: number }> = [];
+    const cursors: Array<{ node: CursorClickNode | CursorDragNode; parentDelay: number }> = [];
     const pins: PinNode[] = [];
     const callouts: CalloutNode[] = [];
     indexSceneNodes(children, 0, targets, cursors, pins, callouts);
     for (const { node: cur, parentDelay } of cursors) {
       if (!cur.target) continue;
-      let targetEntry = targets.get(cur.target);
-      if (!targetEntry && cur.target.endsWith(":copy")) {
-        const baseEntry = targets.get(cur.target.slice(0, -5));
-        if (baseEntry?.node.kind === "CommandPill") {
-          targetEntry = baseEntry;
+      const resolved = resolveTargetRef(targets, cur.target);
+      if (!resolved.ok) {
+        if (resolved.reason === "invalid-part") {
+          addError(ctx, "INVALID_TARGET_PART", resolved.message, call, id);
+        } else {
+          const fallbackHint =
+            cur.kind === "CursorClick"
+              ? ` Falling back to semantic point '${cur.to}'.`
+              : "";
+          addWarning(
+            ctx,
+            "CURSOR_TARGET_NOT_FOUND",
+            `${cur.kind} '${cur.id}' target '${cur.target}' was not found in scene '${id}'.${fallbackHint}`,
+            call,
+            id
+          );
         }
-      }
-      if (!targetEntry) {
-        addWarning(
-          ctx,
-          "CURSOR_TARGET_NOT_FOUND",
-          `CursorClick '${cur.id}' target '${cur.target}' was not found in scene '${id}'. Falling back to semantic point '${cur.to}'.`,
-          call,
-          id
-        );
         continue;
       }
-      const effectiveClickAt = parentDelay + cur.clickAt;
-      const minClickAt = Number((targetEntry.enterEnd + 0.6).toFixed(4));
-      if (effectiveClickAt + 1e-4 < minClickAt) {
-        addWarning(
-          ctx,
-          "CURSOR_CLICK_TOO_EARLY",
-          `CursorClick '${cur.id}' clicks target '${cur.target}' at ${effectiveClickAt}s (< 0.6s after '${cur.target}' entered at ${targetEntry.enterEnd.toFixed(2)}s). Use clickAt >= ${minClickAt.toFixed(2)}.`,
-          call,
-          id
-        );
+      if (cur.kind === "CursorClick") {
+        const effectiveClickAt = parentDelay + cur.clickAt;
+        const minClickAt = Number((resolved.entry.enterEnd + 0.6).toFixed(4));
+        if (effectiveClickAt + 1e-4 < minClickAt) {
+          addWarning(
+            ctx,
+            "CURSOR_CLICK_TOO_EARLY",
+            `CursorClick '${cur.id}' clicks target '${cur.target}' at ${effectiveClickAt}s (< 0.6s after '${cur.target}' entered at ${resolved.entry.enterEnd.toFixed(2)}s). Use clickAt >= ${minClickAt.toFixed(2)}.`,
+            call,
+            id
+          );
+        }
+      } else {
+        const effectiveGrabAt = parentDelay + cur.grabAt;
+        if (effectiveGrabAt + 1e-4 < resolved.entry.enterEnd) {
+          addWarning(
+            ctx,
+            "CURSOR_CLICK_TOO_EARLY",
+            `CursorDrag '${cur.id}' grabs target '${cur.target}' at ${effectiveGrabAt}s (before '${cur.target}' finishes entering at ${resolved.entry.enterEnd.toFixed(2)}s). Use grabAt >= ${resolved.entry.enterEnd.toFixed(2)}.`,
+            call,
+            id
+          );
+        }
       }
     }
     for (const pin of pins) {
-      if (!pin.target || !targets.has(pin.target)) {
+      if (!pin.target) {
         addWarning(
           ctx,
           "PIN_TARGET_NOT_FOUND",
@@ -2959,10 +3174,25 @@ function compileSceneCall(
           call,
           id
         );
+        continue;
+      }
+      const resolved = resolveTargetRef(targets, pin.target);
+      if (!resolved.ok) {
+        if (resolved.reason === "invalid-part") {
+          addError(ctx, "INVALID_TARGET_PART", resolved.message, call, id);
+        } else {
+          addWarning(
+            ctx,
+            "PIN_TARGET_NOT_FOUND",
+            `Pin '${pin.id}' target '${pin.target}' was not found in scene '${id}'.`,
+            call,
+            id
+          );
+        }
       }
     }
     for (const callout of callouts) {
-      if (!callout.target || !targets.has(callout.target)) {
+      if (!callout.target) {
         addWarning(
           ctx,
           "CALLOUT_TARGET_NOT_FOUND",
@@ -2970,16 +3200,38 @@ function compileSceneCall(
           call,
           id
         );
+        continue;
+      }
+      const resolved = resolveTargetRef(targets, callout.target);
+      if (!resolved.ok) {
+        if (resolved.reason === "invalid-part") {
+          addError(ctx, "INVALID_TARGET_PART", resolved.message, call, id);
+        } else {
+          addWarning(
+            ctx,
+            "CALLOUT_TARGET_NOT_FOUND",
+            `Callout '${callout.id}' target '${callout.target}' was not found in scene '${id}'.`,
+            call,
+            id
+          );
+        }
       }
     }
-    if (camera?.follow && !targets.has(camera.follow)) {
-      addWarning(
-        ctx,
-        "CAMERA_FOLLOW_TARGET_NOT_FOUND",
-        `Camera '${camera.id}' follow target '${camera.follow}' was not found in scene '${id}'.`,
-        call,
-        id
-      );
+    if (camera?.follow) {
+      const resolved = resolveTargetRef(targets, camera.follow);
+      if (!resolved.ok) {
+        if (resolved.reason === "invalid-part") {
+          addError(ctx, "INVALID_TARGET_PART", resolved.message, call, id);
+        } else {
+          addWarning(
+            ctx,
+            "CAMERA_FOLLOW_TARGET_NOT_FOUND",
+            `Camera '${camera.id}' follow target '${camera.follow}' was not found in scene '${id}'.`,
+            call,
+            id
+          );
+        }
+      }
     }
   }
 
@@ -2996,6 +3248,7 @@ function compileSceneCall(
     bgAssetId,
     accent,
     effects,
+    ...(effectRamp && effectRamp !== "none" ? { effectRamp } : {}),
     camera,
     backdrop,
     sfx,
@@ -3193,6 +3446,17 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
         }
         if (parsedEffects.length > 0) effects = parsedEffects;
       }
+      const effectRampVal = resolveRef(ctx, pMap.get("effectRamp"), new Set());
+      const effectRamp: EffectRamp | undefined =
+        effectRampVal !== undefined
+          ? asEnum(
+              ctx,
+              effectRampVal,
+              VALID_EFFECT_RAMPS,
+              "none",
+              "postFx.effectRamp"
+            )
+          : undefined;
       postFx = {
         bloom: bloom !== undefined ? Math.max(0, Math.min(1, bloom)) : undefined,
         chromatic:
@@ -3204,6 +3468,7 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
           vignette !== undefined ? Math.max(0, Math.min(1, vignette)) : undefined,
         letterbox,
         ...(effects ? { effects } : {}),
+        ...(effectRamp && effectRamp !== "none" ? { effectRamp } : {}),
       };
     }
 

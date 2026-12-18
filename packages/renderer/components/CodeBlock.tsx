@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import type { CodeBlockNode } from "../../lang/types";
 import { clamp, enterStyleToCss, getEnterStyle } from "../core/physics";
 import { useSceneTime } from "./context";
+import { getSurfaceStyle } from "./surface";
 
 interface CodeToken {
   text: string;
@@ -214,12 +215,14 @@ export const CodeBlockView: React.FC<{ node: CodeBlockNode }> = ({ node }) => {
     boxShadow: "var(--kx-shadow-elevated)",
     overflow: "hidden",
     textAlign: "left",
+    ...getSurfaceStyle(node.surface, true),
     ...enterCss,
   };
 
   return (
     <div
       data-component="CodeBlock"
+      data-surface={node.surface ?? "solid"}
       data-wrap-mode={isPortrait ? "semantic-break" : inSplit ? "split-wrap" : "pre-wrap"}
       style={cardStyle}
     >

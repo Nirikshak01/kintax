@@ -152,6 +152,7 @@ type StillOptions struct {
 	AssetDir     string
 	AssetMap     map[string]string
 	WriteSidecar bool
+	Annotate     bool
 }
 
 // StillFrame describes one captured exact-timestamp PNG frame.
@@ -218,6 +219,13 @@ func (e *Engine) CaptureStills(opts StillOptions) (*StillResult, error) {
 	fps := res.FPS
 	if fps <= 0 {
 		fps = 30
+	}
+
+	if opts.Annotate {
+		if err := e.browser.SetAnnotate(true); err != nil {
+			return nil, err
+		}
+		defer func() { _ = e.browser.SetAnnotate(false) }()
 	}
 
 	stills := make([]StillFrame, 0, len(opts.Timestamps))

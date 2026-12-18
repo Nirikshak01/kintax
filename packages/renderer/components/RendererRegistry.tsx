@@ -12,7 +12,6 @@ import { CodeBlockView } from "./CodeBlock";
 import { CommandPillView } from "./CommandPill";
 import { CompareSplitView } from "./CompareSplit";
 import {
-  CursorClickView,
   computeTargetClickPressScale,
 } from "./CursorClick";
 import { DepthStackView } from "./DepthStack";
@@ -44,6 +43,7 @@ import { TimelineUIView } from "./TimelineUI";
 import { VectorStageView } from "./VectorStage";
 import { VideoClipView } from "./VideoClip";
 import { useClickTargets, useSceneTime } from "./context";
+import { computeExitStyle, computeIdleMotion } from "./surface";
 
 function getWrapperBaseStyle(node: ComponentNode): CSSProperties {
   switch (node.kind) {
@@ -163,7 +163,7 @@ const TargetIdWrapper: React.FC<{
   node: ComponentNode;
   children: React.ReactNode;
 }> = ({ node, children }) => {
-  const { localT } = useSceneTime();
+  const { localT, parentDelay, inGrid } = useSceneTime();
   const clickTargets = useClickTargets();
 
   let pressScale = 1;
@@ -175,20 +175,44 @@ const TargetIdWrapper: React.FC<{
     }
   }
 
+  const hasBaseTiming = "delay" in node && "duration" in node;
+  const effectiveDelay = hasBaseTiming ? parentDelay + (inGrid ? 0 : node.delay) : parentDelay;
+  const enterDoneAt = hasBaseTiming ? effectiveDelay + node.duration : effectiveDelay;
+  const exitAt = "exitAt" in node ? node.exitAt : undefined;
+  const exitType = "exit" in node ? node.exit : undefined;
+  const exitDuration = "exitDuration" in node ? node.exitDuration : undefined;
+  const idleType = "idle" in node ? node.idle : undefined;
+
+  const exitStyle = computeExitStyle(localT, exitAt, exitType, exitDuration);
+  const idleStyle = computeIdleMotion(idleType, localT, enterDoneAt);
+
+  const transforms: string[] = [];
+  if (pressScale !== 1) transforms.push(`scale(${pressScale})`);
+  if (idleStyle.transform) transforms.push(idleStyle.transform);
+  if (exitStyle.transform) transforms.push(exitStyle.transform);
+
+  const combinedOpacity =
+    exitStyle.opacity !== 1 || idleStyle.opacity !== 1
+      ? Number((exitStyle.opacity * idleStyle.opacity).toFixed(4))
+      : undefined;
+
   const baseStyle = getWrapperBaseStyle(node);
-  const style: CSSProperties =
-    pressScale !== 1
-      ? {
-          ...baseStyle,
-          transform: `scale(${pressScale})`,
-          transformOrigin: "center center",
-        }
-      : baseStyle;
+  const style: CSSProperties = {
+    ...baseStyle,
+    ...(transforms.length > 0
+      ? { transform: transforms.join(" "), transformOrigin: "center center" }
+      : {}),
+    ...(combinedOpacity !== undefined ? { opacity: combinedOpacity } : {}),
+    ...(exitStyle.filter ? { filter: exitStyle.filter } : {}),
+    ...(exitStyle.pointerEvents ? { pointerEvents: exitStyle.pointerEvents } : {}),
+  };
 
   return (
     <div
       data-kintax-id={node.id}
       data-click-scale={pressScale !== 1 ? String(pressScale) : undefined}
+      data-exit-active={exitStyle.active ? "true" : undefined}
+      data-idle={idleType && idleType !== "none" ? idleType : undefined}
       style={style}
     >
       {children}
@@ -202,8 +226,6 @@ const TargetIdWrapper: React.FC<{
 export const RendererRegistry: React.FC<{ node: ComponentNode }> = ({
   node,
 }) => {
-  const { hideTreeCursor } = useSceneTime();
-
   switch (node.kind) {
     case "Camera":
       return <CameraRig node={node}>{null}</CameraRig>;
@@ -214,7 +236,9 @@ export const RendererRegistry: React.FC<{ node: ComponentNode }> = ({
     case "GlowOrb":
       return <GlowOrbView node={node} />;
     case "CursorClick":
-      return hideTreeCursor ? null : <CursorClickView node={node} />;
+    case "CursorDrag":
+      // Scene.tsx always renders all scene cursors in the top-level overlay pass.
+      return null;
     case "CenterStack":
       return (
         <TargetIdWrapper node={node}>

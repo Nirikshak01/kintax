@@ -8,6 +8,7 @@ import {
   getEnterStyle,
 } from "../core/physics";
 import { useSceneTime } from "./context";
+import { partId } from "./targets";
 
 export interface NodeFlowState {
   activeIdx: number;
@@ -146,6 +147,7 @@ export const NodeFlowView: React.FC<{ node: NodeFlowNode }> = ({ node }) => {
           <React.Fragment key={item.id ?? `${item.label}-${idx}`}>
             <div
               data-flow-node={idx}
+              data-kintax-id={partId(node.id, `node-${idx}`)}
               data-active={isActive ? "true" : "false"}
               style={{
                 display: "flex",

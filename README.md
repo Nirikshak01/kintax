@@ -1,4 +1,4 @@
-# Kintax v3.0.0
+# Kintax v3.4.0
 
 **Deterministic OpenUI Lang motion graphics engine your AI agent can direct — live in the browser or zero-disk 1080p MP4 via MCP, powered by Monid (`asset://`).**
 
@@ -26,19 +26,20 @@ Both installers verify SHA256 `checksums.txt`, register `kintax mcp` with detect
 
 ---
 
-## Why Kintax v3.0.0?
+## Why Kintax v3.4.0?
 
 LLMs struggle with After Effects–style coordinate math (`x`, `y`, `width`, `height`) and brittle CSS keyframes. Kintax uses the official **`@openuidev/lang-core`** positional **OpenUI Lang** dialect (`.oui`) and compiles it into a **pure mathematical function of time `f(t)`**:
 
-1. **Official Positional OpenUI Lang & Streaming AST:** Schema-driven parsing via `kintaxLibrary` (`40` typed Zod components), streaming placeholder synthesis, statement-level IDs, and strict Rule 5 validation (`root !== null && errors.length === 0 && unresolved.length === 0`).
-2. **Non-Flow Precision + Zero-Hack Reflow:** Semantic layouts (`CenterStack`, `Split`, `BentoGrid`, `PosterGrid`, `CompareSplit`) driven by CSS Container Queries (`cqw` / `cqh`) automatically adapt across `16:9`, `9:16`, and `1:1`, paired with `Overlay(world|screen)`, `Pin(target, edge)`, `SafeZone`, and `Camera(follow)`.
-3. **Monid `asset://` Registry & 4,500+ Endpoints:** Fetch logos, cutouts, screenshots, and audio via Monid (`kintax assets fetch --provider monid`) into `.kintax/assets/` + `assets.lock.json`, and reference `asset://<id>` cleanly in `.oui`.
-4. **Numeric Self-Inspection & Partial Scene Cache:** `kintax inspect --at --json` and `kintax lint --layout --strict` expose exact DOM bounding boxes (`__KINTAX_INSPECT__()`) so agents fix overlaps/clips numerically before rendering `--scene` / `--draft` / `--cache --resume` chunks.
-5. **Built-in TTS, `AudioCue` & EBU R128 Metering:** `kintax tts` (Edge-TTS or ElevenLabs) outputs MP3 + `words.json`, FFmpeg mixes `AudioCue` + sidechain-ducked BGM, and `kintax audio meter --json` verifies `-14 LUFS` broadcast loudness.
+1. **Official Positional OpenUI Lang & Streaming AST:** Schema-driven parsing via `kintaxLibrary` (`41` typed Zod components), streaming placeholder synthesis, statement-level IDs, and strict Rule 5 validation (`root !== null && errors.length === 0 && unresolved.length === 0`).
+2. **Semantic Sub-Targets & Live Cursor Choreography:** Target exact interactive sub-parts (`PromptBox:input` / `:submit` / `:chips`, `CommandPill:copy`, `SelectionBox:box` / `:handle-tl|tr|bl|br`, `NodeFlow:node-0..`, `BentoGrid:card-0..`) with `CursorClick`, `CursorDrag`, `Pin`, `Callout`, and `Camera(follow)` — including named Figma-style multiplayer cursor tags (`name`, `color`).
+3. **Non-Flow Precision + Zero-Hack Reflow:** Semantic layouts (`CenterStack`, `Split`, `BentoGrid`, `PosterGrid`, `CompareSplit`) driven by CSS Container Queries (`cqw` / `cqh`) adapt automatically across `16:9`, `9:16`, and `1:1` (including portrait-native stacked `CommandPill` for long install commands).
+4. **Monid `asset://` Registry & 4,500+ Endpoints:** Fetch logos, cutouts, screenshots, and audio via Monid (`kintax assets fetch --provider monid`) into `.kintax/assets/` + `assets.lock.json`, and reference `asset://<id>` cleanly in `.oui`.
+5. **Numeric Self-Inspection & Partial Scene Cache:** `kintax inspect --at --json` and `kintax lint --layout --strict` expose exact DOM bounding boxes, `subTargets`, and `timing` (`__KINTAX_INSPECT__()`) so agents fix overlaps/clips numerically before rendering `--scene` / `--draft` / `--cache --resume` chunks.
+6. **Built-in TTS, `AudioCue` & EBU R128 Metering:** `kintax tts` (Edge-TTS or ElevenLabs) outputs MP3 + `words.json`, FFmpeg mixes `AudioCue` + sidechain-ducked BGM, and `kintax audio meter --json` verifies `-14 LUFS` broadcast loudness.
 
 ---
 
-## OpenUI Lang v3.0 Example
+## OpenUI Lang v3.4 Example
 
 ```oui
 root = Video("16:9", "linear-obsidian", [s1, s2], {
@@ -82,7 +83,7 @@ Connect `kintax mcp` to **Antigravity (AGY)**, **Claude Code**, **Codex**, **Ope
 | CLI / MCP Capability | Purpose |
 | --- | --- |
 | `kintax doctor --json` / `kintax_doctor` | Verify Chrome/Chromium, FFmpeg filters, Monid key status, and `.kintax/` write access |
-| `kintax schema` / `kintax_schema` | Library-generated (`dist/system-prompt.txt`) OpenUI Lang spec & 40-component catalog |
+| `kintax schema` / `kintax_schema` | Library-generated (`dist/system-prompt.txt`) OpenUI Lang spec & 41-component catalog |
 | `kintax validate` / `kintax_validate` | Rule 5 AST validation, coordinate checks, unresolved refs, and timing diagnostics |
 | `kintax lint --layout --strict` / `kintax_lint_layout` | Deterministic overlap, clipping, safe-area, and `target`/`follow` checks across all scenes |
 | `kintax inspect --at --json` / `kintax_inspect_layout` | Exact `__KINTAX_INSPECT__()` DOM bounding boxes + `4x2` contact sheet QA |
@@ -93,11 +94,11 @@ Connect `kintax mcp` to **Antigravity (AGY)**, **Claude Code**, **Codex**, **Ope
 
 ---
 
-## 40 Components · 14 Themes · 22 Transitions · 7 Showcase Presets
+## 41 Components · 14 Themes · 22 Transitions · 18 Enters · 7 Showcase Presets
 
 - **Core & PostFX:** `Video` (`postFx`, `bpm`), `Scene` (`flashColor`, `bgAsset`, `accent`, `effects`), `Camera` (`whip-zoom`, `shakeAt`, `follow`), `Backdrop` (19 variants), `MediaBg`, `GlowOrb`, `AudioCue`, `SubtitleTrack`
-- **Layouts & Precision:** `CenterStack`, `Split`, `BentoGrid`, `PosterGrid`, `CompareSplit`, `Overlay` (`world` / `screen`), `Pin`, `SafeZone`, `DeviceFrame`, `SketchAnnotate`, `SelectionBox`
-- **Typography, Media & Motion Modules:** `KineticText`, `RichText`, `DepthStack`, `Badge`, `Icon`, `LogoRow`, `CommandPill`, `PromptBox`, `Callout`, `Ticker`, `MediaCutout`, `VideoClip`, `MetricCounter`, `Chart`, `CodeBlock`, `CursorClick`, `NodeFlow`, `TimelineUI`, `VectorStage`, `AudioWave`, `ChatBubble`
+- **Layouts & Precision:** `CenterStack`, `Split`, `BentoGrid`, `PosterGrid`, `CompareSplit`, `Overlay` (`world` / `screen`), `Pin`, `SafeZone`, `DeviceFrame`, `SketchAnnotate`, `SelectionBox` (`resize`, `hideChromeAt`)
+- **Typography, Media & Motion Modules:** `KineticText`, `RichText`, `DepthStack`, `Badge`, `Icon`, `LogoRow`, `CommandPill` (`layout: "auto"|"inline"|"stacked"`), `PromptBox`, `Callout`, `Ticker`, `MediaCutout`, `VideoClip`, `MetricCounter`, `Chart`, `CodeBlock`, `CursorClick` (`name`, `color`), `CursorDrag`, `NodeFlow`, `TimelineUI`, `VectorStage`, `AudioWave`, `ChatBubble`
 - **14 Curated Themes:** `editorial-light` · `apple-keynote` · `midnight-saas` · `katana-crimson` · `nothing-mono` · `poster-pop` · `cyber-terminal` · `linear-obsidian` · `swiss-minimal` · `editorial-serif` · `bold-ad-pop` · `luxury-gold` · `blueprint-tech` · `retro-synth`
 - **7 Built-in Presets:** `editorial-cutout` · `midnight-saas-launch` · `koto-01-spec` · `katana-kinetic-hype` · `ai-product-keynote` · `agent-live-workflow` · `v3-showcase`
 

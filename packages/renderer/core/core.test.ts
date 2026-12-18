@@ -258,10 +258,11 @@ test("computeCursorHitTest and computeRectBoundsFlags evaluate geometry accurate
   assert.equal(offstage.inSafeArea, false);
 });
 
-test("getOpenUISchemaCatalog includes all 40 components and version metadata", () => {
+test("getOpenUISchemaCatalog includes all 41 components and version metadata", () => {
   const cat = getOpenUISchemaCatalog();
-  assert.equal(cat.componentCount, 40);
-  assert.equal(cat.components.length, 40);
+  assert.equal(cat.componentCount, 41);
+  assert.equal(cat.components.length, 41);
+  assert.equal(cat.schemaVersion, "3.4.0");
   assert.ok(cat.minVersion.length > 0);
   assert.ok(cat.themes.includes("cyber-terminal"));
 });

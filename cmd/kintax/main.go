@@ -19,7 +19,7 @@ import (
 	"github.com/Nirikshak01/kintax/internal/voice"
 )
 
-const version = "3.0.1"
+const version = "3.4.0"
 
 type silentExitError struct {
 	code int
@@ -223,6 +223,7 @@ type stillCLIOptions struct {
 	Aspect     string
 	AssetDir   string
 	Sidecar    bool
+	Annotate   bool
 	AsJSON     bool
 	MinVersion string
 }
@@ -234,6 +235,7 @@ func parseStillArgs(args []string) (*stillCLIOptions, error) {
 	aspect := fs.String("aspect", "", "aspect override (16:9 | 9:16 | 1:1)")
 	assetDir := fs.String("asset-dir", "", "project directory containing assets.lock.json")
 	sidecar := fs.Bool("sidecar", false, "write <prefix>_stills.json sidecar in output directory")
+	annotate := fs.Bool("annotate", false, "overlay bounding boxes and id/id:part labels on captured stills")
 	asJSON := fs.Bool("json", false, "output JSON")
 	minVersion := fs.String("min-version", "", "minimum required kintax binary version")
 
@@ -244,7 +246,7 @@ func parseStillArgs(args []string) (*stillCLIOptions, error) {
 		return nil, err
 	}
 	if len(pos) < 1 || strings.TrimSpace(*atSpec) == "" {
-		return nil, fmt.Errorf("usage: kintax still <file.oui> --at <t1,t2,...> -o <outDir|frame.png> [--aspect 16:9|9:16|1:1] [--asset-dir <dir>] [--sidecar] [--json]")
+		return nil, fmt.Errorf("usage: kintax still <file.oui> --at <t1,t2,...> -o <outDir|frame.png> [--aspect 16:9|9:16|1:1] [--asset-dir <dir>] [--annotate] [--sidecar] [--json]")
 	}
 	timestamps, err := render.ParseTimestamps(*atSpec)
 	if err != nil {
@@ -257,6 +259,7 @@ func parseStillArgs(args []string) (*stillCLIOptions, error) {
 		Aspect:     *aspect,
 		AssetDir:   *assetDir,
 		Sidecar:    *sidecar,
+		Annotate:   *annotate,
 		AsJSON:     *asJSON,
 		MinVersion: *minVersion,
 	}, nil
@@ -291,6 +294,7 @@ func runStill(args []string) error {
 		Aspect:       opts.Aspect,
 		AssetDir:     opts.AssetDir,
 		WriteSidecar: opts.Sidecar,
+		Annotate:     opts.Annotate,
 	})
 	if err != nil {
 		return err

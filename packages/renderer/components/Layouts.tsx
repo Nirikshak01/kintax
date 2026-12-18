@@ -1,14 +1,26 @@
 import React from "react";
 import type { CSSProperties } from "react";
+import { computeGridItemTiming } from "../../lang/targets";
 import type {
   BentoGridNode,
   CenterStackNode,
+  ComponentNode,
   PosterGridNode,
   SplitNode,
 } from "../../lang/types";
 import { enterStyleToCss, getEnterStyle } from "../core/physics";
 import { ComponentListRenderer, ComponentNodeRenderer } from "./ComponentRenderer";
 import { SceneContext, useSceneTime } from "./context";
+import { getSurfaceStyle } from "./surface";
+import { partId } from "./targets";
+
+function containsSelectionBox(node: ComponentNode): boolean {
+  if (node.kind === "SelectionBox") return true;
+  if ("children" in node && Array.isArray(node.children)) {
+    return node.children.some((child) => containsSelectionBox(child));
+  }
+  return false;
+}
 
 function getSplitColumns(ratio: SplitNode["ratio"]): string {
   switch (ratio) {
@@ -33,17 +45,14 @@ export function computeGridCardTiming(
   effectiveDelay: number,
   maxTotalWindow = 0.7
 ): { cardDelay: number; cardDuration: number } {
-  const safeCount = Math.max(1, total);
-  const cardDuration = Math.min(0.42, maxTotalWindow);
-  const maxStaggerBudget = Math.max(0, maxTotalWindow - cardDuration);
-  const step =
-    safeCount > 1
-      ? Math.min(Math.max(0, requestedStagger), maxStaggerBudget / (safeCount - 1))
-      : 0;
-  return {
-    cardDelay: Number((effectiveDelay + index * step).toFixed(4)),
-    cardDuration,
-  };
+  const { cardDelay, cardDuration } = computeGridItemTiming(
+    effectiveDelay,
+    index,
+    requestedStagger,
+    total,
+    maxTotalWindow
+  );
+  return { cardDelay, cardDuration };
 }
 
 export const CenterStackView: React.FC<{ node: CenterStackNode }> = ({
@@ -266,6 +275,7 @@ export const BentoGridView: React.FC<{ node: BentoGridNode }> = ({ node }) => {
           child.kind === "CompareSplit" ||
           child.kind === "AudioWave";
 
+        const hasSelectionBox = containsSelectionBox(child);
         return (
           <SceneContext.Provider
             key={child.id}
@@ -280,12 +290,15 @@ export const BentoGridView: React.FC<{ node: BentoGridNode }> = ({ node }) => {
           >
             <div
               data-grid-card={idx}
+              data-kintax-id={partId(node.id, `card-${idx}`)}
+              data-surface={node.surface ?? "solid"}
               style={{
                 minHeight: 0,
                 minWidth: 0,
-                overflow: "hidden",
+                overflow: hasSelectionBox ? "visible" : "hidden",
                 display: "flex",
                 flexDirection: "column",
+                alignItems: "center",
                 justifyContent: "center",
                 background: selfFramed ? "transparent" : "var(--kx-surface)",
                 border: selfFramed
@@ -294,6 +307,9 @@ export const BentoGridView: React.FC<{ node: BentoGridNode }> = ({ node }) => {
                 borderRadius: "var(--kx-radius-card)",
                 padding: selfFramed ? 0 : "var(--kx-pad-sm)",
                 boxShadow: selfFramed ? "none" : "var(--kx-shadow-card)",
+                ...(selfFramed
+                  ? {}
+                  : getSurfaceStyle(node.surface, sceneCtx.themeTokens.isDark)),
                 ...cardEnter,
               }}
             >

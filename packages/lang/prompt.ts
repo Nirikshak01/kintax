@@ -9,7 +9,7 @@ import {
 } from "./types";
 
 /**
- * Kintax v3.0.0 — Library-Generated OpenUI Lang System Prompt
+ * Kintax v3.4.0 — Library-Generated OpenUI Lang System Prompt
  */
 
 export interface OpenUIPromptOptions {
@@ -80,7 +80,7 @@ export function getOpenUISystemPrompt(
       "All arguments are POSITIONAL according to the signatures below, with optional extra properties inside a single trailing `opts` object literal `{ key: value }`. Never write `prop=value` inside parentheses.",
       "Durations, delays, and timestamps are plain numbers in seconds (e.g. `2.8`, `0.45`, minimum scene duration `0.35`). Never write `2.8s` or `450ms` suffixes.",
       "Element IDs come ONLY from top-level statement assignments (`copyBtn = Badge(\"Copy\")`, referenced by `[copyBtn]`). Never pass an `id` property or write `=` inside `[...]`.",
-      "For `CursorClick(target, clickAt, label, opts)`, `Pin(target, edge, children, opts)`, `Callout(target, label, opts)`, or `Camera(..., { follow })`: pass the statement name of a sibling component in the same scene as `target`/`follow`.",
+      "For `CursorClick(target, clickAt, label, opts)`, `CursorDrag(target, opts)`, `Pin(target, edge, children, opts)`, `Callout(target, label, opts)`, or `Camera(..., { follow })`: pass the statement name (or semantic sub-target like `prompt:submit`, `cmd:copy`, `sel:handle-br`, `flow:node-0`, `grid:card-0`) of a sibling component in the same scene.",
       "NEVER pass raw pixel/layout props (`x`, `y`, `width`, `height`, `top`, `bottom`, `left`, `right`) inside `opts` on flow components; use `Overlay(children, opts)` (where numeric `x`/`y`/`width`/`height` are `0..100` stage percentages), `Pin(target, edge, children, opts)`, and `SafeZone(children, opts)` for precision placement.",
       "PostFxConfig values (`bloom`, `chromatic`, `grain`, `vignette`) use `0..1` normalized intensity scales.",
       "Motion direction profiles: Editorial/Keynote uses 2.2-4.0s scenes, `wipe-up`/`morph-blur`/`split-curtain`, max 6-8 words per hero; Hyper-Kinetic (`katana-crimson`) uses 0.5-1.8s cuts, `whip-left`/`flash-slam`, `poster-slam` + `stretch-x` + `Camera(..., { shakeAt })`.",
@@ -125,8 +125,8 @@ export function getOpenUISchemaCatalog(): OpenUISchemaCatalog {
   }));
 
   return {
-    schemaVersion: "3.0.0",
-    minVersion: "3.0.0",
+    schemaVersion: "3.4.0",
+    minVersion: "3.4.0",
     componentCount: components.length,
     components,
     groups,

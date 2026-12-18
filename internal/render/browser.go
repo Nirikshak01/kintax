@@ -325,3 +325,20 @@ func (b *Browser) QueryUnanchoredTargets() ([]UnanchoredTarget, error) {
 	}
 	return res, nil
 }
+
+// SetAnnotate toggles the stage bounding-box & id/id:part annotation overlay.
+func (b *Browser) SetAnnotate(enabled bool) error {
+	ctx, cancel := context.WithTimeout(b.tabCtx, 10*time.Second)
+	defer cancel()
+
+	flagStr := "false"
+	if enabled {
+		flagStr = "true"
+	}
+	expr := fmt.Sprintf(`(() => { if (typeof window.__KINTAX_SET_ANNOTATE__ === "function") { window.__KINTAX_SET_ANNOTATE__(%s); return true; } return false; })()`, flagStr)
+	if _, err := chromedp.Run(ctx, chromedp.Evaluate[bool](expr)); err != nil {
+		return fmt.Errorf("__KINTAX_SET_ANNOTATE__ failed: %w", err)
+	}
+	return nil
+}
+

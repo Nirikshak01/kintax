@@ -79,6 +79,7 @@ export interface ClockContextValue {
   activeSceneIndex: number;
   width: number;
   height: number;
+  annotate: boolean;
 }
 
 declare global {
@@ -92,6 +93,7 @@ declare global {
     __KINTAX_META__?: () => KintaxStageMeta;
     __KINTAX_AUDIT__?: () => KintaxAuditResult;
     __KINTAX_INSPECT__?: () => KintaxInspectResult;
+    __KINTAX_SET_ANNOTATE__?: (enabled: boolean) => void;
   }
 }
 
@@ -137,6 +139,7 @@ const ClockContext = createContext<ClockContextValue>({
   activeSceneIndex: -1,
   width: 1920,
   height: 1080,
+  annotate: false,
 });
 
 export function useClock(): ClockContextValue {
@@ -245,6 +248,7 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
     null
   );
   const [bridgeT, setBridgeT] = useState<number | null>(null);
+  const [annotate, setAnnotate] = useState<boolean>(false);
 
   // Reset bridge overrides when controlled props change explicitly
   useEffect(() => {
@@ -530,12 +534,19 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
       return runKintaxInspect(inspectCtxRef.current);
     };
 
+    window.__KINTAX_SET_ANNOTATE__ = (enabled: boolean): void => {
+      flushSync(() => {
+        setAnnotate(Boolean(enabled));
+      });
+    };
+
     return () => {
       delete window.__KINTAX_LOAD__;
       delete window.__KINTAX_SEEK__;
       delete window.__KINTAX_META__;
       delete window.__KINTAX_AUDIT__;
       delete window.__KINTAX_INSPECT__;
+      delete window.__KINTAX_SET_ANNOTATE__;
     };
   }, [registerCdpBridge]);
 
@@ -553,6 +564,7 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
       activeSceneIndex,
       width,
       height,
+      annotate,
     }),
     [
       currentT,
@@ -567,6 +579,7 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
       activeSceneIndex,
       width,
       height,
+      annotate,
     ]
   );
 

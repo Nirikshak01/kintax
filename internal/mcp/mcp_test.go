@@ -186,7 +186,7 @@ func TestMCPDoctorAndSchemaVersionCheck(t *testing.T) {
 	if err := json.Unmarshal([]byte(lines[1]), &schemaResp); err != nil {
 		t.Fatalf("unmarshal schema json response: %v", err)
 	}
-	if len(schemaResp.Result.Content) == 0 || !strings.Contains(schemaResp.Result.Content[0].Text, `"componentCount": 40`) {
+	if len(schemaResp.Result.Content) == 0 || !strings.Contains(schemaResp.Result.Content[0].Text, `"componentCount": 41`) {
 		t.Fatalf("expected 40-component JSON catalog in kintax_schema: %s", lines[1])
 	}
 	if !strings.Contains(lines[2], `"isError":true`) || !strings.Contains(lines[2], "upgrade") {
