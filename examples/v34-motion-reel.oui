@@ -1,0 +1,92 @@
+root = Video("16:9", "linear-obsidian", [s1, s2, s3, s4], {
+  fps: 60,
+  title: "v3.4 Motion Reel",
+  bgm: "hyper-katana-drive",
+  bgmVolume: 0.3,
+  postFx: { bloom: 0.28, vignette: 0.28, grain: 0.04, effects: ["vignette-pulse"], effectRamp: "in" }
+})
+
+s1 = Scene(3.4, [
+  Camera("whip-zoom", 0.6, { shakeAt: 0.18, shakeIntensity: 0.55, shakeDuration: 0.24 }),
+  Backdrop("mesh-glow", { patternOpacity: 0.4 }),
+  GlowOrb("#5E6AD2", "center", { secondaryColor: "#22D3EE", size: "lg", intensity: 0.48 }),
+  CenterStack([reelBadge, reelHero, reelSub], { gap: "md" })
+], { transition: "cut", effects: ["light-leak"], effectRamp: "in", sfx: "sub-drop" })
+
+reelBadge = Badge("KINTAX v3.4.0 · MOTION REEL", "accent", { enter: "spring-scale", idle: "pulse", exitAt: 2.75, exit: "blur-out", delay: 0.04 })
+reelHero = KineticText("PURE MOTION", "poster-slam", { enter: "stretch-x", idle: "breathe", bloom: true, viewfinder: true, delay: 0.08 })
+reelSub = KineticText("Glass surfaces, live resize, and deterministic ramps.", "subtitle", { enter: "fade-blur", exitAt: 2.7, exit: "slide-down", delay: 0.32 })
+
+s2 = Scene(4.2, [
+  Camera("push-in", 0.32),
+  Backdrop("swiss-grid", { vignette: true }),
+  CenterStack([canvasBox, resizeNote], { gap: "md" }),
+  mayaDrag,
+  alexApprove
+], { transition: "whip-left", transitionDuration: 0.32, effects: ["chromatic-aberration"], effectRamp: "out", sfx: "whoosh-tech" })
+
+canvasBox = SelectionBox([canvasCard], {
+  label: "Hero Surface",
+  color: "#5E6AD2",
+  showDimensions: true,
+  resize: { from: 0.78, to: 1.0, startAt: 1.2, duration: 0.85 },
+  hideChromeAt: 2.65,
+  delay: 0.1
+})
+canvasCard = PromptBox("Direct a 60fps launch reel with glass cards and ramps", {
+  surface: "glass",
+  idle: "float",
+  chips: ["v3.4", "Glass", "Ramps"],
+  buttonLabel: "Render",
+  submitAt: 2.45,
+  theme: "dark",
+  delay: 0.05
+})
+resizeNote = Badge("Live Resize + Auto-Fade", "neutral", { enter: "spring-scale", delay: 0.25 })
+mayaDrag = CursorDrag("canvasBox:handle-br", {
+  startAt: 1.15,
+  duration: 0.9,
+  dx: 120,
+  dy: 64,
+  name: "Maya",
+  color: "#22D3EE"
+})
+alexApprove = CursorClick("resizeNote", 2.9, "Approved", {
+  from: "bottom-left",
+  name: "Alex",
+  color: "#D97757",
+  sfx: "pop-crisp"
+})
+
+s3 = Scene(3.6, [
+  Camera("ken-burns", 0.3),
+  Backdrop("perspective-grid"),
+  BentoGrid([metricFps, metricFx], 2, { gap: "md", stagger: 0.14, surface: "glass" })
+], { transition: "morph-blur", transitionDuration: 0.35, effects: ["crt-scanlines"], effectRamp: "in", sfx: "servo-whir" })
+
+metricFps = MetricCounter(60, "Locked Frame Rate", { from: 0, suffix: " fps", idle: "breathe", delay: 0.1 })
+metricFx = MetricCounter(11, "Pro Scene Effects", { from: 0, suffix: " FX", idle: "float", delay: 0.24 })
+
+s4 = Scene(3.4, [
+  Backdrop("radial-spot"),
+  GlowOrb("#10B981", "center", { size: "md", intensity: 0.35 }),
+  CenterStack([outroBadge, cmdPill], { gap: "lg" }),
+  samCopy
+], { transition: "iris", transitionDuration: 0.35, effects: ["light-leak"], effectRamp: "out", sfx: "click-confirm" })
+
+outroBadge = Badge("SHIP IN ONE COMMAND", "success", { enter: "spring-scale", idle: "pulse", delay: 0.05 })
+cmdPill = CommandPill("kintax render v34-motion-reel.oui -o reel.mp4", {
+  surface: "glass",
+  copyLabel: "Copy",
+  copiedLabel: "Copied!",
+  copyAt: 1.85,
+  prefix: "$",
+  theme: "dark",
+  delay: 0.12
+})
+samCopy = CursorClick("cmdPill:copy", 1.85, "Copied!", {
+  from: "bottom-right",
+  name: "Sam",
+  color: "#10B981",
+  sfx: "pop-crisp"
+})
