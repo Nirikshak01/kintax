@@ -25,6 +25,10 @@ type agentTarget struct {
 }
 
 func runSetup(args []string) error {
+	if len(args) > 0 && (args[0] == "help" || args[0] == "--help" || args[0] == "-h") {
+		fmt.Println("usage: kintax setup [--yes|-y] | kintax setup monid [--key <key>|--skip] [--json]")
+		return nil
+	}
 	if len(args) > 0 && args[0] == "monid" {
 		return runSetupMonid(args[1:])
 	}

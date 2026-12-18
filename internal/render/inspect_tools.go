@@ -191,9 +191,20 @@ func (e *Engine) CaptureStills(opts StillOptions) (*StillResult, error) {
 		return nil, err
 	}
 
-	outDir := strings.TrimSpace(opts.OutDir)
-	if outDir == "" {
-		outDir = "."
+	rawOut := strings.TrimSpace(opts.OutDir)
+	if rawOut == "" {
+		rawOut = "."
+	}
+	isSingleFileOut := strings.HasSuffix(strings.ToLower(rawOut), ".png")
+	if isSingleFileOut && len(opts.Timestamps) != 1 {
+		return nil, fmt.Errorf("single-file output %q requires exactly 1 --at timestamp (got %d); pass a directory for multiple stills", rawOut, len(opts.Timestamps))
+	}
+	outDir := rawOut
+	if isSingleFileOut {
+		outDir = filepath.Dir(rawOut)
+		if outDir == "" {
+			outDir = "."
+		}
 	}
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return nil, fmt.Errorf("create output directory %q: %w", outDir, err)
@@ -233,8 +244,13 @@ func (e *Engine) CaptureStills(opts StillOptions) (*StillResult, error) {
 			}
 		}
 
-		name := fmt.Sprintf("%s_t%.2fs_f%d_s%d.png", prefix, settledT, frame, sceneIdx+1)
-		outPath := filepath.Join(outDir, name)
+		var outPath string
+		if isSingleFileOut {
+			outPath = rawOut
+		} else {
+			name := fmt.Sprintf("%s_t%.2fs_f%d_s%d.png", prefix, settledT, frame, sceneIdx+1)
+			outPath = filepath.Join(outDir, name)
+		}
 		if err := os.WriteFile(outPath, pngBytes, 0o644); err != nil {
 			return nil, fmt.Errorf("write still %q: %w", outPath, err)
 		}
@@ -519,6 +535,35 @@ func (e *Engine) LintLayout(opts LintOptions) (*LintResult, error) {
 					Message:  fmt.Sprintf("%s (%s) overflows its clipped text container", el.ID, el.Component),
 				})
 			}
+			if el.Component == "KineticText" || el.Component == "RichText" || el.Component == "Badge" || el.Component == "CommandPill" || el.Component == "Callout" {
+				fontPx := el.FontPx
+				if fontPx <= 0 {
+					fontPx = el.FontSize
+				}
+				if fontPx > 0 && fontPx < 26 {
+					addIssue(LintIssue{
+						Severity: "error",
+						Code:     "TEXT_TOO_SMALL",
+						SceneID:  insp.SceneID,
+						Time:     insp.Time,
+						Frame:    insp.Frame,
+						IDs:      []string{el.ID},
+						Message:  fmt.Sprintf("%s (%s) computed font size %.1fpx is below 26px minimum", el.ID, el.Component, fontPx),
+					})
+				}
+			}
+		}
+
+		for _, col := range insp.Collisions {
+			addIssue(LintIssue{
+				Severity: "error",
+				Code:     "COMPONENT_COLLISION",
+				SceneID:  insp.SceneID,
+				Time:     insp.Time,
+				Frame:    insp.Frame,
+				IDs:      []string{col.A, col.B},
+				Message:  fmt.Sprintf("%s and %s collide (%.1fpx overlap, %.1fpx² area)", col.A, col.B, col.OverlapPx, col.OverlapArea),
+			})
 		}
 
 		for _, aud := range insp.Issues {
@@ -555,6 +600,16 @@ func (e *Engine) LintLayout(opts LintOptions) (*LintResult, error) {
 						Message:  aud.Detail,
 					})
 				}
+			case "TEXT_TOO_SMALL":
+				addIssue(LintIssue{
+					Severity: "error",
+					Code:     "TEXT_TOO_SMALL",
+					SceneID:  insp.SceneID,
+					Time:     insp.Time,
+					Frame:    insp.Frame,
+					IDs:      aud.IDs,
+					Message:  aud.Detail,
+				})
 			case "text-overlap":
 				addIssue(LintIssue{
 					Severity: "error",

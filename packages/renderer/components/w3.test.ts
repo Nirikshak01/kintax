@@ -6,6 +6,7 @@ import { compileOpenUI } from "../../lang";
 import { evaluateAuditBoxes, type AuditBox } from "../core/audit";
 import { StageClockProvider } from "../core/clock";
 import { PRESETS } from "../presets";
+import { computeCalloutGeometry } from "./Callout";
 import { formatCodeLinesForAspect } from "./CodeBlock";
 import { computeGridCardTiming } from "./Layouts";
 import { computeMetricCounterValue } from "./MetricCounter";
@@ -258,3 +259,55 @@ test("Camera ken-burns bounds zoom and pan by intensity to stay within 6% stage 
   assert.ok(tf.scale <= 1.04, `expected ken-burns scale <= 1.04 at intensity 0.35, got ${tf.scale}`);
   assert.ok(Math.abs(tf.tx) <= 1.0, `expected ken-burns tx <= 1.0cqw at intensity 0.35, got ${tf.tx}`);
 });
+
+test("Split enforces minmax(0, 1fr) + overflow:hidden panes and wraps CodeBlock without sibling collision in 16:9 & 9:16", () => {
+  for (const aspect of ["16:9", "9:16"] as const) {
+    const tl = compileOpenUI(`
+      root = Video("${aspect}", "linear-obsidian", [s1])
+      s1 = Scene(3.5, [
+        Split(
+          [CodeBlock("const url = 'https://very-long-domain.example.com/api/v3/stream/render?token=abcdef1234567890';", "ts")],
+          [KineticText("Right Pane", "title")],
+          { ratio: "50-50", direction: "auto" }
+        )
+      ])
+    `);
+    const html = renderToStaticMarkup(
+      React.createElement(StageClockProvider, {
+        timeline: tl,
+        t: 1.0,
+        registerCdpBridge: false,
+        children: React.createElement(Stage),
+      })
+    );
+    assert.ok(html.includes('data-split-pane="left"'));
+    assert.ok(html.includes("min-width:0"));
+    assert.ok(html.includes("overflow:hidden"));
+    assert.ok(html.includes("white-space:pre-wrap"));
+  }
+});
+
+test("Callout maps dx/dy 1:1, clamps pill inside 6% stage safe area, and auto-flips left placement on 9:16 edge", () => {
+  // Exact 1:1 positive/negative dx & dy mapping when in safe bounds
+  const mapped = computeCalloutGeometry(
+    { left: 400, top: 400, width: 280, height: 120 },
+    { left: 0, top: 0, width: 1080, height: 1920 },
+    { edge: "bottom-right", dx: -320, dy: 52, stageLogicalW: 1080, stageLogicalH: 1920, pillWidth: 240 }
+  );
+  // 400 + 280 - 320 = 360; 400 + 120 + 52 = 572
+  assert.equal(mapped.endX, 360);
+  assert.equal(mapped.endY, 572);
+  assert.ok(mapped.pillLeftPct >= 6 && mapped.pillRightPct <= 94);
+
+  // Near-left target with top-left edge in 9:16 must auto-flip rightward instead of clipping x < 6%
+  const leftEdge = computeCalloutGeometry(
+    { left: 90, top: 300, width: 400, height: 100 },
+    { left: 0, top: 0, width: 1080, height: 1920 },
+    { edge: "top-left", dx: -60, dy: -40, stageLogicalW: 1080, stageLogicalH: 1920, pillWidth: 240 }
+  );
+  assert.equal(leftEdge.flippedHorizontal, true);
+  assert.equal(leftEdge.pillTransform, "translate(0%, -50%)");
+  assert.ok(leftEdge.pillLeftPct >= 6, `expected pillLeftPct >= 6, got ${leftEdge.pillLeftPct}`);
+  assert.ok(leftEdge.pillRightPct <= 94, `expected pillRightPct <= 94, got ${leftEdge.pillRightPct}`);
+});
+

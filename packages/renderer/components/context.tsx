@@ -17,6 +17,7 @@ export interface SceneContextValue {
   parentDelay: number;
   hideTreeCursor?: boolean;
   inGrid?: boolean;
+  inSplit?: boolean;
 }
 
 export const SceneContext = createContext<SceneContextValue>({
@@ -28,6 +29,7 @@ export const SceneContext = createContext<SceneContextValue>({
   parentDelay: 0,
   hideTreeCursor: false,
   inGrid: false,
+  inSplit: false,
 });
 
 export const ClickTargetsContext = createContext<ClickTargetTiming[]>([]);
@@ -73,6 +75,8 @@ export function resolveAssetSrc(
 
 /**
  * Pure helper computing fitted font size (px) respecting the 2.6cqmin floor.
+ * Guards against false shrinking of `fit-content` flex children when the parent
+ * layout container still has horizontal room available.
  */
 export function computeAutoFitFontSize(params: {
   basePx: number;
@@ -81,33 +85,107 @@ export function computeAutoFitFontSize(params: {
   clientHeight: number;
   scrollHeight: number;
   floorPx: number;
+  maxAvailableWidth?: number;
+  checkHeightOverflow?: boolean;
 }): number | null {
-  const { basePx, clientWidth, scrollWidth, clientHeight, scrollHeight, floorPx } = params;
+  const {
+    basePx,
+    clientWidth,
+    scrollWidth,
+    clientHeight,
+    scrollHeight,
+    floorPx,
+    maxAvailableWidth,
+    checkHeightOverflow = true,
+  } = params;
   if (!Number.isFinite(basePx) || basePx <= floorPx) return null;
-  const overW = clientWidth > 0 && scrollWidth > clientWidth + 1;
-  const overH = clientHeight > 0 && scrollHeight > clientHeight + 1;
+
+  const hasMaxAvail =
+    typeof maxAvailableWidth === "number" &&
+    Number.isFinite(maxAvailableWidth) &&
+    maxAvailableWidth > 0;
+  const effectiveMaxW = hasMaxAvail ? maxAvailableWidth : clientWidth;
+
+  // Never shrink a fit-content element when parent still has horizontal headroom
+  if (
+    hasMaxAvail &&
+    clientWidth > 0 &&
+    clientWidth < maxAvailableWidth - 4 &&
+    scrollWidth <= maxAvailableWidth + 2 &&
+    (!checkHeightOverflow || scrollHeight <= clientHeight + 2)
+  ) {
+    return null;
+  }
+
+  const overW = effectiveMaxW > 0 && scrollWidth > effectiveMaxW + 2;
+  const overH =
+    checkHeightOverflow && clientHeight > 0 && scrollHeight > clientHeight + 2;
   if (!overW && !overH) return null;
 
-  const ratioW = overW ? clientWidth / scrollWidth : 1;
+  const ratioW = overW ? effectiveMaxW / scrollWidth : 1;
   const ratioH = overH ? clientHeight / scrollHeight : 1;
-  const target = Math.max(floorPx, Math.floor(basePx * Math.min(ratioW, ratioH) * 0.96));
+  const target = Math.max(
+    floorPx,
+    Math.floor(basePx * Math.min(ratioW, ratioH) * 0.96)
+  );
   return target < basePx ? target : null;
+}
+
+function resolveMaxAvailableWidth(
+  el: HTMLElement,
+  stageEl: HTMLElement | null
+): number | undefined {
+  let maxW = Number.POSITIVE_INFINITY;
+  const selfCs = window.getComputedStyle(el);
+  const selfMax = parseFloat(selfCs.maxWidth);
+  if (Number.isFinite(selfMax) && selfMax > 0) {
+    maxW = Math.min(maxW, selfMax);
+  }
+
+  let cur: HTMLElement | null = el.parentElement;
+  while (cur) {
+    const cs = window.getComputedStyle(cur);
+    const isFitContent =
+      cur.style.width === "fit-content" ||
+      cur.style.width === "max-content" ||
+      cur.hasAttribute("data-kintax-id");
+    const padX =
+      (parseFloat(cs.paddingLeft || "0") || 0) +
+      (parseFloat(cs.paddingRight || "0") || 0);
+    const innerW = cur.clientWidth - padX;
+    if (innerW > 0 && (!isFitContent || cur === stageEl)) {
+      maxW = Math.min(maxW, innerW);
+      break;
+    }
+    if (cur === stageEl) break;
+    cur = cur.parentElement;
+  }
+
+  return Number.isFinite(maxW) && maxW > 0 ? maxW : undefined;
 }
 
 /**
  * Deterministic auto-fit typography guard: scales overflowing text down to
- * the 2.6cqmin floor in useLayoutEffect instead of clipping.
+ * the 2.6cqmin floor in useLayoutEffect instead of clipping, without
+ * collapsing unconstrained `fit-content` text boxes.
  */
 export function useAutoFitText(
   ref: RefObject<HTMLElement | null>,
-  deps: readonly unknown[]
+  deps: readonly unknown[],
+  baseFontSize?: string
 ): void {
   useLayoutEffect(() => {
     if (typeof window === "undefined") return;
     const el = ref.current;
     if (!el) return;
 
-    el.style.fontSize = "";
+    const declaredBase =
+      baseFontSize ?? el.dataset.baseFontSize ?? el.style.fontSize;
+    if (declaredBase) {
+      el.dataset.baseFontSize = declaredBase;
+      el.style.fontSize = declaredBase;
+    }
+
     const cs = window.getComputedStyle(el);
     const basePx = parseFloat(cs.fontSize);
     if (!Number.isFinite(basePx) || basePx <= 0) return;
@@ -120,6 +198,12 @@ export function useAutoFitText(
         : 0;
     const floorPx = minStageDim > 0 ? Math.max(2.6, minStageDim * 0.026) : 12;
 
+    const maxAvailableWidth = resolveMaxAvailableWidth(el, stageEl);
+    const checkHeightOverflow =
+      cs.maxHeight !== "none" ||
+      cs.overflowY === "hidden" ||
+      cs.overflowY === "clip";
+
     const fitted = computeAutoFitFontSize({
       basePx,
       clientWidth: el.clientWidth,
@@ -127,6 +211,8 @@ export function useAutoFitText(
       clientHeight: el.clientHeight,
       scrollHeight: el.scrollHeight,
       floorPx,
+      maxAvailableWidth,
+      checkHeightOverflow,
     });
     if (fitted !== null) {
       el.style.fontSize = `${fitted}px`;

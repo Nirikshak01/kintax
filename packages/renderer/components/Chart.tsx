@@ -228,7 +228,7 @@ const RingChartSvg: React.FC<{
 export const ChartView: React.FC<{ node: ChartNode }> = ({ node }) => {
   const { localT, parentDelay, inGrid } = useSceneTime();
   const titleRef = useRef<HTMLDivElement>(null);
-  useAutoFitText(titleRef, [node.title, inGrid]);
+  useAutoFitText(titleRef, [node.title, inGrid], "var(--kx-text-caption)");
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
     getEnterStyle(
@@ -308,6 +308,7 @@ export const ChartView: React.FC<{ node: ChartNode }> = ({ node }) => {
       {node.title && (
         <div
           ref={titleRef}
+          data-base-font-size="var(--kx-text-caption)"
           style={{
             fontFamily: "var(--kx-font-mono)",
             fontSize: "var(--kx-text-caption)",

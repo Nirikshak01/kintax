@@ -37,7 +37,7 @@ export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
   });
 
   const titleBarRef = useRef<HTMLDivElement>(null);
-  useAutoFitText(titleBarRef, [node.url, node.title, node.device]);
+  useAutoFitText(titleBarRef, [node.url, node.title, node.device], "var(--kx-text-caption)");
   const [imgFailed, setImgFailed] = useState(false);
   useEffect(() => {
     setImgFailed(false);
@@ -183,6 +183,7 @@ export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
 
           <div
             ref={titleBarRef}
+            data-base-font-size="var(--kx-text-caption)"
             style={{
               flex: 1,
               textAlign: "center",

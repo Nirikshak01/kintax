@@ -80,6 +80,7 @@ export const KineticVariantSchema = z.enum([
   "body",
   "caption",
   "eyebrow",
+  "kicker",
   "quote",
   "mono",
   "poster-slam",
@@ -136,7 +137,8 @@ export const TimelineTrackItemSchema = z.object({
 tagSchemaId(TimelineTrackItemSchema, "TimelineTrackItem");
 
 export const LogoRowItemSchema = z.object({
-  src: z.string(),
+  src: z.string().optional(),
+  name: z.string().optional(),
   label: z.string().optional(),
   rounded: z.boolean().optional(),
 });
@@ -247,6 +249,7 @@ export const KineticTextDef = defineComponent({
     opts: z
       .object({
         align: z.enum(["left", "center", "right"]).optional(),
+        size: z.number().optional(),
         highlight: z.string().optional(),
         highlightStyle: z
           .enum(["marker", "underline", "pill", "accent", "glow"])
@@ -610,6 +613,7 @@ export const CommandPillDef = defineComponent({
         copyAt: z.number().optional(),
         prefix: z.string().optional(),
         theme: z.enum(["dark", "light", "auto"]).optional(),
+        fit: z.enum(["wrap", "shrink"]).optional(),
         ...baseAnimOptFields,
       })
       .optional(),
@@ -952,7 +956,8 @@ tagSchemaId(PinEdgeSchema, "PinEdge");
 
 export const OverlayDef = defineComponent({
   name: "Overlay",
-  description: "Non-flow absolute overlay layer in world (moves with Camera) or screen (locked to viewport) space.",
+  description:
+    "Non-flow absolute overlay layer in world (moves with Camera) or screen (locked to viewport) space. Numeric x/y/width/height are stage percentages (0..100).",
   props: z.object({
     children: z.array(ContentChildSchema),
     opts: z
@@ -1117,7 +1122,7 @@ const COMPONENT_GROUPS: ComponentGroup[] = [
       `TransitionType: ${VALID_TRANSITIONS.join(" | ")}`,
       `EnterAnim (opts.enter): ${VALID_ENTER_ANIMS.join(" | ")}`,
       `SceneEffect: ${VALID_SCENE_EFFECTS.join(" | ")}`,
-      `PostFxConfig: { bloom?, chromatic?, grain?, vignette?, letterbox?, effects?: SceneEffect[] }`,
+      `PostFxConfig: { bloom?: 0..1, chromatic?: 0..1, grain?: 0..1, vignette?: 0..1, letterbox?: boolean, effects?: SceneEffect[] }`,
       `SubtitleCue: { text, start?, end?, highlight? }`,
     ],
   },
@@ -1143,6 +1148,9 @@ const COMPONENT_GROUPS: ComponentGroup[] = [
       "SketchAnnotate",
       "SelectionBox",
     ],
+    notes: [
+      `Overlay opts: { space?: "world" | "screen", anchor?: SemanticPoint, x?: number(0..100%) | string, y?: number(0..100%) | string, width?: number(0..100%) | string, height?: number(0..100%) | string, zIndex?: number }`,
+    ],
   },
   {
     name: "Typography & Data",
@@ -1158,7 +1166,7 @@ const COMPONENT_GROUPS: ComponentGroup[] = [
       "CodeBlock",
     ],
     notes: [
-      `KineticVariant: hero | title | headline | subtitle | subhead | body | caption | eyebrow | quote | mono | poster-slam | outline-stroke`,
+      `KineticVariant: hero | title | headline | subtitle | subhead | body | caption | eyebrow | kicker | quote | mono | poster-slam | outline-stroke`,
       `ChartDatum: { label, value, color? }`,
     ],
   },
@@ -1180,7 +1188,7 @@ const COMPONENT_GROUPS: ComponentGroup[] = [
     ],
     notes: [
       `SemanticPoint: ${VALID_SEMANTIC_POINTS.join(" | ")}`,
-      `LogoRowItem: { src, label?, rounded? }`,
+      `LogoRowItem: { src?, name?, label?, rounded? }`,
       `NodeFlowItem: { id?, label, sublabel?, icon?, tone? }`,
       `TimelineTrackItem: { label, start?, end?, color?, keyframes? }`,
     ],

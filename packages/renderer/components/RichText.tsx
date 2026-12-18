@@ -62,42 +62,36 @@ export function parseRichTextTokens(input: string): RichTextToken[] {
   return tokens;
 }
 
-function getRichTextFontSize(
+export function getRichTextFontSize(
   size: RichTextNode["size"],
-  isPortrait: boolean
+  _isPortrait = false
 ): string {
   if (typeof size === "number" && Number.isFinite(size) && size > 0) {
-    const cq = size > 16 ? size / 10.8 : size;
-    const clamped = clamp(cq, 2.6, 16);
-    return `clamp(12px, ${clamped.toFixed(3)}cqmin, 200px)`;
+    const cq = clamp(size > 16 ? size / 10.8 : size, 2.6, 22);
+    return `clamp(var(--kx-floor-body, 18px), ${cq.toFixed(4)}cqmin, 240px)`;
   }
   switch (size) {
     case "sm":
-      return "clamp(12px, 3.1cqmin, 46px)";
+      return "clamp(var(--kx-floor-body, 18px), 2.6cqmin, 48px)";
     case "lg":
-      return isPortrait
-        ? "clamp(16px, min(6.2cqw, 4.4cqh), 92px)"
-        : "clamp(16px, min(5.2cqw, 7.6cqh), 96px)";
+      return "clamp(var(--kx-floor-rt-lg, 28px), 4.45cqmin, 96px)";
     case "xl":
-      return isPortrait
-        ? "clamp(20px, min(7.8cqw, 5.6cqh), 120px)"
-        : "clamp(20px, min(6.6cqw, 9.8cqh), 132px)";
+      return "clamp(var(--kx-floor-rt-xl, 40px), 6.3cqmin, 132px)";
     case "md":
     default:
-      return isPortrait
-        ? "clamp(14px, min(4.6cqw, 3.4cqh), 68px)"
-        : "clamp(14px, min(3.8cqw, 5.8cqh), 72px)";
+      return "clamp(var(--kx-floor-rt-md, 20px), 3.15cqmin, 68px)";
   }
 }
 
 export const RichTextView: React.FC<{ node: RichTextNode }> = ({ node }) => {
   const { localT, parentDelay, aspect, inGrid, bpm } = useSceneTime();
   const textRef = useRef<HTMLDivElement>(null);
-  useAutoFitText(textRef, [node.text, node.size, aspect, inGrid]);
+  const isPortrait = aspect === "9:16";
+  const fontSizeExpr = getRichTextFontSize(node.size, isPortrait);
+  useAutoFitText(textRef, [node.text, node.size, aspect, inGrid], fontSizeExpr);
 
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const effectiveEnter = inGrid ? "none" : node.enter;
-  const isPortrait = aspect === "9:16";
   const tokens = parseRichTextTokens(node.text);
   const beatPulse =
     effectiveEnter === "beat-pulse" && localT >= effectiveDelay
@@ -106,14 +100,15 @@ export const RichTextView: React.FC<{ node: RichTextNode }> = ({ node }) => {
 
   const containerStyle: CSSProperties = {
     fontFamily: "var(--kx-font-body)",
-    fontSize: getRichTextFontSize(node.size, isPortrait),
+    fontSize: fontSizeExpr,
     fontWeight: 500,
     lineHeight: 1.24,
     letterSpacing: "var(--kx-body-tracking)",
     color: node.color ?? "var(--kx-ink)",
     textAlign: node.align,
     maxWidth: "min(80cqw, 100%)",
-    width: "fit-content",
+    width: "100%",
+    minWidth: 0,
     margin:
       node.align === "center"
         ? "0 auto"
@@ -191,7 +186,9 @@ export const RichTextView: React.FC<{ node: RichTextNode }> = ({ node }) => {
     <div
       ref={textRef}
       data-component="RichText"
+      data-size={String(node.size)}
       data-align={node.align}
+      data-base-font-size={fontSizeExpr}
       style={containerStyle}
     >
       {tokens.map((tok, idx) => {

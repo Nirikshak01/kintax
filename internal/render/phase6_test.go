@@ -31,6 +31,7 @@ func TestAudioCueFilterGraphWithDuckGroup(t *testing.T) {
 		"adelay=3500|3500,volume=0.60[sfx_raw_1]",
 		"[sfx_raw_1][vo_sc_1]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=250[sfx1]",
 		"amix=inputs=4",
+		"aresample=44100,aformat=channel_layouts=stereo[aout]",
 	} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("expected %q in filter graph:\n%s", want, joined)

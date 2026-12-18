@@ -120,6 +120,7 @@ type InspectElement struct {
 	Opacity        float64 `json:"opacity"`
 	FontFamily     string  `json:"fontFamily"`
 	FontSize       float64 `json:"fontSize"`
+	FontPx         float64 `json:"fontPx"`
 	LineHeight     float64 `json:"lineHeight"`
 	TextOverflow   bool    `json:"textOverflow"`
 	ClippedByStage bool    `json:"clippedByStage"`

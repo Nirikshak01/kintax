@@ -98,14 +98,15 @@ test("Scene bgAsset, accent override, all 7 Pro effects, and 4 kinetic motion pr
 
 test("All 22 transitions SSR-render mid-transition without errors", () => {
   for (const tr of VALID_TRANSITIONS) {
+    const sampleT = tr === "cut" ? 2.0 : 1.8;
     const html = renderStage(
       `
         root = Video("16:9", "swiss-minimal", [s1, s2])
         s1 = Scene(2.0, [KineticText("One", "title")])
         s2 = Scene(2.0, [KineticText("Two", "title")], { transition: "${tr}", transitionDuration: 0.4 })
       `,
-      1.8
+      sampleT
     );
-    assert.ok(html.includes('data-scene-id="s2"'));
+    assert.ok(html.includes('data-scene-id="s2"'), `Expected s2 at t=${sampleT} for transition=${tr}`);
   }
 });

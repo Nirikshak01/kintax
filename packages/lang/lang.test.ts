@@ -614,3 +614,105 @@ test("Phase 4 themes, per-scene bgAsset/accent, transitions, Pro effects, bpm, a
   assert.ok(tl.imageAssets.some((a) => a.src === "asset://bg/grid-dark"));
 });
 
+test("v3.0.0 schema & compiler fixes: KineticText kicker + size, CommandPill fit, LogoRow { name }, and examples/v3-showcase.oui", async () => {
+  const script = `
+    root = Video("16:9", "linear-obsidian", [s1])
+    s1 = Scene(4.0, [
+      CenterStack([
+        kick,
+        heroCustom,
+        pillWrap,
+        pillDefault,
+        nameLogos
+      ])
+    ])
+    kick = KineticText("INTRODUCING KINTAX", "kicker")
+    heroCustom = KineticText("BIGGER", "hero", { size: 96 })
+    pillWrap = CommandPill("curl -fsSL https://kintax.studio/install.sh | sh", { fit: "wrap" })
+    pillDefault = CommandPill("curl -fsSL https://kintax.studio/install.sh | sh")
+    nameLogos = LogoRow([
+      { name: "code", label: "OpenUI" },
+      { name: "sparkles", label: "Monid" },
+      { src: "/logos/claude.png", label: "Claude" }
+    ], { style: "pill" })
+  `;
+  const { coreResult, program } = parseOpenUIWithCore(script);
+  assert.equal(isRule5Valid(coreResult), true);
+
+  const tl = compileAst(program);
+  assert.equal(tl.valid, true);
+  assert.equal(tl.errors.length, 0);
+  assert.equal(tl.warnings.length, 0);
+
+  const stack = tl.scenes[0].children[0];
+  assert.equal(stack.kind, "CenterStack");
+  if (stack.kind === "CenterStack") {
+    const [k, h, pw, pd, lr] = stack.children;
+    assert.equal(k.kind, "KineticText");
+    if (k.kind === "KineticText") assert.equal(k.variant, "kicker");
+    assert.equal(h.kind, "KineticText");
+    if (h.kind === "KineticText") assert.equal(h.size, 96);
+    assert.equal(pw.kind, "CommandPill");
+    if (pw.kind === "CommandPill") assert.equal(pw.fit, "wrap");
+    assert.equal(pd.kind, "CommandPill");
+    if (pd.kind === "CommandPill") assert.equal(pd.fit, "shrink");
+    assert.equal(lr.kind, "LogoRow");
+    if (lr.kind === "LogoRow") {
+      assert.equal(lr.items[0].name, "code");
+      assert.equal(lr.items[0].src, undefined);
+      assert.equal(lr.items[2].src, "/logos/claude.png");
+    }
+  }
+  // Only external/asset:// src images should be extracted as imageAssets (Lucide icons skip extraction)
+  assert.equal(tl.imageAssets.length, 1);
+  assert.equal(tl.imageAssets[0].src, "/logos/claude.png");
+
+  // Also compile examples/v3-showcase.oui cleanly with 0 errors and 0 warnings
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const showcasePath = path.resolve(process.cwd(), "examples/v3-showcase.oui");
+  const showcaseSource = fs.readFileSync(showcasePath, "utf8");
+  const showcaseCore = parseOpenUIWithCore(showcaseSource);
+  assert.equal(isRule5Valid(showcaseCore.coreResult), true);
+  const showcaseTl = compileAst(showcaseCore.program);
+  assert.equal(showcaseTl.valid, true);
+  assert.equal(showcaseTl.errors.length, 0);
+  assert.equal(showcaseTl.warnings.length, 0);
+  assert.equal(showcaseTl.scenes.length, 4);
+});
+
+test("v3.0.1 compiler fixes: transition='cut' enforces zero overlap, LogoRow warns UNKNOWN_ICON & preserves string icons, prompt uses manifest IDs", () => {
+  const cutTl = compileOpenUI(`
+    root = Video("16:9", "linear-obsidian", [s1, s2])
+    s1 = Scene(2.0, [KineticText("Scene One", "title")])
+    s2 = Scene(2.0, [KineticText("Scene Two", "title")], { transition: "cut", transitionDuration: 0.5 })
+  `);
+  assert.equal(cutTl.valid, true);
+  assert.equal(cutTl.scenes[1].transition, "cut");
+  assert.equal(cutTl.scenes[1].transitionDuration, 0);
+  assert.equal(cutTl.scenes[1].startTime, 2.0);
+  assert.equal(cutTl.duration, 4.0);
+
+  const logoWarnTl = compileOpenUI(`
+    root = Video("16:9", "editorial-light", [s1])
+    s1 = Scene(2.0, [
+      LogoRow(["code", "not-a-real-icon", { name: "also-missing", label: "Bad" }])
+    ])
+  `);
+  assert.equal(logoWarnTl.valid, true);
+  const unknownWarns = logoWarnTl.warnings.filter((w) => w.code === "UNKNOWN_ICON");
+  assert.equal(unknownWarns.length, 2);
+  const logoNode = logoWarnTl.scenes[0].children[0];
+  assert.equal(logoNode.kind, "LogoRow");
+  if (logoNode.kind === "LogoRow") {
+    assert.equal(logoNode.items[0].name, "code");
+    assert.equal(logoNode.items[0].src, undefined);
+  }
+
+  const defaultPrompt = getOpenUISystemPrompt();
+  assert.ok(defaultPrompt.includes("whoosh_crisp_short"));
+  assert.ok(defaultPrompt.includes("digital_lemonade"));
+  assert.ok(defaultPrompt.includes("0..100"));
+  assert.ok(defaultPrompt.includes("0..1"));
+});
+

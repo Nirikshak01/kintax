@@ -179,6 +179,24 @@ export function computeCursorClickState(
   };
 }
 
+export function shouldSuppressCursorLabel(opts: {
+  label?: string;
+  target?: string;
+  targetHandlesLabel?: boolean;
+  targetIsCopyControl?: boolean;
+}): boolean {
+  if (opts.targetHandlesLabel) return true;
+  const trimmed = opts.label?.trim() ?? "";
+  if (!trimmed) return true;
+  const isCopyTarget =
+    Boolean(opts.targetIsCopyControl) ||
+    Boolean(opts.target && opts.target.endsWith(":copy"));
+  if (isCopyTarget && trimmed.toLowerCase() === "copied!") {
+    return true;
+  }
+  return false;
+}
+
 export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
   node,
 }) => {
@@ -186,11 +204,13 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
   const rootRef = useRef<HTMLDivElement>(null);
   const [measuredEnd, setMeasuredEnd] = useState<StagePointPct | null>(null);
   const [targetHandlesLabel, setTargetHandlesLabel] = useState(false);
+  const [targetIsCopyControl, setTargetIsCopyControl] = useState(false);
 
   const measureTarget = () => {
     if (!node.target || typeof document === "undefined") {
       setMeasuredEnd((prev) => (prev === null ? prev : null));
       setTargetHandlesLabel((prev) => (prev ? false : prev));
+      setTargetIsCopyControl((prev) => (prev ? false : prev));
       return;
     }
     const rootEl = rootRef.current;
@@ -212,11 +232,24 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
       return;
     }
 
+    const isCopyControl = Boolean(
+      node.target.endsWith(":copy") ||
+        targetEl.matches('[data-component="CommandPill"], [data-command-copy-button="true"]') ||
+        targetEl.closest('[data-component="CommandPill"]') ||
+        targetEl.querySelector('[data-component="CommandPill"], [data-command-copy-button="true"]')
+    );
+    setTargetIsCopyControl((prev) => (prev === isCopyControl ? prev : isCopyControl));
+
+    const trimmedLabel = node.label?.trim().toLowerCase() ?? "";
+    const commandPillCopied = Boolean(
+      targetEl.matches('[data-component="CommandPill"][data-copied="true"]') ||
+        targetEl.querySelector('[data-component="CommandPill"][data-copied="true"]') ||
+        targetEl.closest('[data-component="CommandPill"][data-copied="true"]')
+    );
     const badgeClicked = Boolean(
       targetEl.matches('[data-component="Badge"][data-clicked="true"]') ||
         targetEl.querySelector('[data-component="Badge"][data-clicked="true"]') ||
-        targetEl.matches('[data-component="CommandPill"][data-copied="true"]') ||
-        targetEl.querySelector('[data-component="CommandPill"][data-copied="true"]')
+        (commandPillCopied && (!trimmedLabel || trimmedLabel === "copied!"))
     );
     setTargetHandlesLabel((prev) => (prev === badgeClicked ? prev : badgeClicked));
 
@@ -424,8 +457,14 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
           </svg>
         )}
 
-        {/* Tooltip Label Badge: strictly invisible before clickAt or if target Badge handles it */}
-        {state.labelVisible && node.label && !targetHandlesLabel && (
+        {/* Tooltip Label Badge: strictly invisible before clickAt or if target Badge/CommandPill handles it */}
+        {state.labelVisible &&
+          !shouldSuppressCursorLabel({
+            label: node.label,
+            target: node.target,
+            targetHandlesLabel,
+            targetIsCopyControl,
+          }) && (
           <div
             data-cursor-label="true"
             style={{

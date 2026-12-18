@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"flag"
 	"testing"
 )
 
@@ -30,13 +32,18 @@ func TestParseStillArgs(t *testing.T) {
 		t.Fatalf("unexpected timestamps: %+v", opts.Timestamps)
 	}
 
-	// Flags before positional file
-	opts2, err := parseStillArgs([]string{"--at", "1.25", "-o", "out", "demo.oui"})
+	// Flags before positional file and single-file .png target
+	opts2, err := parseStillArgs([]string{"--at", "1.25", "-o", "out/frame.png", "demo.oui"})
 	if err != nil {
 		t.Fatalf("parseStillArgs flags-first failed: %v", err)
 	}
-	if opts2.File != "demo.oui" || len(opts2.Timestamps) != 1 || opts2.Timestamps[0] != 1.25 {
+	if opts2.File != "demo.oui" || opts2.OutDir != "out/frame.png" || len(opts2.Timestamps) != 1 || opts2.Timestamps[0] != 1.25 {
 		t.Fatalf("unexpected flags-first result: %+v", opts2)
+	}
+
+	// Help flag returns flag.ErrHelp so main exits 0 cleanly
+	if _, err := parseStillArgs([]string{"--help"}); !errors.Is(err, flag.ErrHelp) {
+		t.Fatalf("expected flag.ErrHelp for --help, got: %v", err)
 	}
 
 	// Error cases
