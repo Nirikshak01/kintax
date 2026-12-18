@@ -4,17 +4,21 @@ import type { ComponentNode } from "../../lang/types";
 import { AudioWaveView } from "./AudioWave";
 import { BackdropRenderer } from "./Backdrop";
 import { BadgeView } from "./Badge";
+import { CalloutView } from "./Callout";
 import { CameraRig } from "./Camera";
 import { ChartView } from "./Chart";
 import { ChatBubbleView } from "./ChatBubble";
 import { CodeBlockView } from "./CodeBlock";
+import { CommandPillView } from "./CommandPill";
 import { CompareSplitView } from "./CompareSplit";
 import {
   CursorClickView,
   computeTargetClickPressScale,
 } from "./CursorClick";
+import { DepthStackView } from "./DepthStack";
 import { DeviceFrameView } from "./DeviceFrame";
 import { GlowOrbView } from "./GlowOrb";
+import { IconView } from "./Icon";
 import { KineticTextView } from "./KineticText";
 import {
   BentoGridView,
@@ -22,12 +26,17 @@ import {
   PosterGridView,
   SplitView,
 } from "./Layouts";
+import { LogoRowView } from "./LogoRow";
+import { MediaBgView } from "./MediaBg";
 import { MediaCutoutView } from "./MediaCutout";
 import { MetricCounterView } from "./MetricCounter";
 import { NodeFlowView } from "./NodeFlow";
 import { OverlayView } from "./Overlay";
 import { PinView } from "./Pin";
+import { PromptBoxView } from "./PromptBox";
+import { RichTextView } from "./RichText";
 import { SafeZoneView } from "./SafeZone";
+import { SelectionBoxView } from "./SelectionBox";
 import { SketchAnnotateView } from "./SketchAnnotate";
 import { SubtitleTrackView } from "./SubtitleTrack";
 import { TickerView } from "./Ticker";
@@ -39,8 +48,10 @@ import { useClickTargets, useSceneTime } from "./context";
 function getWrapperBaseStyle(node: ComponentNode): CSSProperties {
   switch (node.kind) {
     case "Badge":
+    case "Icon":
     case "MetricCounter":
     case "SketchAnnotate":
+    case "SelectionBox":
       return {
         display: "inline-flex",
         width: "fit-content",
@@ -48,6 +59,8 @@ function getWrapperBaseStyle(node: ComponentNode): CSSProperties {
         flexShrink: 0,
       };
     case "KineticText":
+    case "RichText":
+    case "CommandPill":
       return {
         width: "fit-content",
         maxWidth: "100%",
@@ -107,6 +120,20 @@ function getWrapperBaseStyle(node: ComponentNode): CSSProperties {
         pointerEvents: "none",
         zIndex: node.zIndex,
       };
+    case "Callout":
+      return {
+        position: "absolute",
+        inset: 0,
+        pointerEvents: "none",
+        zIndex: 28,
+      };
+    case "MediaBg":
+      return {
+        position: "absolute",
+        inset: 0,
+        pointerEvents: "none",
+        zIndex: 1,
+      };
     case "SafeZone":
       return {
         width: "100%",
@@ -135,10 +162,12 @@ const TargetIdWrapper: React.FC<{
   const clickTargets = useClickTargets();
 
   let pressScale = 1;
-  for (const target of clickTargets) {
-    if (target.targetId !== node.id) continue;
-    const s = computeTargetClickPressScale(localT, target.clickAt);
-    if (s < pressScale) pressScale = s;
+  if (node.kind !== "CommandPill") {
+    for (const target of clickTargets) {
+      if (target.targetId !== node.id) continue;
+      const s = computeTargetClickPressScale(localT, target.clickAt);
+      if (s < pressScale) pressScale = s;
+    }
   }
 
   const baseStyle = getWrapperBaseStyle(node);
@@ -319,6 +348,62 @@ export const RendererRegistry: React.FC<{ node: ComponentNode }> = ({
           <SafeZoneView node={node} />
         </TargetIdWrapper>
       );
+    case "Icon":
+      return (
+        <TargetIdWrapper node={node}>
+          <IconView node={node} />
+        </TargetIdWrapper>
+      );
+    case "LogoRow":
+      return (
+        <TargetIdWrapper node={node}>
+          <LogoRowView node={node} />
+        </TargetIdWrapper>
+      );
+    case "CommandPill":
+      return (
+        <TargetIdWrapper node={node}>
+          <CommandPillView node={node} />
+        </TargetIdWrapper>
+      );
+    case "RichText":
+      return (
+        <TargetIdWrapper node={node}>
+          <RichTextView node={node} />
+        </TargetIdWrapper>
+      );
+    case "PromptBox":
+      return (
+        <TargetIdWrapper node={node}>
+          <PromptBoxView node={node} />
+        </TargetIdWrapper>
+      );
+    case "SelectionBox":
+      return (
+        <TargetIdWrapper node={node}>
+          <SelectionBoxView node={node} />
+        </TargetIdWrapper>
+      );
+    case "DepthStack":
+      return (
+        <TargetIdWrapper node={node}>
+          <DepthStackView node={node} />
+        </TargetIdWrapper>
+      );
+    case "Callout":
+      return (
+        <TargetIdWrapper node={node}>
+          <CalloutView node={node} />
+        </TargetIdWrapper>
+      );
+    case "MediaBg":
+      return (
+        <TargetIdWrapper node={node}>
+          <MediaBgView node={node} />
+        </TargetIdWrapper>
+      );
+    case "AudioCue":
+      return null;
     default: {
       const _exhaustive: never = node;
       return _exhaustive ? null : null;

@@ -2,11 +2,12 @@ package render
 
 // AudioCue mirrors AudioCue from packages/lang/types.ts.
 type AudioCue struct {
-	Time    float64 `json:"time"`
-	SFX     string  `json:"sfx"`
-	Volume  float64 `json:"volume,omitempty"`
-	SceneID string  `json:"sceneId,omitempty"`
-	Source  string  `json:"source,omitempty"`
+	Time      float64 `json:"time"`
+	SFX       string  `json:"sfx"`
+	Volume    float64 `json:"volume,omitempty"`
+	DuckGroup string  `json:"duckGroup,omitempty"`
+	SceneID   string  `json:"sceneId,omitempty"`
+	Source    string  `json:"source,omitempty"`
 }
 
 // ImageAssetRef mirrors ImageAssetRef from packages/lang/types.ts.

@@ -1,9 +1,11 @@
 import React from "react";
 import type { CSSProperties } from "react";
 import type {
+  CalloutNode,
   CompiledScene,
   ComponentNode,
   CursorClickNode,
+  MediaBgNode,
   MediaCutoutNode,
   OverlayNode,
   PinNode,
@@ -18,6 +20,7 @@ import {
   lerp,
 } from "../core/physics";
 import { BackdropRenderer } from "./Backdrop";
+import { CalloutView } from "./Callout";
 import { CameraRig } from "./Camera";
 import { ComponentListRenderer } from "./ComponentRenderer";
 import {
@@ -26,6 +29,7 @@ import {
   type ClickTargetTiming,
 } from "./context";
 import { CursorClickView } from "./CursorClick";
+import { MediaBgView } from "./MediaBg";
 import { MediaCutoutView } from "./MediaCutout";
 import { OverlayView } from "./Overlay";
 import { PinView } from "./Pin";
@@ -469,6 +473,7 @@ export const SceneView: React.FC<SceneViewProps> = ({
         n.kind === "CompareSplit" ||
         n.kind === "DeviceFrame" ||
         n.kind === "SketchAnnotate" ||
+        n.kind === "SelectionBox" ||
         n.kind === "Overlay" ||
         n.kind === "Pin" ||
         n.kind === "SafeZone"
@@ -484,6 +489,9 @@ export const SceneView: React.FC<SceneViewProps> = ({
     (c): c is MediaCutoutNode =>
       c.kind === "MediaCutout" && c.mode === "background"
   );
+  const backgroundMedia = scene.children.filter(
+    (c): c is MediaBgNode => c.kind === "MediaBg"
+  );
   const worldOverlays = scene.children.filter(
     (c): c is OverlayNode => c.kind === "Overlay" && c.space !== "screen"
   );
@@ -491,12 +499,18 @@ export const SceneView: React.FC<SceneViewProps> = ({
     (c): c is OverlayNode => c.kind === "Overlay" && c.space === "screen"
   );
   const scenePins = scene.children.filter((c): c is PinNode => c.kind === "Pin");
+  const sceneCallouts = scene.children.filter(
+    (c): c is CalloutNode => c.kind === "Callout"
+  );
   const foregroundChildren = scene.children.filter(
     (c) =>
       c.kind !== "VideoClip" &&
       c.kind !== "CursorClick" &&
       c.kind !== "Overlay" &&
       c.kind !== "Pin" &&
+      c.kind !== "Callout" &&
+      c.kind !== "MediaBg" &&
+      c.kind !== "AudioCue" &&
       !(c.kind === "MediaCutout" && c.mode === "background")
   );
   const sceneCursors = collectSceneCursors(scene.children, 0);
@@ -521,6 +535,20 @@ export const SceneView: React.FC<SceneViewProps> = ({
       {backgroundCutouts.map((bgImg) => (
         <MediaCutoutView key={bgImg.id} node={bgImg} />
       ))}
+      {backgroundMedia.map((bg) => (
+        <div
+          key={bg.id}
+          data-kintax-id={bg.id}
+          style={{
+            position: "absolute",
+            inset: 0,
+            pointerEvents: "none",
+            zIndex: 1,
+          }}
+        >
+          <MediaBgView node={bg} />
+        </div>
+      ))}
       {hasOverlayContent && (
         <div className="kx-scene-content" style={contentStyle}>
           <ComponentListRenderer nodes={foregroundChildren} />
@@ -531,6 +559,20 @@ export const SceneView: React.FC<SceneViewProps> = ({
       ))}
       {scenePins.map((pin) => (
         <PinView key={pin.id} node={pin} />
+      ))}
+      {sceneCallouts.map((co) => (
+        <div
+          key={co.id}
+          data-kintax-id={co.id}
+          style={{
+            position: "absolute",
+            inset: 0,
+            pointerEvents: "none",
+            zIndex: 28,
+          }}
+        >
+          <CalloutView node={co} />
+        </div>
       ))}
     </>
   );

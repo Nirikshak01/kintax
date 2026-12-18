@@ -1,31 +1,43 @@
+import { isKnownIconName } from "./iconCatalog";
 import { parseOpenUI } from "./parser";
 import {
   AspectRatio,
   AstCallExpr,
   AstValue,
   AudioCue,
+  AudioCueNode,
   AudioWaveNode,
   BackdropNode,
   BadgeNode,
   BentoGridNode,
+  CalloutEdge,
+  CalloutNode,
   CameraNode,
   CenterStackNode,
   ChartDatum,
   ChartNode,
   ChatBubbleNode,
   CodeBlockNode,
+  CommandPillNode,
   CompareSplitNode,
   CompiledScene,
   CompiledTimeline,
   CompilerDiagnostic,
   ComponentNode,
   CursorClickNode,
+  DepthStackNode,
   DeviceFrameNode,
   EnterAnim,
   FORBIDDEN_COORDINATE_PROPS,
   GlowOrbNode,
+  IconAnim,
+  IconNode,
+  IconShape,
   ImageAssetRef,
   KineticTextNode,
+  LogoRowItem,
+  LogoRowNode,
+  MediaBgNode,
   MediaCutoutNode,
   MetricCounterNode,
   NodeFlowItem,
@@ -37,7 +49,10 @@ import {
   PinNode,
   PosterGridNode,
   PostFxConfig,
+  PromptBoxNode,
+  RichTextNode,
   SafeZoneNode,
+  SelectionBoxNode,
   SketchAnnotateNode,
   SpacingToken,
   SplitNode,
@@ -2021,6 +2036,450 @@ function compileComponent(
       return node;
     }
 
+    case "Icon": {
+      const base = compileBaseProps(ctx, call, "icon", visited, "spring-scale", 0.45);
+      const name = (asString(getArg(ctx, call, "name", 0, visited)) ?? "").trim();
+      if (!name || !isKnownIconName(name)) {
+        addWarning(
+          ctx,
+          "UNKNOWN_ICON",
+          `Unknown Icon name '${name || "(empty)"}'; rendering fallback glyph.`,
+          call,
+          base.id
+        );
+      }
+      const sizeRaw = asNumber(getArg(ctx, call, "size", undefined, visited));
+      const size = sizeRaw !== undefined && sizeRaw > 0 ? sizeRaw : undefined;
+      const color = asString(getArg(ctx, call, "color", undefined, visited));
+      const strokeRaw = asNumber(
+        getArg(ctx, call, "strokeWidth", undefined, visited)
+      );
+      const strokeWidth =
+        strokeRaw !== undefined ? Math.max(0.5, Math.min(4, strokeRaw)) : 2;
+      const bg = asString(getArg(ctx, call, "bg", undefined, visited));
+      const shape = asEnum<IconShape>(
+        ctx,
+        getArg(ctx, call, "shape", undefined, visited),
+        ["none", "circle", "rounded", "square", "pill"] as const,
+        bg ? "rounded" : "none",
+        "shape"
+      );
+      const anim = asEnum<IconAnim>(
+        ctx,
+        getArg(ctx, call, "anim", undefined, visited),
+        ["none", "pulse", "spin", "bounce", "float"] as const,
+        "none",
+        "anim"
+      );
+      const node: IconNode = {
+        kind: "Icon",
+        ...base,
+        name: name || "sparkles",
+        size,
+        color,
+        strokeWidth,
+        bg,
+        shape,
+        anim,
+      };
+      return node;
+    }
+
+    case "LogoRow": {
+      const base = compileBaseProps(ctx, call, "logos", visited, "spring-up", 0.45);
+      const itemsArg = getArg(ctx, call, "items", 0, visited);
+      const items: LogoRowItem[] = [];
+      if (itemsArg?.kind === "array") {
+        for (const el of itemsArg.elements) {
+          const resolved = resolveRef(ctx, el, visited);
+          if (!resolved) continue;
+          if (resolved.kind === "string") {
+            const src = resolved.value;
+            const assetId = src ? nextAssetId(ctx, sceneId) : undefined;
+            if (assetId && src) {
+              ctx.imageAssets.push({ id: assetId, src, sceneId });
+            }
+            items.push({ src, assetId });
+          } else if (resolved.kind === "object") {
+            const map = new Map<string, AstValue>();
+            for (const p of resolved.properties) map.set(p.key, p.value);
+            const src = asString(resolveRef(ctx, map.get("src"), visited)) ?? "";
+            const label = asString(resolveRef(ctx, map.get("label"), visited));
+            const rounded = asBoolean(resolveRef(ctx, map.get("rounded"), visited));
+            const assetId = src ? nextAssetId(ctx, sceneId) : undefined;
+            if (assetId && src) {
+              ctx.imageAssets.push({ id: assetId, src, sceneId });
+            }
+            items.push({ src, label, rounded, assetId });
+          }
+        }
+      }
+      const sizeRaw = asNumber(getArg(ctx, call, "size", undefined, visited));
+      const size = sizeRaw !== undefined && sizeRaw > 0 ? sizeRaw : 4.8;
+      const gapRaw = asNumber(getArg(ctx, call, "gap", undefined, visited));
+      const gap = gapRaw !== undefined && gapRaw >= 0 ? gapRaw : 2.6;
+      const rowStyle = asEnum(
+        ctx,
+        getArg(ctx, call, "style", undefined, visited),
+        ["raw", "monochrome", "pill"] as const,
+        "raw",
+        "style"
+      );
+      const stagger = Math.max(
+        0,
+        asDuration(getArg(ctx, call, "stagger", undefined, visited)) ?? 0.06
+      );
+      const node: LogoRowNode = {
+        kind: "LogoRow",
+        ...base,
+        items,
+        size,
+        gap,
+        rowStyle,
+        stagger,
+      };
+      return node;
+    }
+
+    case "CommandPill": {
+      const base = compileBaseProps(ctx, call, "cmd", visited, "spring-up", 0.5);
+      const command = asString(getArg(ctx, call, "command", 0, visited)) ?? "";
+      const copyLabel =
+        asString(getArg(ctx, call, "copyLabel", undefined, visited)) ?? "Copy";
+      const copiedLabel =
+        asString(getArg(ctx, call, "copiedLabel", undefined, visited)) ?? "Copied!";
+      const copyAtRaw = asDuration(getArg(ctx, call, "copyAt", undefined, visited));
+      const copyAt = copyAtRaw !== undefined ? Math.max(0, copyAtRaw) : undefined;
+      const prefix =
+        asString(getArg(ctx, call, "prefix", undefined, visited)) ?? "$";
+      const pillTheme = asEnum(
+        ctx,
+        getArg(ctx, call, "theme", undefined, visited),
+        ["dark", "light", "auto"] as const,
+        "dark",
+        "theme"
+      );
+      const node: CommandPillNode = {
+        kind: "CommandPill",
+        ...base,
+        command,
+        copyLabel,
+        copiedLabel,
+        copyAt,
+        prefix,
+        pillTheme,
+      };
+      return node;
+    }
+
+    case "RichText": {
+      const base = compileBaseProps(ctx, call, "rtext", visited, "mask-rise", 0.5);
+      const text = asString(getArg(ctx, call, "text", 0, visited)) ?? "";
+      const align = asEnum(
+        ctx,
+        getArg(ctx, call, "align", undefined, visited),
+        ["left", "center", "right"] as const,
+        "center",
+        "align"
+      );
+      const sizeVal = getArg(ctx, call, "size", undefined, visited);
+      let size: RichTextNode["size"] = "md";
+      const sizeNum = asNumber(sizeVal);
+      if (sizeNum !== undefined && sizeNum > 0 && sizeVal?.kind === "number") {
+        size = sizeNum;
+      } else if (sizeVal) {
+        size = asEnum(
+          ctx,
+          sizeVal,
+          ["sm", "md", "lg", "xl"] as const,
+          "md",
+          "size"
+        );
+      }
+      const wordStagger = Math.max(
+        0,
+        asDuration(getArg(ctx, call, "wordStagger", undefined, visited)) ?? 0.048
+      );
+      const color = asString(getArg(ctx, call, "color", undefined, visited));
+      const node: RichTextNode = {
+        kind: "RichText",
+        ...base,
+        text,
+        align,
+        size,
+        wordStagger,
+        color,
+      };
+      return node;
+    }
+
+    case "PromptBox": {
+      const base = compileBaseProps(ctx, call, "prompt", visited, "spring-up", 0.6);
+      const text = asString(getArg(ctx, call, "text", 0, visited)) ?? "";
+      const submitAtRaw = asDuration(
+        getArg(ctx, call, "submitAt", undefined, visited)
+      );
+      const submitAt =
+        submitAtRaw !== undefined ? Math.max(0, submitAtRaw) : undefined;
+      const typingSpeedRaw = asNumber(
+        getArg(ctx, call, "typingSpeed", undefined, visited)
+      );
+      const typingSpeed =
+        typingSpeedRaw !== undefined && typingSpeedRaw > 0 ? typingSpeedRaw : 1;
+      const placeholder = asString(
+        getArg(ctx, call, "placeholder", undefined, visited)
+      );
+      const chipsArg = getArg(ctx, call, "chips", undefined, visited);
+      const chips: string[] = [];
+      if (chipsArg?.kind === "array") {
+        for (const el of chipsArg.elements) {
+          const s = asString(resolveRef(ctx, el, visited));
+          if (s) chips.push(s);
+        }
+      }
+      const buttonLabel = asString(
+        getArg(ctx, call, "buttonLabel", undefined, visited)
+      );
+      const boxTheme = asEnum(
+        ctx,
+        getArg(ctx, call, "theme", undefined, visited),
+        ["dark", "light", "auto"] as const,
+        "auto",
+        "theme"
+      );
+      const node: PromptBoxNode = {
+        kind: "PromptBox",
+        ...base,
+        text,
+        submitAt,
+        typingSpeed,
+        placeholder,
+        chips,
+        buttonLabel,
+        boxTheme,
+      };
+      return node;
+    }
+
+    case "SelectionBox": {
+      const base = compileBaseProps(ctx, call, "selbox", visited, "spring-scale", 0.5);
+      const color = asString(getArg(ctx, call, "color", undefined, visited));
+      const label = asString(getArg(ctx, call, "label", undefined, visited));
+      const handles =
+        asBoolean(getArg(ctx, call, "handles", undefined, visited)) ?? true;
+      const dimensions = asString(
+        getArg(ctx, call, "dimensions", undefined, visited)
+      );
+      const showDimensions =
+        asBoolean(getArg(ctx, call, "showDimensions", undefined, visited)) ??
+        Boolean(dimensions);
+      const padding = asSpacing(
+        ctx,
+        getArg(ctx, call, "padding", undefined, visited),
+        "sm"
+      );
+      const childrenAst = collectChildAstList(ctx, call, visited, 0);
+      const children = compileChildComponents(ctx, childrenAst, sceneId, visited);
+      const node: SelectionBoxNode = {
+        kind: "SelectionBox",
+        ...base,
+        color,
+        label,
+        handles,
+        dimensions,
+        showDimensions,
+        padding,
+        children,
+      };
+      return node;
+    }
+
+    case "DepthStack": {
+      const base = compileBaseProps(ctx, call, "dstack", visited, "spring-up", 0.8);
+      const linesArg = getArg(ctx, call, "lines", 0, visited);
+      const lines: string[] = [];
+      if (linesArg?.kind === "array") {
+        for (const el of linesArg.elements) {
+          const s = asString(resolveRef(ctx, el, visited));
+          if (s) lines.push(s);
+        }
+      } else {
+        const single = asString(linesArg);
+        if (single) lines.push(single);
+      }
+      const copiesRaw = asNumber(getArg(ctx, call, "copies", undefined, visited));
+      const copies =
+        copiesRaw !== undefined
+          ? Math.max(1, Math.min(12, Math.round(copiesRaw)))
+          : Math.max(3, lines.length);
+      const depthRaw = asNumber(getArg(ctx, call, "depth", undefined, visited));
+      const depth =
+        depthRaw !== undefined ? Math.max(0.1, Math.min(2, depthRaw)) : 1;
+      const speedRaw = asNumber(getArg(ctx, call, "speed", undefined, visited));
+      const speed =
+        speedRaw !== undefined ? Math.max(0.1, Math.min(4, speedRaw)) : 1;
+      const accentLast =
+        asBoolean(getArg(ctx, call, "accentLast", undefined, visited)) ?? true;
+      const color = asString(getArg(ctx, call, "color", undefined, visited));
+      const align = asEnum(
+        ctx,
+        getArg(ctx, call, "align", undefined, visited),
+        ["left", "center", "right"] as const,
+        "center",
+        "align"
+      );
+      const node: DepthStackNode = {
+        kind: "DepthStack",
+        ...base,
+        lines,
+        copies,
+        depth,
+        speed,
+        accentLast,
+        color,
+        align,
+      };
+      return node;
+    }
+
+    case "Callout": {
+      const base = compileBaseProps(ctx, call, "callout", visited, "none", 0.6);
+      const targetArg = getArg(ctx, call, "target", 0, visited);
+      const target =
+        targetArg?.kind === "ref"
+          ? targetArg.name
+          : asString(targetArg) ?? "";
+      const label = asString(getArg(ctx, call, "label", 1, visited)) ?? "";
+      const edge = asEnum<CalloutEdge>(
+        ctx,
+        getArg(ctx, call, "edge", undefined, visited),
+        ["top-right", "top-left", "bottom-right", "bottom-left"] as const,
+        "top-right",
+        "edge"
+      );
+      const defaultDx = edge.endsWith("left") ? -72 : 72;
+      const defaultDy = edge.startsWith("bottom") ? 56 : -56;
+      const dx = asNumber(getArg(ctx, call, "dx", undefined, visited)) ?? defaultDx;
+      const dy = asNumber(getArg(ctx, call, "dy", undefined, visited)) ?? defaultDy;
+      const color = asString(getArg(ctx, call, "color", undefined, visited));
+      const node: CalloutNode = {
+        kind: "Callout",
+        ...base,
+        target,
+        label,
+        edge,
+        dx,
+        dy,
+        color,
+      };
+      return node;
+    }
+
+    case "MediaBg": {
+      const base = compileBaseProps(ctx, call, "mediabg", visited, "none", 0.5);
+      const src = asString(getArg(ctx, call, "src", 0, visited)) ?? "";
+      const opacityRaw = asNumber(getArg(ctx, call, "opacity", undefined, visited));
+      const opacity =
+        opacityRaw !== undefined ? Math.max(0, Math.min(1, opacityRaw)) : 1;
+      const blur = Math.max(
+        0,
+        asNumber(getArg(ctx, call, "blur", undefined, visited)) ?? 0
+      );
+      const tint = asString(getArg(ctx, call, "tint", undefined, visited));
+      const fit = asEnum(
+        ctx,
+        getArg(ctx, call, "fit", undefined, visited),
+        ["cover", "contain"] as const,
+        "cover",
+        "fit"
+      );
+      const kenBurns = asEnum(
+        ctx,
+        getArg(ctx, call, "kenBurns", undefined, visited),
+        ["none", "zoom-in", "zoom-out", "pan"] as const,
+        "none",
+        "kenBurns"
+      );
+      const trimStart = Math.max(
+        0,
+        asDuration(getArg(ctx, call, "trimStart", undefined, visited)) ?? 0
+      );
+      const muted =
+        asBoolean(getArg(ctx, call, "muted", undefined, visited)) ?? true;
+      const isVideo = /\.(mp4|webm|mov|m4v|ogv)(\?.*)?$/i.test(src);
+
+      let assetId: string | undefined;
+      if (src) {
+        assetId = nextAssetId(ctx, sceneId);
+        if (!isVideo) {
+          ctx.imageAssets.push({ id: assetId, src, sceneId });
+        }
+      }
+
+      const node: MediaBgNode = {
+        kind: "MediaBg",
+        ...base,
+        src,
+        assetId,
+        opacity,
+        blur,
+        tint,
+        fit,
+        kenBurns,
+        trimStart,
+        muted,
+        isVideo,
+      };
+      return node;
+    }
+
+    case "AudioCue": {
+      const id = call.statementId ?? nextId(ctx, "acue");
+      const atRaw = asDuration(getArg(ctx, call, "at", 0, visited));
+      const at = atRaw !== undefined ? Math.max(0, atRaw) : 0;
+      if (atRaw !== undefined && atRaw < 0) {
+        addWarning(
+          ctx,
+          "NEGATIVE_DELAY",
+          `Negative AudioCue time (${atRaw}s) clamped to 0s`,
+          call,
+          id
+        );
+      }
+      const sfx = asString(getArg(ctx, call, "sfx", 1, visited)) ?? "";
+      if (!sfx.trim()) {
+        addWarning(
+          ctx,
+          "EMPTY_AUDIO_CUE",
+          `AudioCue '${id}' has empty sfx name/URI`,
+          call,
+          id
+        );
+      }
+      const volRaw = asNumber(getArg(ctx, call, "volume", undefined, visited));
+      const volume =
+        volRaw !== undefined ? Math.max(0, Math.min(1, volRaw)) : undefined;
+      const duckGroup = asEnum(
+        ctx,
+        getArg(ctx, call, "duckGroup", undefined, visited),
+        ["none", "vo"] as const,
+        "none",
+        "duckGroup"
+      );
+      const node: AudioCueNode = {
+        kind: "AudioCue",
+        id,
+        delay: 0,
+        duration: 0,
+        enter: "none",
+        at,
+        sfx,
+        volume,
+        duckGroup,
+      };
+      return node;
+    }
+
     default: {
       addError(
         ctx,
@@ -2041,6 +2500,24 @@ function collectAudioCuesFromComponent(
   parentDelay: number
 ): void {
   if (node.kind === "Camera" || node.kind === "Backdrop") {
+    return;
+  }
+
+  if (node.kind === "AudioCue") {
+    if (node.sfx.trim()) {
+      const cueTime = Math.max(
+        0,
+        Number((sceneStartTime + parentDelay + node.at).toFixed(4))
+      );
+      ctx.audioCues.push({
+        time: cueTime,
+        sfx: node.sfx,
+        volume: node.volume,
+        duckGroup: node.duckGroup,
+        sceneId,
+        source: node.id,
+      });
+    }
     return;
   }
 
@@ -2090,6 +2567,7 @@ function collectAudioCuesFromComponent(
     node.kind === "CenterStack" ||
     node.kind === "DeviceFrame" ||
     node.kind === "SketchAnnotate" ||
+    node.kind === "SelectionBox" ||
     node.kind === "Overlay" ||
     node.kind === "Pin" ||
     node.kind === "SafeZone"
@@ -2130,12 +2608,30 @@ function collectVideoClipsFromComponent(
     return;
   }
 
+  if (node.kind === "MediaBg" && node.isVideo && node.src) {
+    ctx.videoClips.push({
+      id: node.id,
+      src: node.src,
+      trimStart: node.trimStart,
+      muted: node.muted,
+      fit: node.fit,
+      blur: node.blur,
+      dim: 0,
+      rounded: false,
+      sceneId,
+      startTime,
+      duration,
+    });
+    return;
+  }
+
   if (
     node.kind === "BentoGrid" ||
     node.kind === "PosterGrid" ||
     node.kind === "CenterStack" ||
     node.kind === "DeviceFrame" ||
     node.kind === "SketchAnnotate" ||
+    node.kind === "SelectionBox" ||
     node.kind === "Split" ||
     node.kind === "CompareSplit" ||
     node.kind === "Overlay" ||
@@ -2159,10 +2655,17 @@ function indexSceneNodes(
   parentDelay: number,
   targets: Map<string, SceneTargetEntry>,
   cursors: Array<{ node: CursorClickNode; parentDelay: number }>,
-  pins: PinNode[] = []
+  pins: PinNode[] = [],
+  callouts: CalloutNode[] = []
 ): void {
   for (const node of nodes) {
-    if (node.kind === "Camera" || node.kind === "Backdrop") continue;
+    if (
+      node.kind === "Camera" ||
+      node.kind === "Backdrop" ||
+      node.kind === "AudioCue"
+    ) {
+      continue;
+    }
     const effectiveDelay = parentDelay + (node.delay ?? 0);
     if (node.kind === "CursorClick") {
       cursors.push({ node, parentDelay });
@@ -2173,6 +2676,8 @@ function indexSceneNodes(
     }
     if (node.kind === "Pin") {
       pins.push(node);
+    } else if (node.kind === "Callout") {
+      callouts.push(node);
     }
 
     if (node.kind === "BentoGrid" || node.kind === "PosterGrid") {
@@ -2182,7 +2687,8 @@ function indexSceneNodes(
           effectiveDelay + idx * node.stagger,
           targets,
           cursors,
-          pins
+          pins,
+          callouts
         );
       });
     } else if (
@@ -2191,11 +2697,19 @@ function indexSceneNodes(
       node.kind === "CompareSplit" ||
       node.kind === "DeviceFrame" ||
       node.kind === "SketchAnnotate" ||
+      node.kind === "SelectionBox" ||
       node.kind === "Overlay" ||
       node.kind === "Pin" ||
       node.kind === "SafeZone"
     ) {
-      indexSceneNodes(node.children, effectiveDelay, targets, cursors, pins);
+      indexSceneNodes(
+        node.children,
+        effectiveDelay,
+        targets,
+        cursors,
+        pins,
+        callouts
+      );
     }
   }
 }
@@ -2328,10 +2842,17 @@ function compileSceneCall(
     const targets = new Map<string, SceneTargetEntry>();
     const cursors: Array<{ node: CursorClickNode; parentDelay: number }> = [];
     const pins: PinNode[] = [];
-    indexSceneNodes(children, 0, targets, cursors, pins);
+    const callouts: CalloutNode[] = [];
+    indexSceneNodes(children, 0, targets, cursors, pins, callouts);
     for (const { node: cur, parentDelay } of cursors) {
       if (!cur.target) continue;
-      const targetEntry = targets.get(cur.target);
+      let targetEntry = targets.get(cur.target);
+      if (!targetEntry && cur.target.endsWith(":copy")) {
+        const baseEntry = targets.get(cur.target.slice(0, -5));
+        if (baseEntry?.node.kind === "CommandPill") {
+          targetEntry = baseEntry;
+        }
+      }
       if (!targetEntry) {
         addWarning(
           ctx,
@@ -2360,6 +2881,17 @@ function compileSceneCall(
           ctx,
           "PIN_TARGET_NOT_FOUND",
           `Pin '${pin.id}' target '${pin.target}' was not found in scene '${id}'.`,
+          call,
+          id
+        );
+      }
+    }
+    for (const callout of callouts) {
+      if (!callout.target || !targets.has(callout.target)) {
+        addWarning(
+          ctx,
+          "CALLOUT_TARGET_NOT_FOUND",
+          `Callout '${callout.id}' target '${callout.target}' was not found in scene '${id}'.`,
           call,
           id
         );

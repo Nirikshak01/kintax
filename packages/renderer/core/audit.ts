@@ -33,10 +33,17 @@ export interface AuditBox {
 }
 
 const ATOMIC_TEXT_SELECTOR =
-  '[data-component="KineticText"], [data-component="Badge"], [data-component="SubtitleTrack"], pre';
+  '[data-component="KineticText"], [data-component="RichText"], [data-component="Badge"], [data-component="CommandPill"], [data-component="SubtitleTrack"], pre';
 
 const VISUAL_COMPONENT_SELECTOR = [
   '[data-component="Badge"]',
+  '[data-component="Icon"]',
+  '[data-component="LogoRow"]',
+  '[data-component="CommandPill"]',
+  '[data-component="RichText"]',
+  '[data-component="PromptBox"]',
+  '[data-component="SelectionBox"]',
+  '[data-component="DepthStack"]',
   '[data-component="MetricCounter"]',
   '[data-component="DeviceFrame"]',
   '[data-component="CodeBlock"]',

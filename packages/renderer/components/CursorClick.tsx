@@ -214,12 +214,20 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
 
     const badgeClicked = Boolean(
       targetEl.matches('[data-component="Badge"][data-clicked="true"]') ||
-        targetEl.querySelector('[data-component="Badge"][data-clicked="true"]')
+        targetEl.querySelector('[data-component="Badge"][data-clicked="true"]') ||
+        targetEl.matches('[data-component="CommandPill"][data-copied="true"]') ||
+        targetEl.querySelector('[data-component="CommandPill"][data-copied="true"]')
     );
     setTargetHandlesLabel((prev) => (prev === badgeClicked ? prev : badgeClicked));
 
+    // If CursorClick targets a CommandPill statementId, auto-target its inner copy button
+    const copyBtnEl = targetEl.matches('[data-command-copy-button="true"]')
+      ? targetEl
+      : (targetEl.querySelector('[data-command-copy-button="true"]') as HTMLElement | null);
+    const rectEl = copyBtnEl ?? targetEl;
+
     const next = computeTargetAnchorPct(
-      targetEl.getBoundingClientRect(),
+      rectEl.getBoundingClientRect(),
       stageEl.getBoundingClientRect(),
       0.5,
       0.5

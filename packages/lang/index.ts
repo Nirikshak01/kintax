@@ -1,6 +1,12 @@
 export * from "./types";
 export { kintaxLibrary } from "./library";
 export {
+  ICON_NAME_ALIASES,
+  KNOWN_ICON_NAMES,
+  isKnownIconName,
+  normalizeIconName,
+} from "./iconCatalog";
+export {
   tokenize,
   parseOpenUI,
   parseOpenUIWithCore,

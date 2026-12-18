@@ -83,6 +83,42 @@ export {
   type ChatBubbleState,
 } from "./ChatBubble";
 export { CompareSplitView, computeCompareSplitRatio } from "./CompareSplit";
+export {
+  IconView,
+  resolveIconComponent,
+  computeIconAnimTransform,
+} from "./Icon";
+export { LogoRowView } from "./LogoRow";
+export {
+  CommandPillView,
+  computeCommandPillState,
+  type CommandPillState,
+} from "./CommandPill";
+export {
+  RichTextView,
+  parseRichTextTokens,
+  type RichTextToken,
+  type RichTokenKind,
+} from "./RichText";
+export {
+  PromptBoxView,
+  computePromptBoxState,
+  type PromptBoxState,
+} from "./PromptBox";
+export { SelectionBoxView } from "./SelectionBox";
+export {
+  DepthStackView,
+  computeDepthStackLayers,
+  type DepthStackLayer,
+} from "./DepthStack";
+export {
+  CalloutView,
+  computeCalloutGeometry,
+  computeCalloutProgress,
+  type CalloutGeometry,
+  type CalloutProgress,
+} from "./Callout";
+export { MediaBgView, computeMediaBgTransform } from "./MediaBg";
 export { RendererRegistry, RendererRegistryList } from "./RendererRegistry";
 export {
   ComponentNodeRenderer,

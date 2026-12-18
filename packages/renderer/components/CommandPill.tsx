@@ -1,0 +1,209 @@
+import React from "react";
+import type { CSSProperties } from "react";
+import { Check, Copy, Terminal } from "lucide-react";
+import type { CommandPillNode } from "../../lang/types";
+import { clamp, enterStyleToCss, getEnterStyle, spring } from "../core/physics";
+import { useClickTargets, useSceneTime } from "./context";
+
+export interface CommandPillState {
+  isCopied: boolean;
+  triggerAt?: number;
+  buttonScale: number;
+  checkPop: number;
+}
+
+export function computeCommandPillState(
+  node: CommandPillNode,
+  localT: number,
+  cursorClickAt?: number
+): CommandPillState {
+  const triggerAt =
+    node.copyAt !== undefined && cursorClickAt !== undefined
+      ? Math.min(node.copyAt, cursorClickAt)
+      : node.copyAt ?? cursorClickAt;
+
+  if (triggerAt === undefined || localT < triggerAt) {
+    return {
+      isCopied: false,
+      triggerAt,
+      buttonScale: 1,
+      checkPop: 0,
+    };
+  }
+
+  const elapsed = localT - triggerAt;
+  // Crisp press dip in first 0.14s followed by subtle spring pop
+  let buttonScale = 1;
+  if (elapsed < 0.16) {
+    const p = clamp(elapsed / 0.16, 0, 1);
+    buttonScale = 1 - 0.06 * Math.sin(p * Math.PI);
+  } else if (elapsed < 0.48) {
+    const pop = spring(elapsed - 0.12, { preset: "bouncy" });
+    buttonScale = 1 + 0.05 * Math.sin(clamp(pop, 0, 1.2) * Math.PI);
+  }
+
+  const checkPop = clamp(spring(elapsed, { preset: "snappy" }), 0, 1.15);
+
+  return {
+    isCopied: true,
+    triggerAt,
+    buttonScale: Number(buttonScale.toFixed(4)),
+    checkPop: Number(checkPop.toFixed(4)),
+  };
+}
+
+export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
+  node,
+}) => {
+  const { localT, parentDelay, themeTokens, inGrid } = useSceneTime();
+  const clickTargets = useClickTargets();
+  const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
+  const enterCss = enterStyleToCss(
+    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration)
+  );
+
+  const matchingClick = clickTargets.find(
+    (t) => t.targetId === node.id || t.targetId === `${node.id}:copy`
+  );
+  const state = computeCommandPillState(node, localT, matchingClick?.clickAt);
+
+  const useDark =
+    node.pillTheme === "dark" ||
+    (node.pillTheme === "auto" && themeTokens.isDark);
+
+  const bg = useDark ? "#141413" : "#FFFFFF";
+  const fg = useDark ? "#F7F5F0" : "#141413";
+  const border = useDark
+    ? "rgba(247, 245, 240, 0.16)"
+    : "rgba(20, 20, 19, 0.14)";
+  const accent = useDark ? "#D97757" : "var(--kx-accent)";
+  const btnBg = state.isCopied
+    ? "rgba(16, 185, 129, 0.18)"
+    : useDark
+      ? "rgba(255, 255, 255, 0.09)"
+      : "rgba(20, 20, 19, 0.06)";
+  const btnBorder = state.isCopied
+    ? "rgba(16, 185, 129, 0.45)"
+    : useDark
+      ? "rgba(255, 255, 255, 0.14)"
+      : "rgba(20, 20, 19, 0.12)";
+  const btnColor = state.isCopied ? "#10B981" : fg;
+
+  const pillCss: CSSProperties = {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "clamp(8px, 2.2cqmin, 28px)",
+    padding: "clamp(6px, 1.35cqmin, 18px) clamp(8px, 1.8cqmin, 24px)",
+    borderRadius: "1.6cqmin",
+    backgroundColor: bg,
+    color: fg,
+    border: `1px solid ${border}`,
+    boxShadow: "var(--kx-shadow-elevated)",
+    maxWidth: "min(84cqw, 100%)",
+    width: "fit-content",
+    margin: "0 auto",
+    ...enterCss,
+  };
+
+  return (
+    <div
+      data-component="CommandPill"
+      data-copied={state.isCopied ? "true" : "false"}
+      data-pill-theme={useDark ? "dark" : "light"}
+      style={pillCss}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "clamp(6px, 1.2cqmin, 16px)",
+          minWidth: 0,
+        }}
+      >
+        {node.prefix === "$" ? (
+          <Terminal
+            aria-hidden="true"
+            style={{
+              width: "clamp(14px, 2.5cqmin, 30px)",
+              height: "clamp(14px, 2.5cqmin, 30px)",
+              color: accent,
+              flexShrink: 0,
+            }}
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            style={{
+              fontFamily: "var(--kx-font-mono)",
+              fontSize: "clamp(12px, 2.6cqmin, 32px)",
+              fontWeight: 700,
+              color: accent,
+              flexShrink: 0,
+            }}
+          >
+            {node.prefix}
+          </span>
+        )}
+        <code
+          style={{
+            fontFamily: "var(--kx-font-mono)",
+            fontSize: "clamp(12px, 2.6cqmin, 32px)",
+            fontWeight: 500,
+            color: fg,
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            lineHeight: 1.25,
+          }}
+        >
+          {node.command}
+        </code>
+      </div>
+
+      <div
+        data-kintax-id={`${node.id}:copy`}
+        data-command-copy-button="true"
+        data-copied={state.isCopied ? "true" : "false"}
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: "0.7cqmin",
+          padding: "clamp(4px, 0.85cqmin, 12px) clamp(8px, 1.4cqmin, 18px)",
+          borderRadius: "1.05cqmin",
+          backgroundColor: btnBg,
+          border: `1px solid ${btnBorder}`,
+          color: btnColor,
+          fontFamily: "var(--kx-font-mono)",
+          fontSize: "clamp(11px, 2.6cqmin, 28px)",
+          fontWeight: 600,
+          lineHeight: 1.2,
+          whiteSpace: "nowrap",
+          flexShrink: 0,
+          transform: `scale(${state.buttonScale})`,
+          transformOrigin: "center center",
+        }}
+      >
+        {state.isCopied ? (
+          <Check
+            aria-hidden="true"
+            style={{
+              width: "clamp(12px, 2.2cqmin, 26px)",
+              height: "clamp(12px, 2.2cqmin, 26px)",
+              transform: `scale(${clamp(state.checkPop, 0.5, 1.15).toFixed(3)})`,
+            }}
+          />
+        ) : (
+          <Copy
+            aria-hidden="true"
+            style={{
+              width: "clamp(12px, 2.2cqmin, 26px)",
+              height: "clamp(12px, 2.2cqmin, 26px)",
+            }}
+          />
+        )}
+        <span>{state.isCopied ? node.copiedLabel : node.copyLabel}</span>
+      </div>
+    </div>
+  );
+};

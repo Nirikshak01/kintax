@@ -243,9 +243,9 @@ test("All library components compile cleanly and extract subtitles & videoClips"
     ]
   );
 
-  // Verify SUPPORTED_COMPONENTS registry length (30 semantic components)
-  assert.equal(SUPPORTED_COMPONENTS.length, 30);
-  assert.equal(Object.keys(kintaxLibrary.components).length, 30);
+  // Verify SUPPORTED_COMPONENTS registry length (40 semantic components)
+  assert.equal(SUPPORTED_COMPONENTS.length, 40);
+  assert.equal(Object.keys(kintaxLibrary.components).length, 40);
 });
 
 test("Circular references are caught safely without infinite recursion", () => {
@@ -261,7 +261,7 @@ test("Circular references are caught safely without infinite recursion", () => {
   assert.equal(tl.scenes.length, 1);
 });
 
-test("getOpenUISystemPrompt uses kintaxLibrary.prompt(), covers all 30 components, and passes Rule 5 on its canonical example", () => {
+test("getOpenUISystemPrompt uses kintaxLibrary.prompt(), covers all 40 components, and passes Rule 5 on its canonical example", () => {
   const prompt = getOpenUISystemPrompt("whoosh-fast, pop-ui, sub-slam");
 
   assert.ok(prompt.includes("whoosh-fast, pop-ui, sub-slam"));
@@ -462,15 +462,86 @@ test("Phase 2 precision layout primitives (Overlay, Pin, SafeZone) and Camera(fo
   assert.ok(s1.children.some((c) => c.kind === "Pin" && c.target === "heroCard" && c.edge === "bottom-right"));
   assert.ok(s1.children.some((c) => c.kind === "SafeZone" && c.justify === "center"));
 
-  // Missing Pin / Camera follow target emits warning
+  // Missing Pin / Callout / Camera follow target emits warning
   const missingTl = compileOpenUI(`
     root = Video("16:9", "editorial-light", [s1])
     s1 = Scene(3, [
       Camera("static", 0.5, { follow: "ghostId" }),
-      Pin("ghostId", "top", [Badge("Lost")])
+      Pin("ghostId", "top", [Badge("Lost")]),
+      Callout("ghostId", "Lost Callout")
     ])
   `);
   assert.ok(missingTl.warnings.some((w) => w.code === "PIN_TARGET_NOT_FOUND"));
+  assert.ok(missingTl.warnings.some((w) => w.code === "CALLOUT_TARGET_NOT_FOUND"));
   assert.ok(missingTl.warnings.some((w) => w.code === "CAMERA_FOLLOW_TARGET_NOT_FOUND"));
+});
+
+test("Phase 3 (v3.0) 10 universal components pass official @openuidev/lang-core Rule 5, compile cleanly, and emit AudioCue & validation warnings", () => {
+  const script = `
+    root = Video("16:9", "midnight-saas", [s1, s2])
+    s1 = Scene(4.0, [
+      bgMedia,
+      CenterStack([
+        heroIcon,
+        logos,
+        cmdPill,
+        richHeadline,
+        promptBox,
+        selBox,
+        depthTunnel
+      ]),
+      calloutNote,
+      cur,
+      cue1,
+      cue2
+    ], { padding: "none" })
+    bgMedia = MediaBg("asset://bg/studio-dark", { opacity: 0.35, blur: 4, tint: "rgba(10,12,20,0.4)", fit: "cover", kenBurns: "zoom-in" })
+    heroIcon = Icon("terminal", { size: 48, color: "#D97757", bg: "#1E293B", shape: "circle", anim: "pulse" })
+    logos = LogoRow([{ src: "/logos/claude.png", label: "Claude", rounded: true }, { src: "/logos/codex.svg", label: "Codex" }], { size: 44, gap: 24, style: "pill", stagger: 0.08 })
+    cmdPill = CommandPill("curl -fsSL https://kintax.studio/install.sh | sh", { copyLabel: "Copy", copiedLabel: "Copied!", copyAt: 2.2, prefix: "$", theme: "dark" })
+    richHeadline = RichText("**Build** *cinematic* {{videos}} ~~slowly~~ [fast]", { align: "center", size: "lg", wordStagger: 0.04 })
+    promptBox = PromptBox("Make a {{launch}} video @kintax", { submitAt: 2.4, chips: ["16:9", "60fps"], buttonLabel: "Generate" })
+    selBox = SelectionBox([Badge("LAYER 01", "accent")], { color: "#38BDF8", label: "Hero Frame", handles: true, showDimensions: true, dimensions: "1080 × 1920" })
+    depthTunnel = DepthStack(["LAYERS.", "KEYFRAMES.", "NO CODE."], { copies: 5, depth: 1.0, speed: 1.2, accentLast: true })
+    calloutNote = Callout("cmdPill", "Auto-targets :copy", { edge: "top-right", dx: 90, dy: -60, color: "#38BDF8" })
+    cur = CursorClick("cmdPill", 2.1, "Copied!", { from: "bottom-right" })
+    cue1 = AudioCue(0.4, "whoosh-tech", { volume: 0.7, duckGroup: "none" })
+    cue2 = AudioCue(1.8, "asset://sfx/pop-crisp", { volume: 0.85, duckGroup: "vo" })
+
+    s2 = Scene(2.5, [
+      MediaBg("https://example.com/demo.mp4", { trimStart: 1.5, kenBurns: "pan", muted: true }),
+      Icon("check-circle", { anim: "bounce" })
+    ])
+  `;
+
+  const { coreResult, program } = parseOpenUIWithCore(script);
+  assert.equal(isRule5Valid(coreResult), true);
+
+  const tl = compileAst(program);
+  assert.equal(tl.valid, true);
+  assert.equal(tl.errors.length, 0);
+  assert.equal(tl.warnings.length, 0);
+
+  // AudioCue metadata sorted deterministically by global timestamp
+  assert.deepEqual(
+    tl.audioCues.map((c) => ({ time: c.time, sfx: c.sfx, volume: c.volume, duckGroup: c.duckGroup })),
+    [
+      { time: 0.4, sfx: "whoosh-tech", volume: 0.7, duckGroup: "none" },
+      { time: 1.8, sfx: "asset://sfx/pop-crisp", volume: 0.85, duckGroup: "vo" },
+    ]
+  );
+
+  // Image assets extracted from MediaBg (image) + LogoRow items; video MediaBg extracted into videoClips
+  assert.ok(tl.imageAssets.some((a) => a.src === "asset://bg/studio-dark"));
+  assert.ok(tl.imageAssets.some((a) => a.src === "/logos/claude.png"));
+  assert.ok(tl.videoClips.some((v) => v.src === "https://example.com/demo.mp4" && v.trimStart === 1.5));
+
+  // Unknown Icon emits UNKNOWN_ICON warning without failing compilation
+  const unknownIconTl = compileOpenUI(`
+    root = Video("16:9", "editorial-light", [s1])
+    s1 = Scene(2, [Icon("definitely-not-a-lucide-icon")])
+  `);
+  assert.equal(unknownIconTl.valid, true);
+  assert.ok(unknownIconTl.warnings.some((w) => w.code === "UNKNOWN_ICON"));
 });
 

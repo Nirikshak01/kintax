@@ -90,7 +90,17 @@ export type ComponentTypeName =
   | "CompareSplit"
   | "Overlay"
   | "Pin"
-  | "SafeZone";
+  | "SafeZone"
+  | "Icon"
+  | "LogoRow"
+  | "CommandPill"
+  | "RichText"
+  | "PromptBox"
+  | "SelectionBox"
+  | "DepthStack"
+  | "Callout"
+  | "MediaBg"
+  | "AudioCue";
 
 export const SUPPORTED_COMPONENTS: readonly ComponentTypeName[] = [
   "Video",
@@ -123,6 +133,16 @@ export const SUPPORTED_COMPONENTS: readonly ComponentTypeName[] = [
   "Overlay",
   "Pin",
   "SafeZone",
+  "Icon",
+  "LogoRow",
+  "CommandPill",
+  "RichText",
+  "PromptBox",
+  "SelectionBox",
+  "DepthStack",
+  "Callout",
+  "MediaBg",
+  "AudioCue",
 ] as const;
 
 export const VALID_ASPECT_RATIOS: readonly AspectRatio[] = [
@@ -757,6 +777,126 @@ export interface SafeZoneNode extends BaseComponentProps {
   children: ComponentNode[];
 }
 
+export type IconShape = "none" | "circle" | "rounded" | "square" | "pill";
+export type IconAnim = "none" | "pulse" | "spin" | "bounce" | "float";
+
+export interface IconNode extends BaseComponentProps {
+  kind: "Icon";
+  name: string;
+  size?: number;
+  color?: string;
+  strokeWidth: number;
+  bg?: string;
+  shape: IconShape;
+  anim: IconAnim;
+}
+
+export interface LogoRowItem {
+  src: string;
+  label?: string;
+  rounded?: boolean;
+  assetId?: string;
+}
+
+export interface LogoRowNode extends BaseComponentProps {
+  kind: "LogoRow";
+  items: LogoRowItem[];
+  size: number;
+  gap: number;
+  rowStyle: "raw" | "monochrome" | "pill";
+  stagger: number;
+}
+
+export interface CommandPillNode extends BaseComponentProps {
+  kind: "CommandPill";
+  command: string;
+  copyLabel: string;
+  copiedLabel: string;
+  copyAt?: number;
+  prefix: string;
+  pillTheme: "dark" | "light" | "auto";
+}
+
+export interface RichTextNode extends BaseComponentProps {
+  kind: "RichText";
+  text: string;
+  align: "left" | "center" | "right";
+  size: "sm" | "md" | "lg" | "xl" | number;
+  wordStagger: number;
+  color?: string;
+}
+
+export interface PromptBoxNode extends BaseComponentProps {
+  kind: "PromptBox";
+  text: string;
+  submitAt?: number;
+  typingSpeed: number;
+  placeholder?: string;
+  chips: string[];
+  buttonLabel?: string;
+  boxTheme: "dark" | "light" | "auto";
+}
+
+export interface SelectionBoxNode extends BaseComponentProps {
+  kind: "SelectionBox";
+  color?: string;
+  label?: string;
+  handles: boolean;
+  dimensions?: string;
+  showDimensions: boolean;
+  padding: SpacingToken;
+  children: ComponentNode[];
+}
+
+export interface DepthStackNode extends BaseComponentProps {
+  kind: "DepthStack";
+  lines: string[];
+  copies: number;
+  depth: number;
+  speed: number;
+  accentLast: boolean;
+  color?: string;
+  align: "left" | "center" | "right";
+}
+
+export type CalloutEdge =
+  | "top-right"
+  | "top-left"
+  | "bottom-right"
+  | "bottom-left";
+
+export interface CalloutNode extends BaseComponentProps {
+  kind: "Callout";
+  target: string;
+  label: string;
+  edge: CalloutEdge;
+  dx: number;
+  dy: number;
+  color?: string;
+}
+
+export interface MediaBgNode extends BaseComponentProps {
+  kind: "MediaBg";
+  src: string;
+  assetId?: string;
+  opacity: number;
+  blur: number;
+  tint?: string;
+  fit: "cover" | "contain";
+  kenBurns: "none" | "zoom-in" | "zoom-out" | "pan";
+  trimStart: number;
+  muted: boolean;
+  isVideo: boolean;
+}
+
+export interface AudioCueNode extends BaseComponentProps {
+  kind: "AudioCue";
+  at: number;
+  sfx: string;
+  volume?: number;
+  duckGroup: "none" | "vo";
+}
+
 export type ComponentNode =
   | CameraNode
   | BackdropNode
@@ -785,7 +925,17 @@ export type ComponentNode =
   | CompareSplitNode
   | OverlayNode
   | PinNode
-  | SafeZoneNode;
+  | SafeZoneNode
+  | IconNode
+  | LogoRowNode
+  | CommandPillNode
+  | RichTextNode
+  | PromptBoxNode
+  | SelectionBoxNode
+  | DepthStackNode
+  | CalloutNode
+  | MediaBgNode
+  | AudioCueNode;
 
 /* ============================================================================
  * Compiled Timeline Output (Consumed by Player, Renderer, Audio & Exporter)
@@ -822,6 +972,7 @@ export interface AudioCue {
   time: number;
   sfx: string;
   volume?: number;
+  duckGroup?: "none" | "vo";
   sceneId?: string;
   source?: string;
 }

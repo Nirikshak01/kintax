@@ -128,6 +128,13 @@ export const TimelineTrackItemSchema = z.object({
 });
 tagSchemaId(TimelineTrackItemSchema, "TimelineTrackItem");
 
+export const LogoRowItemSchema = z.object({
+  src: z.string(),
+  label: z.string().optional(),
+  rounded: z.boolean().optional(),
+});
+tagSchemaId(LogoRowItemSchema, "LogoRowItem");
+
 const baseAnimOptFields = {
   delay: z.number().optional(),
   duration: z.number().optional(),
@@ -546,6 +553,177 @@ export const ChatBubbleDef = defineComponent({
   component: () => null,
 });
 
+export const IconDef = defineComponent({
+  name: "Icon",
+  description: "Crisp Lucide vector icon by name with optional container and motion.",
+  props: z.object({
+    name: z.string(),
+    opts: z
+      .object({
+        size: z.number().optional(),
+        color: z.string().optional(),
+        strokeWidth: z.number().optional(),
+        bg: z.string().optional(),
+        shape: z.enum(["none", "circle", "rounded", "square", "pill"]).optional(),
+        anim: z.enum(["none", "pulse", "spin", "bounce", "float"]).optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const LogoRowDef = defineComponent({
+  name: "LogoRow",
+  description: "Compact wrap-grid or strip of raw logos/icons without card bloat.",
+  props: z.object({
+    items: z.array(z.union([z.string(), LogoRowItemSchema])),
+    opts: z
+      .object({
+        size: z.number().optional(),
+        gap: z.number().optional(),
+        style: z.enum(["raw", "monochrome", "pill"]).optional(),
+        stagger: z.number().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const CommandPillDef = defineComponent({
+  name: "CommandPill",
+  description: "Hero CLI/promo pill with targetable copy button and copyAt state swap.",
+  props: z.object({
+    command: z.string(),
+    opts: z
+      .object({
+        copyLabel: z.string().optional(),
+        copiedLabel: z.string().optional(),
+        copyAt: z.number().optional(),
+        prefix: z.string().optional(),
+        theme: z.enum(["dark", "light", "auto"]).optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const RichTextDef = defineComponent({
+  name: "RichText",
+  description: "Inline kinetic text supporting **bold**, *italic-serif*, {{highlight}}, ~~strike~~, [box].",
+  props: z.object({
+    text: z.string(),
+    opts: z
+      .object({
+        align: z.enum(["left", "center", "right"]).optional(),
+        size: z.union([z.enum(["sm", "md", "lg", "xl"]), z.number()]).optional(),
+        wordStagger: z.number().optional(),
+        color: z.string().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const PromptBoxDef = defineComponent({
+  name: "PromptBox",
+  description: "AI prompt input box with typewriter, chips, caret, and submitAt press.",
+  props: z.object({
+    text: z.string(),
+    opts: z
+      .object({
+        submitAt: z.number().optional(),
+        typingSpeed: z.number().optional(),
+        placeholder: z.string().optional(),
+        chips: z.array(z.string()).optional(),
+        buttonLabel: z.string().optional(),
+        theme: z.enum(["dark", "light", "auto"]).optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const DepthStackDef = defineComponent({
+  name: "DepthStack",
+  description: "3D perspective Z-depth repeating typography tunnel driven by f(t).",
+  props: z.object({
+    lines: z.array(z.string()),
+    opts: z
+      .object({
+        copies: z.number().optional(),
+        depth: z.number().optional(),
+        speed: z.number().optional(),
+        accentLast: z.boolean().optional(),
+        color: z.string().optional(),
+        align: z.enum(["left", "center", "right"]).optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const CalloutDef = defineComponent({
+  name: "Callout",
+  description: "Animated SVG leader line, dot, and label pill anchored to a sibling statementId.",
+  props: z.object({
+    target: z.string(),
+    label: z.string(),
+    opts: z
+      .object({
+        edge: z.enum(["top-right", "top-left", "bottom-right", "bottom-left"]).optional(),
+        dx: z.number().optional(),
+        dy: z.number().optional(),
+        color: z.string().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const MediaBgDef = defineComponent({
+  name: "MediaBg",
+  description: "Non-flow full-bleed background image or video with blur, tint, and Ken Burns.",
+  props: z.object({
+    src: z.string(),
+    opts: z
+      .object({
+        opacity: z.number().optional(),
+        blur: z.number().optional(),
+        tint: z.string().optional(),
+        fit: z.enum(["cover", "contain"]).optional(),
+        kenBurns: z.enum(["none", "zoom-in", "zoom-out", "pan"]).optional(),
+        trimStart: z.number().optional(),
+        muted: z.boolean().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const AudioCueDef = defineComponent({
+  name: "AudioCue",
+  description: "Invisible timeline SFX trigger at seconds offset for native audio mixing.",
+  props: z.object({
+    at: z.number(),
+    sfx: z.string(),
+    opts: z
+      .object({
+        volume: z.number().optional(),
+        duckGroup: z.enum(["none", "vo"]).optional(),
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
 /* ============================================================================
  * 2. Layout & Wrapper Components (Recursive Content Child Union)
  * ========================================================================== */
@@ -577,9 +755,38 @@ export const ContentChildSchema: z.ZodTypeAny = z.lazy(() =>
     OverlayDef.ref,
     PinDef.ref,
     SafeZoneDef.ref,
+    IconDef.ref,
+    LogoRowDef.ref,
+    CommandPillDef.ref,
+    RichTextDef.ref,
+    PromptBoxDef.ref,
+    SelectionBoxDef.ref,
+    DepthStackDef.ref,
+    CalloutDef.ref,
+    AudioCueDef.ref,
   ])
 );
 tagSchemaId(ContentChildSchema, "ContentNode");
+
+export const SelectionBoxDef = defineComponent({
+  name: "SelectionBox",
+  description: "Design-tool bounding box with 4 corner handles and optional label/dimensions.",
+  props: z.object({
+    children: z.array(ContentChildSchema),
+    opts: z
+      .object({
+        color: z.string().optional(),
+        label: z.string().optional(),
+        handles: z.boolean().optional(),
+        dimensions: z.string().optional(),
+        showDimensions: z.boolean().optional(),
+        padding: SpacingTokenSchema.optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
 
 export const SketchAnnotateDef = defineComponent({
   name: "SketchAnnotate",
@@ -830,6 +1037,16 @@ export const SceneChildSchema: z.ZodTypeAny = z.lazy(() =>
     OverlayDef.ref,
     PinDef.ref,
     SafeZoneDef.ref,
+    IconDef.ref,
+    LogoRowDef.ref,
+    CommandPillDef.ref,
+    RichTextDef.ref,
+    PromptBoxDef.ref,
+    SelectionBoxDef.ref,
+    DepthStackDef.ref,
+    CalloutDef.ref,
+    MediaBgDef.ref,
+    AudioCueDef.ref,
   ])
 );
 tagSchemaId(SceneChildSchema, "SceneChild");
@@ -894,7 +1111,7 @@ const COMPONENT_GROUPS: ComponentGroup[] = [
   },
   {
     name: "Optics & Atmosphere",
-    components: ["Camera", "Backdrop", "GlowOrb"],
+    components: ["Camera", "Backdrop", "GlowOrb", "MediaBg", "AudioCue"],
     notes: [
       `BackdropVariant: solid | grid | swiss-grid | dots | dot-grid | gradient | halftone | noise | paper-grain | aurora | mesh-glow | radial-spot | scanlines | paper | image | perspective-grid | bokeh-particles | spotlight-sweep | flash-strobe`,
     ],
@@ -912,13 +1129,17 @@ const COMPONENT_GROUPS: ComponentGroup[] = [
       "SafeZone",
       "DeviceFrame",
       "SketchAnnotate",
+      "SelectionBox",
     ],
   },
   {
     name: "Typography & Data",
     components: [
       "KineticText",
+      "RichText",
+      "DepthStack",
       "Badge",
+      "Icon",
       "Ticker",
       "MetricCounter",
       "Chart",
@@ -934,6 +1155,10 @@ const COMPONENT_GROUPS: ComponentGroup[] = [
     components: [
       "MediaCutout",
       "VideoClip",
+      "LogoRow",
+      "CommandPill",
+      "PromptBox",
+      "Callout",
       "CursorClick",
       "NodeFlow",
       "TimelineUI",
@@ -943,6 +1168,7 @@ const COMPONENT_GROUPS: ComponentGroup[] = [
     ],
     notes: [
       `SemanticPoint: ${VALID_SEMANTIC_POINTS.join(" | ")}`,
+      `LogoRowItem: { src, label?, rounded? }`,
       `NodeFlowItem: { id?, label, sublabel?, icon?, tone? }`,
       `TimelineTrackItem: { label, start?, end?, color?, keyframes? }`,
     ],
@@ -971,8 +1197,18 @@ export const kintaxLibrary: Library = createLibrary({
     VectorStageDef,
     AudioWaveDef,
     ChatBubbleDef,
+    IconDef,
+    LogoRowDef,
+    CommandPillDef,
+    RichTextDef,
+    PromptBoxDef,
+    DepthStackDef,
+    CalloutDef,
+    MediaBgDef,
+    AudioCueDef,
     // Layouts & Wrappers
     SketchAnnotateDef,
+    SelectionBoxDef,
     DeviceFrameDef,
     CenterStackDef,
     BentoGridDef,
@@ -989,7 +1225,7 @@ export const kintaxLibrary: Library = createLibrary({
   componentGroups: COMPONENT_GROUPS,
 });
 
-// Sanity assertion that library matches all 27 SUPPORTED_COMPONENTS
+// Sanity assertion that library matches all SUPPORTED_COMPONENTS
 for (const name of SUPPORTED_COMPONENTS) {
   if (!kintaxLibrary.components[name]) {
     throw new Error(`kintaxLibrary missing component: ${name}`);
