@@ -11,6 +11,7 @@ import (
 
 	"github.com/Nirikshak01/kintax/internal/assets"
 	"github.com/Nirikshak01/kintax/internal/server"
+	"github.com/Nirikshak01/kintax/internal/voice"
 )
 
 // Engine orchestrates the embedded HTTP server, asset manager, persistent headless
@@ -293,28 +294,45 @@ type RenderOptions struct {
 	Aspect        string
 	FPS           int
 	VoiceoverPath string
+	FitPolicy     string
+	Scene         string
+	Range         string
+	Draft         bool
+	Scale         float64
+	CacheDir      string
+	Resume        bool
+	Progress      bool
 	AssetDir      string
 	AssetMap      map[string]string
 	CleanCache    bool
 	OnProgress    func(frame, total int)
+	OnProgressEvt func(ev RenderProgressEvent)
 }
 
 // RenderResult summarizes a completed zero-disk MP4 encode.
 type RenderResult struct {
-	OutputPath     string               `json:"outputPath"`
-	Duration       float64              `json:"duration"`
-	TotalFrames    int                  `json:"totalFrames"`
-	FPS            int                  `json:"fps"`
-	Width          int                  `json:"width"`
-	Height         int                  `json:"height"`
-	Aspect         string               `json:"aspect"`
-	Theme          string               `json:"theme"`
-	AudioCuesMixed int                  `json:"audioCuesMixed"`
-	BGMResolved    string               `json:"bgmResolved,omitempty"`
-	RenderTimeMs   int64                `json:"renderTimeMs"`
-	OutputBytes    int64                `json:"outputBytes"`
-	BrowserPath    string               `json:"browserPath"`
-	Warnings       []CompilerDiagnostic `json:"warnings,omitempty"`
+	OutputPath      string               `json:"outputPath"`
+	Duration        float64              `json:"duration"`
+	TotalFrames     int                  `json:"totalFrames"`
+	FPS             int                  `json:"fps"`
+	Width           int                  `json:"width"`
+	Height          int                  `json:"height"`
+	Aspect          string               `json:"aspect"`
+	Theme           string               `json:"theme"`
+	FitPolicy       string               `json:"fitPolicy,omitempty"`
+	AudioFitWarning string               `json:"audioFitWarning,omitempty"`
+	Scale           float64              `json:"scale,omitempty"`
+	Draft           bool                 `json:"draft,omitempty"`
+	RangeStartSec   float64              `json:"rangeStartSec,omitempty"`
+	RangeEndSec     float64              `json:"rangeEndSec,omitempty"`
+	CachedScenes    int                  `json:"cachedScenes,omitempty"`
+	RenderedScenes  int                  `json:"renderedScenes,omitempty"`
+	AudioCuesMixed  int                  `json:"audioCuesMixed"`
+	BGMResolved     string               `json:"bgmResolved,omitempty"`
+	RenderTimeMs    int64                `json:"renderTimeMs"`
+	OutputBytes     int64                `json:"outputBytes"`
+	BrowserPath     string               `json:"browserPath"`
+	Warnings        []CompilerDiagnostic `json:"warnings,omitempty"`
 }
 
 // Render executes the zero-disk Chromium CDP -> FFmpeg pipe render.
@@ -324,6 +342,26 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 	if opts.OutputPath == "" {
 		return nil, fmt.Errorf("output path is required")
 	}
+	policy, err := ParseFitPolicy(opts.FitPolicy)
+	if err != nil {
+		return nil, err
+	}
+	effScale := opts.Scale
+	if effScale < 0 || effScale > 2.0 {
+		return nil, fmt.Errorf("invalid scale %.2f (must be in (0, 2.0])", effScale)
+	}
+	if opts.Draft && effScale == 0 {
+		effScale = 0.5
+	}
+	if effScale == 0 {
+		effScale = 1.0
+	}
+
+	reqFPS := opts.FPS
+	if opts.Draft && reqFPS <= 0 {
+		reqFPS = 15
+	}
+
 	if err := os.MkdirAll(filepath.Dir(opts.OutputPath), 0o755); err != nil {
 		return nil, fmt.Errorf("create output directory: %w", err)
 	}
@@ -347,7 +385,7 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 		return nil, err
 	}
 
-	ov := LoadOverrides{Aspect: opts.Aspect, FPS: opts.FPS}
+	ov := LoadOverrides{Aspect: opts.Aspect, FPS: reqFPS}
 
 	// 1. Pre-resolve pass
 	preRes, err := b.Load(opts.OuiSource, opts.AssetMap, ov)
@@ -376,12 +414,45 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 		return nil, fmt.Errorf("OpenUI compile failed (%s): %s", res.Errors[0].Code, res.Errors[0].Message)
 	}
 
-	// 4. Resolve audio (BGM + SFX cues + optional voiceover)
+	// 3b. Duration fit policy vs optional voiceover
+	var voDur float64
+	if strings.TrimSpace(opts.VoiceoverPath) != "" {
+		if _, statErr := os.Stat(opts.VoiceoverPath); statErr != nil {
+			return nil, fmt.Errorf("voiceover file %q: %w", opts.VoiceoverPath, statErr)
+		}
+		if d, probeErr := voice.ProbeDuration(opts.VoiceoverPath); probeErr == nil && d > 0 {
+			voDur = d
+		}
+	}
+	targetDur, fitWarn, err := ResolveFitPolicyDuration(res.Duration, voDur, policy)
+	if err != nil {
+		return nil, err
+	}
+	if fitWarn != "" {
+		res.Warnings = append(res.Warnings, CompilerDiagnostic{
+			Severity: "warning",
+			Code:     "AUDIO_DURATION_MISMATCH",
+			Message:  fitWarn,
+		})
+		fmt.Fprintf(os.Stderr, "warning: %s\n", fitWarn)
+	}
+
+	// 3c. Resolve window (--scene / --range / full)
+	winStart, winEnd, err := ResolveRenderWindow(res.Scenes, targetDur, opts.Scene, opts.Range)
+	if err != nil {
+		return nil, err
+	}
+	winDur := math.Max(0.05, winEnd-winStart)
+
+	// 4. Resolve audio (BGM + AudioCues + component SFX + optional voiceover)
+	windowCues := FilterAudioCuesForWindow(res.AudioCues, winStart, winEnd)
 	audioSpec := AudioMixSpec{
-		DurationSec:     res.Duration,
-		BGMVolume:       res.BGMVolume,
-		VoiceoverPath:   opts.VoiceoverPath,
-		VoiceoverVolume: 1.0,
+		DurationSec:        winDur,
+		BGMVolume:          res.BGMVolume,
+		VoiceoverPath:      opts.VoiceoverPath,
+		VoiceoverVolume:    1.0,
+		AudioTrimOffsetSec: winStart,
+		FitPolicy:          policy,
 	}
 
 	if res.BGM != "" {
@@ -390,9 +461,12 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 		}
 	}
 
-	for _, cue := range res.AudioCues {
+	for _, cue := range windowCues {
 		sfxPath, err := e.assets.ResolveAudio(cue.SFX)
 		if err != nil || sfxPath == "" {
+			if strings.HasPrefix(strings.TrimSpace(cue.SFX), assets.AssetURIPrefix) {
+				return nil, fmt.Errorf("missing external audio cue asset %q: %v", cue.SFX, err)
+			}
 			// Fallback procedural DSP WAV inside jobTmpDir if cache/download failed
 			recipe := assets.FallbackDSPIDForQuery(cue.SFX)
 			tmpWav := filepath.Join(jobTmpDir, fmt.Sprintf("%s_%d.wav", recipe, len(audioSpec.Cues)))
@@ -402,9 +476,10 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 		}
 		if sfxPath != "" {
 			audioSpec.Cues = append(audioSpec.Cues, ResolvedAudioCue{
-				Time:     cue.Time,
-				FilePath: sfxPath,
-				Volume:   cue.Volume,
+				Time:      cue.Time,
+				FilePath:  sfxPath,
+				Volume:    cue.Volume,
+				DuckGroup: cue.DuckGroup,
 			})
 		}
 	}
@@ -413,39 +488,147 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 	if fps <= 0 {
 		fps = 30
 	}
-	totalFrames := int(math.Ceil(res.Duration * float64(fps)))
-	if totalFrames < 1 {
-		totalFrames = 1
-	}
 
-	// 5. Spawn single-pass FFmpeg encoder reading MJPEG from stdin (pipe:0)
-	pipe, err := StartFFmpegPipe(fps, opts.OutputPath, audioSpec)
-	if err != nil {
-		return nil, err
-	}
-
-	for i := 0; i < totalFrames; i++ {
-		t := float64(i) / float64(fps)
-		if _, err := b.Seek(t); err != nil {
-			pipe.Abort()
-			return nil, fmt.Errorf("frame %d/%d: %w", i+1, totalFrames, err)
-		}
-		jpegBytes, err := b.CaptureJPEG(92)
-		if err != nil {
-			pipe.Abort()
-			return nil, fmt.Errorf("frame %d/%d: %w", i+1, totalFrames, err)
-		}
-		if err := pipe.WriteFrame(jpegBytes); err != nil {
-			pipe.Abort()
-			return nil, fmt.Errorf("frame %d/%d: %w", i+1, totalFrames, err)
-		}
+	emitProgress := func(frame, total int, sceneID string) {
 		if opts.OnProgress != nil {
-			opts.OnProgress(i+1, totalFrames)
+			opts.OnProgress(frame, total)
+		}
+		if opts.OnProgressEvt != nil {
+			elapsed := time.Since(start).Seconds()
+			eta := 0.0
+			if frame > 0 && total > frame {
+				eta = math.Round(((elapsed/float64(frame))*float64(total-frame))*100) / 100
+			}
+			opts.OnProgressEvt(RenderProgressEvent{
+				Event:  "progress",
+				Frame:  frame,
+				Total:  total,
+				Scene:  sceneID,
+				EtaSec: eta,
+			})
 		}
 	}
 
-	if err := pipe.Finish(); err != nil {
-		return nil, err
+	useSceneCache := (strings.TrimSpace(opts.CacheDir) != "" || opts.Resume) &&
+		strings.TrimSpace(opts.Scene) == "" &&
+		strings.TrimSpace(opts.Range) == "" &&
+		len(res.Scenes) > 0
+
+	var totalFrames int
+	var cachedScenes int
+	var renderedScenes int
+
+	if useSceneCache {
+		cacheDir := strings.TrimSpace(opts.CacheDir)
+		if cacheDir == "" {
+			cacheDir = filepath.Join(".kintax", "cache", "render")
+		}
+		if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+			return nil, fmt.Errorf("create scene cache dir %q: %w", cacheDir, err)
+		}
+
+		assetHashes := make(map[string]string)
+		if e.assets != nil && e.assets.Registry != nil {
+			if entries, listErr := e.assets.Registry.List(); listErr == nil {
+				for _, ent := range entries {
+					assetHashes[ent.ID] = ent.SHA256
+				}
+			}
+		}
+
+		segments := PartitionSceneSegments(res.Scenes, targetDur, fps)
+		for _, seg := range segments {
+			totalFrames += seg.FrameCount
+		}
+
+		chunkPaths := make([]string, 0, len(segments))
+		framesDone := 0
+
+		for _, seg := range segments {
+			key := ComputeSceneCacheKey(seg, res.Aspect, fps, effScale, assetHashes)
+			chunkPath := filepath.Join(cacheDir, fmt.Sprintf("scene_%02d_%s_%s.mp4", seg.Index+1, seg.SceneID, key))
+			if info, statErr := os.Stat(chunkPath); statErr == nil && info.Size() > 0 {
+				cachedScenes++
+				chunkPaths = append(chunkPaths, chunkPath)
+				framesDone += seg.FrameCount
+				emitProgress(framesDone, totalFrames, seg.SceneID)
+				continue
+			}
+
+			tmpChunk := chunkPath + ".tmp.mp4"
+			pipe, err := StartFFmpegPipeWithScale(fps, tmpChunk, AudioMixSpec{}, effScale)
+			if err != nil {
+				return nil, err
+			}
+			for f := 0; f < seg.FrameCount; f++ {
+				t := float64(seg.StartFrame+f) / float64(fps)
+				if _, err := b.Seek(t); err != nil {
+					pipe.Abort()
+					_ = os.Remove(tmpChunk)
+					return nil, fmt.Errorf("scene %s frame %d: %w", seg.SceneID, f+1, err)
+				}
+				jpegBytes, err := b.CaptureJPEG(92)
+				if err != nil {
+					pipe.Abort()
+					_ = os.Remove(tmpChunk)
+					return nil, fmt.Errorf("scene %s frame %d: %w", seg.SceneID, f+1, err)
+				}
+				if err := pipe.WriteFrame(jpegBytes); err != nil {
+					pipe.Abort()
+					_ = os.Remove(tmpChunk)
+					return nil, fmt.Errorf("scene %s frame %d: %w", seg.SceneID, f+1, err)
+				}
+				framesDone++
+				emitProgress(framesDone, totalFrames, seg.SceneID)
+			}
+			if err := pipe.Finish(); err != nil {
+				_ = os.Remove(tmpChunk)
+				return nil, err
+			}
+			if err := os.Rename(tmpChunk, chunkPath); err != nil {
+				_ = os.Remove(tmpChunk)
+				return nil, fmt.Errorf("commit cached chunk %q: %w", chunkPath, err)
+			}
+			renderedScenes++
+			chunkPaths = append(chunkPaths, chunkPath)
+		}
+
+		if err := ConcatCachedChunksWithAudio(chunkPaths, opts.OutputPath, audioSpec); err != nil {
+			return nil, err
+		}
+	} else {
+		startFrame, frameCount, timestamps := ComputeFrameWindow(winStart, winEnd, fps)
+		_ = startFrame
+		totalFrames = frameCount
+		renderedScenes = len(res.Scenes)
+
+		// 5. Spawn single-pass FFmpeg encoder reading MJPEG from stdin (pipe:0)
+		pipe, err := StartFFmpegPipeWithScale(fps, opts.OutputPath, audioSpec, effScale)
+		if err != nil {
+			return nil, err
+		}
+
+		for i, t := range timestamps {
+			if _, err := b.Seek(t); err != nil {
+				pipe.Abort()
+				return nil, fmt.Errorf("frame %d/%d: %w", i+1, totalFrames, err)
+			}
+			jpegBytes, err := b.CaptureJPEG(92)
+			if err != nil {
+				pipe.Abort()
+				return nil, fmt.Errorf("frame %d/%d: %w", i+1, totalFrames, err)
+			}
+			if err := pipe.WriteFrame(jpegBytes); err != nil {
+				pipe.Abort()
+				return nil, fmt.Errorf("frame %d/%d: %w", i+1, totalFrames, err)
+			}
+			sceneID, _, _ := FindSceneAtTime(res.Scenes, t)
+			emitProgress(i+1, totalFrames, sceneID)
+		}
+
+		if err := pipe.Finish(); err != nil {
+			return nil, err
+		}
 	}
 
 	var outBytes int64
@@ -457,21 +640,32 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 		_, _ = e.assets.CacheClean()
 	}
 
+	outW := evenScaledDim(res.Width, effScale)
+	outH := evenScaledDim(res.Height, effScale)
+
 	return &RenderResult{
-		OutputPath:     opts.OutputPath,
-		Duration:       res.Duration,
-		TotalFrames:    totalFrames,
-		FPS:            fps,
-		Width:          res.Width,
-		Height:         res.Height,
-		Aspect:         res.Aspect,
-		Theme:          res.Theme,
-		AudioCuesMixed: len(audioSpec.Cues),
-		BGMResolved:    audioSpec.BGMPath,
-		RenderTimeMs:   time.Since(start).Milliseconds(),
-		OutputBytes:    outBytes,
-		BrowserPath:    b.ExecPath(),
-		Warnings:       res.Warnings,
+		OutputPath:      opts.OutputPath,
+		Duration:        math.Round(winDur*1000) / 1000,
+		TotalFrames:     totalFrames,
+		FPS:             fps,
+		Width:           outW,
+		Height:          outH,
+		Aspect:          res.Aspect,
+		Theme:           res.Theme,
+		FitPolicy:       string(policy),
+		AudioFitWarning: fitWarn,
+		Scale:           effScale,
+		Draft:           opts.Draft,
+		RangeStartSec:   math.Round(winStart*1000) / 1000,
+		RangeEndSec:     math.Round(winEnd*1000) / 1000,
+		CachedScenes:    cachedScenes,
+		RenderedScenes:  renderedScenes,
+		AudioCuesMixed:  len(audioSpec.Cues),
+		BGMResolved:     audioSpec.BGMPath,
+		RenderTimeMs:    time.Since(start).Milliseconds(),
+		OutputBytes:     outBytes,
+		BrowserPath:     b.ExecPath(),
+		Warnings:        res.Warnings,
 	}, nil
 }
 

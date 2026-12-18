@@ -15,6 +15,7 @@ import (
 	"github.com/Nirikshak01/kintax/internal/assets"
 	embedassets "github.com/Nirikshak01/kintax/internal/embed"
 	"github.com/Nirikshak01/kintax/internal/render"
+	"github.com/Nirikshak01/kintax/internal/tts"
 	"github.com/Nirikshak01/kintax/internal/voice"
 )
 
@@ -476,6 +477,13 @@ func (s *Server) callTool(name string, rawArgs json.RawMessage) toolCallResult {
 			Aspect        string            `json:"aspect"`
 			FPS           int               `json:"fps"`
 			VoiceoverPath string            `json:"voiceover_path"`
+			FitPolicy     string            `json:"fitPolicy"`
+			Scene         string            `json:"scene"`
+			Range         string            `json:"range"`
+			Draft         bool              `json:"draft"`
+			Scale         float64           `json:"scale"`
+			Cache         string            `json:"cache"`
+			Resume        bool              `json:"resume"`
 			CleanCache    bool              `json:"clean_cache"`
 			AssetDir      string            `json:"assetDir"`
 			AssetMap      map[string]string `json:"assetMap"`
@@ -501,6 +509,13 @@ func (s *Server) callTool(name string, rawArgs json.RawMessage) toolCallResult {
 			Aspect:        args.Aspect,
 			FPS:           args.FPS,
 			VoiceoverPath: args.VoiceoverPath,
+			FitPolicy:     args.FitPolicy,
+			Scene:         args.Scene,
+			Range:         args.Range,
+			Draft:         args.Draft,
+			Scale:         args.Scale,
+			CacheDir:      args.Cache,
+			Resume:        args.Resume,
 			AssetDir:      args.AssetDir,
 			AssetMap:      args.AssetMap,
 			CleanCache:    args.CleanCache,
@@ -509,19 +524,87 @@ func (s *Server) callTool(name string, rawArgs json.RawMessage) toolCallResult {
 			return errResult(err)
 		}
 		summary, _ := json.MarshalIndent(map[string]any{
-			"outputPath":     res.OutputPath,
-			"sizeMB":         float64(res.OutputBytes) / (1024.0 * 1024.0),
-			"duration":       res.Duration,
-			"totalFrames":    res.TotalFrames,
-			"width":          res.Width,
-			"height":         res.Height,
-			"fps":            res.FPS,
-			"audioCuesMixed": res.AudioCuesMixed,
-			"bgmResolved":    res.BGMResolved,
-			"renderTimeMs":   res.RenderTimeMs,
+			"outputPath":      res.OutputPath,
+			"sizeMB":          float64(res.OutputBytes) / (1024.0 * 1024.0),
+			"duration":        res.Duration,
+			"totalFrames":     res.TotalFrames,
+			"width":           res.Width,
+			"height":          res.Height,
+			"fps":             res.FPS,
+			"fitPolicy":       res.FitPolicy,
+			"audioFitWarning": res.AudioFitWarning,
+			"cachedScenes":    res.CachedScenes,
+			"renderedScenes":  res.RenderedScenes,
+			"audioCuesMixed":  res.AudioCuesMixed,
+			"bgmResolved":     res.BGMResolved,
+			"renderTimeMs":    res.RenderTimeMs,
 		}, "", "  ")
 		return toolCallResult{
 			Content: []contentBlock{{Type: "text", Text: string(summary)}},
+		}
+
+	case "kintax_audio_meter":
+		var args struct {
+			File          string `json:"file"`
+			FilePath      string `json:"filePath"`
+			KintaxVersion string `json:"kintax_version"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errResult(err)
+		}
+		if err := render.CheckMinVersion(serverVersion, args.KintaxVersion); err != nil {
+			return errResult(err)
+		}
+		target := firstNonEmpty(args.File, args.FilePath)
+		if target == "" {
+			return errResult(fmt.Errorf("file or filePath is required"))
+		}
+		res, err := render.MeterMediaFile(target)
+		if err != nil {
+			return errResult(err)
+		}
+		b, _ := json.MarshalIndent(res, "", "  ")
+		return toolCallResult{
+			Content: []contentBlock{{Type: "text", Text: string(b)}},
+		}
+
+	case "kintax_tts":
+		var args struct {
+			Provider      string `json:"provider"`
+			Voice         string `json:"voice"`
+			Text          string `json:"text"`
+			ScriptPath    string `json:"scriptPath"`
+			OutPath       string `json:"outPath"`
+			WordsOutPath  string `json:"wordsOutPath"`
+			KintaxVersion string `json:"kintax_version"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errResult(err)
+		}
+		if err := render.CheckMinVersion(serverVersion, args.KintaxVersion); err != nil {
+			return errResult(err)
+		}
+		txt := strings.TrimSpace(args.Text)
+		if txt == "" && strings.TrimSpace(args.ScriptPath) != "" {
+			b, err := os.ReadFile(args.ScriptPath)
+			if err != nil {
+				return errResult(fmt.Errorf("read script %q: %w", args.ScriptPath, err))
+			}
+			txt = string(b)
+		}
+		res, err := tts.Synthesize(tts.Request{
+			Provider:     args.Provider,
+			Voice:        args.Voice,
+			Text:         txt,
+			OutPath:      args.OutPath,
+			WordsOutPath: args.WordsOutPath,
+		})
+		if err != nil {
+			return errResult(err)
+		}
+		b, _ := json.MarshalIndent(res, "", "  ")
+		return toolCallResult{
+			Content: []contentBlock{{Type: "text", Text: string(b)}},
 		}
 
 	case "kintax_still_at":
@@ -822,7 +905,7 @@ func toolDefinitions() []map[string]any {
 		},
 		{
 			"name":        "kintax_render",
-			"description": "Renders an OpenUI Lang v2 script to a 1080p MP4 via zero-disk Chromium CDP -> FFmpeg pipe with mixed SFX, BGM, and optional voiceover.",
+			"description": "Renders an OpenUI Lang v2 script to MP4 via zero-disk Chromium CDP -> FFmpeg pipe with mixed SFX/AudioCues, BGM, voiceover fit policies, partial windows, draft mode, and scene chunk caching.",
 			"inputSchema": map[string]any{
 				"type":     "object",
 				"required": []string{"outputPath"},
@@ -833,9 +916,44 @@ func toolDefinitions() []map[string]any {
 					"aspect":         map[string]any{"type": "string", "enum": []string{"16:9", "9:16", "1:1"}},
 					"fps":            map[string]any{"type": "integer"},
 					"voiceover_path": map[string]any{"type": "string"},
+					"fitPolicy":      map[string]any{"type": "string", "enum": []string{"pad-audio", "pad-video", "trim", "strict"}},
+					"scene":          map[string]any{"type": "string"},
+					"range":          map[string]any{"type": "string"},
+					"draft":          map[string]any{"type": "boolean"},
+					"scale":          map[string]any{"type": "number"},
+					"cache":          map[string]any{"type": "string"},
+					"resume":         map[string]any{"type": "boolean"},
 					"clean_cache":    map[string]any{"type": "boolean"},
 					"assetDir":       map[string]any{"type": "string"},
 					"assetMap":       map[string]any{"type": "object"},
+				},
+			},
+		},
+		{
+			"name":        "kintax_audio_meter",
+			"description": "Measures media duration, video/audio stream durations, EBU R128 integrated LUFS, true peak dBFS, LRA LU, and broadcast target pass/fail via ffprobe + ffmpeg.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"file":           map[string]any{"type": "string"},
+					"filePath":       map[string]any{"type": "string"},
+					"kintax_version": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			"name":        "kintax_tts",
+			"description": "Synthesizes Edge-TTS or ElevenLabs voiceover MP3 plus exact word-level words.json timestamps and SubtitleTrack cues.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"provider":       map[string]any{"type": "string", "enum": []string{"edge", "elevenlabs"}},
+					"voice":          map[string]any{"type": "string"},
+					"text":           map[string]any{"type": "string"},
+					"scriptPath":     map[string]any{"type": "string"},
+					"outPath":        map[string]any{"type": "string"},
+					"wordsOutPath":   map[string]any{"type": "string"},
+					"kintax_version": map[string]any{"type": "string"},
 				},
 			},
 		},

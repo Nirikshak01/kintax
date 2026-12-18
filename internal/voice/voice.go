@@ -48,9 +48,28 @@ type VoiceoverResult struct {
 
 // Synthesize generates Edge-TTS narration MP3 and word-timed SubtitleCues.
 func Synthesize(text, voiceName, outPath string) (*VoiceoverResult, error) {
+	resolvedPath, wordTimings, dur, err := SynthesizeEdgeWithWords(text, voiceName, outPath)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(voiceName) == "" {
+		voiceName = DefaultVoice
+	}
+	cues := GroupWordsIntoCues(wordTimings, 4)
+
+	return &VoiceoverResult{
+		AudioPath:    resolvedPath,
+		Duration:     math.Round(dur*1000) / 1000,
+		Voice:        voiceName,
+		SubtitleCues: cues,
+	}, nil
+}
+
+// SynthesizeEdgeWithWords generates an Edge-TTS MP3 and exact word-level timestamps.
+func SynthesizeEdgeWithWords(text, voiceName, outPath string) (string, []WordTimestamp, float64, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
-		return nil, errors.New("voiceover text cannot be empty")
+		return "", nil, 0, errors.New("voiceover text cannot be empty")
 	}
 	if strings.TrimSpace(voiceName) == "" {
 		voiceName = DefaultVoice
@@ -66,7 +85,7 @@ func Synthesize(text, voiceName, outPath string) (*VoiceoverResult, error) {
 		}
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return nil, fmt.Errorf("create voiceover dir: %w", err)
+		return "", nil, 0, fmt.Errorf("create voiceover dir: %w", err)
 	}
 
 	audioBytes, wordTimings, err := synthesizeEdgeTTSNative(trimmed, voiceName)
@@ -76,11 +95,11 @@ func Synthesize(text, voiceName, outPath string) (*VoiceoverResult, error) {
 	if err != nil {
 		// Fallback to edge-tts CLI if available and working
 		if cliErr := synthesizeWithEdgeCLI(trimmed, voiceName, outPath); cliErr != nil {
-			return nil, fmt.Errorf("edge-tts synthesis failed: %w (cli fallback: %v)", err, cliErr)
+			return "", nil, 0, fmt.Errorf("edge-tts synthesis failed: %w (cli fallback: %v)", err, cliErr)
 		}
 	} else {
 		if err := os.WriteFile(outPath, audioBytes, 0o644); err != nil {
-			return nil, fmt.Errorf("write voiceover mp3: %w", err)
+			return "", nil, 0, fmt.Errorf("write voiceover mp3: %w", err)
 		}
 	}
 
@@ -93,14 +112,7 @@ func Synthesize(text, voiceName, outPath string) (*VoiceoverResult, error) {
 	if len(wordTimings) == 0 {
 		wordTimings = EstimateWordTimings(trimmed, dur)
 	}
-	cues := GroupWordsIntoCues(wordTimings, 4)
-
-	return &VoiceoverResult{
-		AudioPath:    outPath,
-		Duration:     math.Round(dur*1000) / 1000,
-		Voice:        voiceName,
-		SubtitleCues: cues,
-	}, nil
+	return outPath, wordTimings, math.Round(dur*1000) / 1000, nil
 }
 
 func synthesizeWithEdgeTTSGo(text, voiceName string) ([]byte, error) {
@@ -324,21 +336,29 @@ func EstimateWordTimings(text string, totalDuration float64) []WordTimestamp {
 
 // GroupWordsIntoCues groups word timestamps into natural 3-5 word karaoke SubtitleCues.
 func GroupWordsIntoCues(words []WordTimestamp, targetChunkSize int) []SubtitleCue {
-	if len(words) == 0 {
-		return nil
-	}
 	if targetChunkSize < 3 {
 		targetChunkSize = 4
 	} else if targetChunkSize > 5 {
 		targetChunkSize = 5
 	}
+	return GroupWordsIntoCuesMax(words, targetChunkSize)
+}
+
+// GroupWordsIntoCuesMax groups word timestamps into chunks of up to maxWords (default 4).
+func GroupWordsIntoCuesMax(words []WordTimestamp, maxWords int) []SubtitleCue {
+	if len(words) == 0 {
+		return nil
+	}
+	if maxWords <= 0 {
+		maxWords = 4
+	}
 
 	var cues []SubtitleCue
 	for i := 0; i < len(words); {
-		endIdx := i + targetChunkSize
+		endIdx := i + maxWords
 		if endIdx > len(words) {
 			endIdx = len(words)
-		} else if len(words)-endIdx == 1 {
+		} else if maxWords >= 3 && len(words)-endIdx == 1 {
 			// Avoid leaving a 1-word orphan chunk at the end
 			endIdx = len(words)
 		}

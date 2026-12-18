@@ -10,21 +10,84 @@ import (
 	"strings"
 )
 
+// FitPolicy controls how duration mismatches between voiceover and composition are resolved.
+type FitPolicy string
+
+const (
+	FitPolicyPadAudio FitPolicy = "pad-audio"
+	FitPolicyPadVideo FitPolicy = "pad-video"
+	FitPolicyTrim     FitPolicy = "trim"
+	FitPolicyStrict   FitPolicy = "strict"
+)
+
+// ParseFitPolicy validates and normalizes a fit-policy flag value (empty -> pad-audio).
+func ParseFitPolicy(raw string) (FitPolicy, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", "pad-audio":
+		return FitPolicyPadAudio, nil
+	case "pad-video":
+		return FitPolicyPadVideo, nil
+	case "trim":
+		return FitPolicyTrim, nil
+	case "strict":
+		return FitPolicyStrict, nil
+	default:
+		return "", fmt.Errorf("invalid fit-policy %q (expected pad-audio, pad-video, trim, or strict)", raw)
+	}
+}
+
+// ResolveFitPolicyDuration computes the authoritative render duration and mismatch warning/error
+// for a composition duration and optional voiceover duration.
+func ResolveFitPolicyDuration(compDur, voDur float64, policy FitPolicy) (float64, string, error) {
+	if compDur <= 0 {
+		compDur = 0.5
+	}
+	if policy == "" {
+		policy = FitPolicyPadAudio
+	}
+	if voDur <= 0 {
+		return compDur, "", nil
+	}
+
+	diff := math.Abs(voDur - compDur)
+	var warning string
+	if diff > 0.25 {
+		if policy == FitPolicyStrict {
+			return 0, "", fmt.Errorf("strict fit-policy failed: composition duration %.2fs and voiceover duration %.2fs differ by %.2fs (> 0.25s)", compDur, voDur, diff)
+		}
+		warning = fmt.Sprintf("voiceover duration (%.2fs) differs from composition duration (%.2fs) by %.2fs; applying fit-policy=%s", voDur, compDur, diff, policy)
+	}
+
+	switch policy {
+	case FitPolicyPadVideo:
+		return math.Max(compDur, voDur), warning, nil
+	case FitPolicyTrim:
+		return math.Min(compDur, voDur), warning, nil
+	case FitPolicyPadAudio, FitPolicyStrict:
+		return compDur, warning, nil
+	default:
+		return compDur, warning, nil
+	}
+}
+
 // ResolvedAudioCue represents a resolved local SFX file scheduled at Time seconds.
 type ResolvedAudioCue struct {
-	Time     float64
-	FilePath string
-	Volume   float64
+	Time      float64
+	FilePath  string
+	Volume    float64
+	DuckGroup string
 }
 
 // AudioMixSpec describes all audio tracks to mix in the single-pass FFmpeg encode.
 type AudioMixSpec struct {
-	DurationSec     float64
-	BGMPath         string
-	BGMVolume       float64
-	VoiceoverPath   string
-	VoiceoverVolume float64
-	Cues            []ResolvedAudioCue
+	DurationSec        float64
+	BGMPath            string
+	BGMVolume          float64
+	VoiceoverPath      string
+	VoiceoverVolume    float64
+	AudioTrimOffsetSec float64
+	FitPolicy          FitPolicy
+	Cues               []ResolvedAudioCue
 }
 
 // BuildAudioFilterArgs builds FFmpeg input + filter_complex + AAC encoding arguments
@@ -43,18 +106,43 @@ func BuildAudioFilterArgs(spec AudioMixSpec) []string {
 		dur = 0.5
 	}
 
+	duckedCueCount := 0
+	for _, cue := range spec.Cues {
+		if strings.TrimSpace(cue.FilePath) != "" && strings.EqualFold(strings.TrimSpace(cue.DuckGroup), "vo") {
+			duckedCueCount++
+		}
+	}
+
 	if hasVO {
 		voIdx := nextIdx
 		nextIdx++
-		inputs = append(inputs, "-i", spec.VoiceoverPath)
+		if spec.AudioTrimOffsetSec > 0 {
+			inputs = append(inputs, "-ss", fmt.Sprintf("%.3f", spec.AudioTrimOffsetSec), "-i", spec.VoiceoverPath)
+		} else {
+			inputs = append(inputs, "-i", spec.VoiceoverPath)
+		}
 		voVol := spec.VoiceoverVolume
 		if voVol <= 0 {
 			voVol = 1.0
 		}
+		scCount := 0
 		if hasBGM {
+			scCount++
+		}
+		scCount += duckedCueCount
+		if scCount > 0 {
+			scLabels := make([]string, 0, scCount+1)
+			scLabels = append(scLabels, "[vo_mix]")
+			if scCount == 1 {
+				scLabels = append(scLabels, "[vo_sc]")
+			} else {
+				for k := 0; k < scCount; k++ {
+					scLabels = append(scLabels, fmt.Sprintf("[vo_sc_%d]", k))
+				}
+			}
 			filterChains = append(filterChains, fmt.Sprintf(
-				"[%d:a]aresample=44100,aformat=channel_layouts=stereo,volume=%.2f,apad=whole_dur=%.3f,asplit=2[vo_mix][vo_sc]",
-				voIdx, voVol, dur,
+				"[%d:a]aresample=44100,aformat=channel_layouts=stereo,volume=%.2f,apad=whole_dur=%.3f,asplit=%d%s",
+				voIdx, voVol, dur, len(scLabels), strings.Join(scLabels, ""),
 			))
 			mixLabels = append(mixLabels, "[vo_mix]")
 		} else {
@@ -64,6 +152,21 @@ func BuildAudioFilterArgs(spec AudioMixSpec) []string {
 			))
 			mixLabels = append(mixLabels, "[vo]")
 		}
+	}
+
+	nextSC := 0
+	totalSC := duckedCueCount
+	if hasBGM {
+		totalSC++
+	}
+	nextSidechainLabel := func() string {
+		if totalSC == 1 {
+			nextSC++
+			return "[vo_sc]"
+		}
+		lbl := fmt.Sprintf("[vo_sc_%d]", nextSC)
+		nextSC++
+		return lbl
 	}
 
 	if hasBGM {
@@ -82,19 +185,21 @@ func BuildAudioFilterArgs(spec AudioMixSpec) []string {
 
 		fadeDur := math.Min(0.45, dur*0.25)
 		fadeOutStart := math.Max(0, dur-fadeDur)
+		bgmStart := spec.AudioTrimOffsetSec
+		bgmEnd := bgmStart + dur
 
 		if hasVO {
 			filterChains = append(filterChains, fmt.Sprintf(
-				"[%d:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:%.3f,asetpts=PTS-STARTPTS,volume=%.4f,afade=t=out:st=%.3f:d=%.3f[bgm_raw]",
-				bgmIdx, dur, bgmVol, fadeOutStart, fadeDur,
+				"[%d:a]aresample=44100,aformat=channel_layouts=stereo,atrim=%.3f:%.3f,asetpts=PTS-STARTPTS,volume=%.4f,afade=t=out:st=%.3f:d=%.3f[bgm_raw]",
+				bgmIdx, bgmStart, bgmEnd, bgmVol, fadeOutStart, fadeDur,
 			))
 			filterChains = append(filterChains,
-				"[bgm_raw][vo_sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300[bgm]",
+				fmt.Sprintf("[bgm_raw]%ssidechaincompress=threshold=0.03:ratio=8:attack=20:release=300[bgm]", nextSidechainLabel()),
 			)
 		} else {
 			filterChains = append(filterChains, fmt.Sprintf(
-				"[%d:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:%.3f,asetpts=PTS-STARTPTS,volume=%.4f,afade=t=out:st=%.3f:d=%.3f[bgm]",
-				bgmIdx, dur, bgmVol, fadeOutStart, fadeDur,
+				"[%d:a]aresample=44100,aformat=channel_layouts=stereo,atrim=%.3f:%.3f,asetpts=PTS-STARTPTS,volume=%.4f,afade=t=out:st=%.3f:d=%.3f[bgm]",
+				bgmIdx, bgmStart, bgmEnd, bgmVol, fadeOutStart, fadeDur,
 			))
 		}
 		mixLabels = append(mixLabels, "[bgm]")
@@ -113,10 +218,22 @@ func BuildAudioFilterArgs(spec AudioMixSpec) []string {
 		}
 		inputs = append(inputs, "-i", cue.FilePath)
 		label := fmt.Sprintf("[sfx%d]", i)
-		filterChains = append(filterChains, fmt.Sprintf(
-			"[%d:a]aresample=44100,aformat=channel_layouts=stereo,adelay=%d|%d,volume=%.2f%s",
-			sfxIdx, delayMs, delayMs, vol, label,
-		))
+		if hasVO && strings.EqualFold(strings.TrimSpace(cue.DuckGroup), "vo") {
+			rawLabel := fmt.Sprintf("[sfx_raw_%d]", i)
+			filterChains = append(filterChains, fmt.Sprintf(
+				"[%d:a]aresample=44100,aformat=channel_layouts=stereo,adelay=%d|%d,volume=%.2f%s",
+				sfxIdx, delayMs, delayMs, vol, rawLabel,
+			))
+			filterChains = append(filterChains, fmt.Sprintf(
+				"%s%ssidechaincompress=threshold=0.03:ratio=6:attack=20:release=250%s",
+				rawLabel, nextSidechainLabel(), label,
+			))
+		} else {
+			filterChains = append(filterChains, fmt.Sprintf(
+				"[%d:a]aresample=44100,aformat=channel_layouts=stereo,adelay=%d|%d,volume=%.2f%s",
+				sfxIdx, delayMs, delayMs, vol, label,
+			))
+		}
 		mixLabels = append(mixLabels, label)
 	}
 
@@ -142,6 +259,7 @@ func BuildAudioFilterArgs(spec AudioMixSpec) []string {
 		))
 	}
 
+	// Ensure even dimensions when scaling or capturing arbitrary dimensions
 	args := append(inputs,
 		"-filter_complex", strings.Join(filterChains, ";"),
 		"-map", "0:v",
@@ -153,8 +271,36 @@ func BuildAudioFilterArgs(spec AudioMixSpec) []string {
 	return args
 }
 
+// FilterAudioCuesForWindow returns cues occurring inside [windowStart, windowEnd) shifted relative to windowStart.
+func FilterAudioCuesForWindow(cues []AudioCue, windowStart, windowEnd float64) []AudioCue {
+	if len(cues) == 0 {
+		return nil
+	}
+	var out []AudioCue
+	for _, c := range cues {
+		if strings.TrimSpace(c.SFX) == "" {
+			continue
+		}
+		if c.Time+1e-6 < windowStart {
+			continue
+		}
+		if windowEnd > windowStart && c.Time >= windowEnd+1e-6 {
+			continue
+		}
+		shifted := c
+		shifted.Time = math.Max(0, math.Round((c.Time-windowStart)*10000.0)/10000.0)
+		out = append(out, shifted)
+	}
+	return out
+}
+
 // BuildFFmpegArgs constructs the full single-pass FFmpeg command line.
 func BuildFFmpegArgs(fps int, outputPath string, audio AudioMixSpec) []string {
+	return BuildFFmpegArgsWithScale(fps, outputPath, audio, 1.0)
+}
+
+// BuildFFmpegArgsWithScale constructs the full single-pass FFmpeg command line with optional video scale.
+func BuildFFmpegArgsWithScale(fps int, outputPath string, audio AudioMixSpec, scale float64) []string {
 	if fps <= 0 {
 		fps = 30
 	}
@@ -166,6 +312,11 @@ func BuildFFmpegArgs(fps int, outputPath string, audio AudioMixSpec) []string {
 		"-i", "pipe:0",
 	}
 	args = append(args, BuildAudioFilterArgs(audio)...)
+	if scale > 0 && math.Abs(scale-1.0) > 1e-4 {
+		args = append(args, "-vf", fmt.Sprintf("scale=trunc(iw*%.4f/2)*2:trunc(ih*%.4f/2)*2", scale, scale))
+	} else {
+		args = append(args, "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2")
+	}
 	args = append(args,
 		"-c:v", "libx264",
 		"-preset", "veryfast",
@@ -178,6 +329,39 @@ func BuildFFmpegArgs(fps int, outputPath string, audio AudioMixSpec) []string {
 		outputPath,
 	)
 	return args
+}
+
+// BuildFFmpegVideoOnlyArgs builds FFmpeg args to encode an MJPEG pipe to a silent H.264 MP4 chunk.
+func BuildFFmpegVideoOnlyArgs(fps int, outputPath string, scale float64) []string {
+	return BuildFFmpegArgsWithScale(fps, outputPath, AudioMixSpec{}, scale)
+}
+
+// StartFFmpegPipeWithScale spawns ffmpeg with stdin open for MJPEG frames and optional scale.
+func StartFFmpegPipeWithScale(fps int, outputPath string, audio AudioMixSpec, scale float64) (*FFmpegPipe, error) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		return nil, fmt.Errorf("ffmpeg not found in PATH: %w", err)
+	}
+	if ext := strings.ToLower(filepath.Ext(outputPath)); ext == "" {
+		outputPath += ".mp4"
+	}
+
+	args := BuildFFmpegArgsWithScale(fps, outputPath, audio, scale)
+	cmd := exec.Command("ffmpeg", args...)
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, fmt.Errorf("open ffmpeg stdin: %w", err)
+	}
+
+	p := &FFmpegPipe{
+		cmd:   cmd,
+		stdin: stdin,
+	}
+	cmd.Stderr = &p.stderr
+
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("start ffmpeg: %w", err)
+	}
+	return p, nil
 }
 
 // FFmpegPipe manages a running FFmpeg process receiving MJPEG frames over stdin.

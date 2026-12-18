@@ -59,6 +59,7 @@ type SceneMetaSummary struct {
 	Transition         string  `json:"transition"`
 	TransitionDuration float64 `json:"transitionDuration"`
 	HasCaptions        bool    `json:"hasCaptions"`
+	SpecHash           string  `json:"specHash,omitempty"`
 }
 
 // StageMeta mirrors KintaxStageMeta from packages/renderer/core/clock.tsx.

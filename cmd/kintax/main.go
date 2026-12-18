@@ -14,6 +14,7 @@ import (
 	embedassets "github.com/Nirikshak01/kintax/internal/embed"
 	"github.com/Nirikshak01/kintax/internal/mcp"
 	"github.com/Nirikshak01/kintax/internal/render"
+	"github.com/Nirikshak01/kintax/internal/tts"
 	"github.com/Nirikshak01/kintax/internal/voice"
 )
 
@@ -44,6 +45,12 @@ func main() {
 		err = runLint(args)
 	case "render":
 		err = runRender(args)
+	case "audio":
+		err = runAudio(args)
+	case "tts":
+		err = runTTS(args)
+	case "subtitles":
+		err = runSubtitles(args)
 	case "doctor":
 		err = runDoctor(args)
 	case "schema":
@@ -83,6 +90,9 @@ Commands:
   inspect     Capture a 4x2 contact sheet JPEG or --json DOM layout bboxes
   lint        Run deterministic layout, asset, and targetId checks across scenes
   validate    Compile & validate an .oui script
+  audio       Audio tools: meter <media-file> --json (duration + EBU R128 LUFS)
+  tts         Synthesize Edge-TTS or ElevenLabs voiceover + words.json timings
+  subtitles   Build SubtitleTrack cues from a words.json file
   doctor      Check Chrome, FFmpeg filters, Monid key presence, and .kintax/ access
   schema      Output OpenUI Lang v2 system prompt or --json component catalog
   mcp         Start stdio MCP server
@@ -527,13 +537,23 @@ func runRender(args []string) error {
 	aspect := fs.String("aspect", "", "aspect override (16:9 | 9:16 | 1:1)")
 	fps := fs.Int("fps", 0, "FPS override")
 	voiceover := fs.String("voiceover", "", "voiceover audio file path")
+	fitPolicy := fs.String("fit-policy", "pad-audio", "duration mismatch policy (pad-audio | pad-video | trim | strict)")
+	sceneID := fs.String("scene", "", "render only the specified scene ID")
+	rangeSpec := fs.String("range", "", "render only the time slice startSec:endSec")
+	draft := fs.Bool("draft", false, "draft mode (scale=0.5, fps=15 unless overridden)")
+	scale := fs.Float64("scale", 0, "resolution scale multiplier (e.g. 0.5 for 540p draft)")
+	cacheDir := fs.String("cache", "", "directory for per-scene MP4 chunk cache")
+	resume := fs.Bool("resume", false, "reuse unchanged cached scene MP4 chunks")
+	progress := fs.Bool("progress", false, "emit newline-delimited JSON progress events when combined with --json")
 	assetDir := fs.String("asset-dir", "", "project directory containing assets.lock.json")
 	cleanCache := fs.Bool("clean-cache", false, "clean ~/.kintax/cache after render completes")
 	asJSON := fs.Bool("json", false, "output JSON summary")
 	minVersion := fs.String("min-version", "", "minimum required kintax binary version")
 
 	pos, err := parseFlexibleFlags(fs, args, map[string]bool{
-		"o": true, "aspect": true, "fps": true, "voiceover": true, "asset-dir": true, "min-version": true,
+		"o": true, "aspect": true, "fps": true, "voiceover": true,
+		"fit-policy": true, "scene": true, "range": true, "scale": true, "cache": true,
+		"asset-dir": true, "min-version": true,
 	})
 	if err != nil {
 		return err
@@ -542,7 +562,7 @@ func runRender(args []string) error {
 		return err
 	}
 	if len(pos) < 1 {
-		return fmt.Errorf("usage: kintax render <script.oui> -o <out.mp4> [--aspect ...] [--fps ...] [--voiceover <audio>] [--clean-cache]")
+		return fmt.Errorf("usage: kintax render <script.oui> -o <out.mp4> [--aspect ...] [--fps ...] [--voiceover <audio>] [--fit-policy pad-audio|pad-video|trim|strict] [--scene <id>] [--range <start:end>] [--draft] [--scale <f>] [--cache <dir>] [--resume] [--progress] [--json]")
 	}
 
 	sourceBytes, err := os.ReadFile(pos[0])
@@ -557,7 +577,13 @@ func runRender(args []string) error {
 	defer eng.Close()
 
 	var progressCb func(frame, total int)
-	if !*asJSON {
+	var progressEvtCb func(ev render.RenderProgressEvent)
+	if *progress && *asJSON {
+		ndEnc := json.NewEncoder(os.Stdout)
+		progressEvtCb = func(ev render.RenderProgressEvent) {
+			_ = ndEnc.Encode(ev)
+		}
+	} else if !*asJSON {
 		progressCb = func(frame, total int) {
 			if frame == 1 || frame == total || frame%15 == 0 {
 				fmt.Fprintf(os.Stderr, "\rRendering frame %d/%d (%.0f%%)", frame, total, float64(frame)*100.0/float64(total))
@@ -574,9 +600,109 @@ func runRender(args []string) error {
 		Aspect:        *aspect,
 		FPS:           *fps,
 		VoiceoverPath: *voiceover,
+		FitPolicy:     *fitPolicy,
+		Scene:         *sceneID,
+		Range:         *rangeSpec,
+		Draft:         *draft,
+		Scale:         *scale,
+		CacheDir:      *cacheDir,
+		Resume:        *resume,
+		Progress:      *progress,
 		AssetDir:      *assetDir,
 		CleanCache:    *cleanCache,
 		OnProgress:    progressCb,
+		OnProgressEvt: progressEvtCb,
+	})
+	if err != nil {
+		return err
+	}
+
+	if *asJSON {
+		enc := json.NewEncoder(os.Stdout)
+		if !*progress {
+			enc.SetIndent("", "  ")
+		}
+		return enc.Encode(res)
+	}
+
+	fmt.Printf("Rendered %s (%dx%d @ %dfps, %d frames, %.2fs, %d audio cues, %.2f MB) in %.2fs\n",
+		res.OutputPath, res.Width, res.Height, res.FPS, res.TotalFrames, res.Duration,
+		res.AudioCuesMixed, float64(res.OutputBytes)/(1024.0*1024.0), float64(res.RenderTimeMs)/1000.0)
+	return nil
+}
+
+func runAudio(args []string) error {
+	if len(args) == 0 {
+		return fmt.Errorf("usage: kintax audio meter <media-file> [--json]")
+	}
+	switch args[0] {
+	case "meter":
+		fs := flag.NewFlagSet("audio meter", flag.ContinueOnError)
+		asJSON := fs.Bool("json", false, "output JSON")
+		pos, err := parseFlexibleFlags(fs, args[1:], map[string]bool{})
+		if err != nil {
+			return err
+		}
+		if len(pos) < 1 {
+			return fmt.Errorf("usage: kintax audio meter <media-file> [--json]")
+		}
+		res, err := render.MeterMediaFile(pos[0])
+		if err != nil {
+			return err
+		}
+		if *asJSON {
+			enc := json.NewEncoder(os.Stdout)
+			enc.SetIndent("", "  ")
+			return enc.Encode(res)
+		}
+		fmt.Printf("Meter %s: dur=%.2fs (video=%.2fs audio=%.2fs) | LUFS=%.2f | TP=%.2f dBFS | LRA=%.2f LU | broadcastPass=%v\n",
+			res.File, res.DurationSec, res.VideoDurationSec, res.AudioDurationSec,
+			res.IntegratedLufs, res.TruePeakDbfs, res.LraLu, res.PassBroadcastTarget)
+		return nil
+
+	default:
+		return fmt.Errorf("unknown audio subcommand %q (expected meter)", args[0])
+	}
+}
+
+func runTTS(args []string) error {
+	fs := flag.NewFlagSet("tts", flag.ContinueOnError)
+	provider := fs.String("provider", tts.ProviderEdge, "TTS provider (edge | elevenlabs)")
+	voiceName := fs.String("voice", "", "voice ID/name")
+	text := fs.String("text", "", "narration text")
+	scriptFile := fs.String("script", "", "path to narration text file")
+	outPath := fs.String("out", "vo.mp3", "output MP3 path")
+	wordsOut := fs.String("words-out", "", "output words.json path")
+	asJSON := fs.Bool("json", false, "output JSON")
+
+	pos, err := parseFlexibleFlags(fs, args, map[string]bool{
+		"provider": true, "voice": true, "text": true, "script": true, "out": true, "words-out": true,
+	})
+	if err != nil {
+		return err
+	}
+
+	inputText := strings.TrimSpace(*text)
+	if inputText == "" && strings.TrimSpace(*scriptFile) != "" {
+		b, readErr := os.ReadFile(*scriptFile)
+		if readErr != nil {
+			return fmt.Errorf("read script %q: %w", *scriptFile, readErr)
+		}
+		inputText = strings.TrimSpace(string(b))
+	}
+	if inputText == "" && len(pos) > 0 {
+		inputText = strings.TrimSpace(strings.Join(pos, " "))
+	}
+	if inputText == "" {
+		return fmt.Errorf("usage: kintax tts --provider <edge|elevenlabs> --voice <voice> (--text \"...\" | --script <file>) --out <vo.mp3> [--words-out <words.json>] [--json]")
+	}
+
+	res, err := tts.Synthesize(tts.Request{
+		Provider:     *provider,
+		Voice:        *voiceName,
+		Text:         inputText,
+		OutPath:      *outPath,
+		WordsOutPath: *wordsOut,
 	})
 	if err != nil {
 		return err
@@ -587,10 +713,41 @@ func runRender(args []string) error {
 		enc.SetIndent("", "  ")
 		return enc.Encode(res)
 	}
+	fmt.Printf("TTS (%s, %s) -> %s + %s (%.2fs, %d words, %d subtitle cues)\n",
+		res.Provider, res.Voice, res.AudioPath, res.WordsPath, res.Duration, len(res.Words), len(res.SubtitleCues))
+	return nil
+}
 
-	fmt.Printf("Rendered %s (%dx%d @ %dfps, %d frames, %.2fs, %d audio cues, %.2f MB) in %.2fs\n",
-		res.OutputPath, res.Width, res.Height, res.FPS, res.TotalFrames, res.Duration,
-		res.AudioCuesMixed, float64(res.OutputBytes)/(1024.0*1024.0), float64(res.RenderTimeMs)/1000.0)
+func runSubtitles(args []string) error {
+	fs := flag.NewFlagSet("subtitles", flag.ContinueOnError)
+	fromWords := fs.String("from-words", "", "path to words.json")
+	maxWords := fs.Int("max-words", 4, "maximum words per subtitle cue")
+	asJSON := fs.Bool("json", false, "output JSON")
+
+	pos, err := parseFlexibleFlags(fs, args, map[string]bool{
+		"from-words": true, "max-words": true,
+	})
+	if err != nil {
+		return err
+	}
+	wordsPath := strings.TrimSpace(*fromWords)
+	if wordsPath == "" && len(pos) > 0 {
+		wordsPath = pos[0]
+	}
+	if wordsPath == "" {
+		return fmt.Errorf("usage: kintax subtitles --from-words <words.json> [--max-words 4] [--json]")
+	}
+
+	res, err := tts.SubtitlesFromWordsFile(wordsPath, *maxWords)
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(res)
+	}
+	fmt.Println(res.OpenUICode)
 	return nil
 }
 

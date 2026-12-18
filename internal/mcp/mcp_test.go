@@ -34,7 +34,7 @@ func TestMCPStdioInitializeToolsSchemaAndAssets(t *testing.T) {
 		t.Fatalf("expected 5 JSON-RPC responses (notification skipped), got %d:\n%s", len(lines), out.String())
 	}
 
-	// Verify tools/list has all 13 tools
+	// Verify tools/list has all 15 tools
 	var toolsResp struct {
 		Result struct {
 			Tools []struct {
@@ -45,14 +45,21 @@ func TestMCPStdioInitializeToolsSchemaAndAssets(t *testing.T) {
 	if err := json.Unmarshal([]byte(lines[1]), &toolsResp); err != nil {
 		t.Fatalf("unmarshal tools/list: %v", err)
 	}
-	if len(toolsResp.Result.Tools) != 13 {
-		t.Fatalf("expected 13 MCP tools, got %d", len(toolsResp.Result.Tools))
+	if len(toolsResp.Result.Tools) != 15 {
+		t.Fatalf("expected 15 MCP tools, got %d", len(toolsResp.Result.Tools))
 	}
 	toolSet := make(map[string]bool, len(toolsResp.Result.Tools))
 	for _, tl := range toolsResp.Result.Tools {
 		toolSet[tl.Name] = true
 	}
-	for _, required := range []string{"kintax_still_at", "kintax_inspect_layout", "kintax_lint_layout", "kintax_doctor"} {
+	for _, required := range []string{
+		"kintax_still_at",
+		"kintax_inspect_layout",
+		"kintax_lint_layout",
+		"kintax_doctor",
+		"kintax_audio_meter",
+		"kintax_tts",
+	} {
 		if !toolSet[required] {
 			t.Fatalf("expected MCP tool %q to be registered", required)
 		}
@@ -184,5 +191,30 @@ func TestMCPDoctorAndSchemaVersionCheck(t *testing.T) {
 	}
 	if !strings.Contains(lines[2], `"isError":true`) || !strings.Contains(lines[2], "upgrade") {
 		t.Fatalf("expected stale kintax_version error: %s", lines[2])
+	}
+}
+
+func TestMCPAudioMeterTool(t *testing.T) {
+	srv, err := NewServer()
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+	defer srv.Close()
+
+	req, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      1,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name":      "kintax_audio_meter",
+			"arguments": map[string]any{"file": "/nonexistent/file.mp4"},
+		},
+	})
+	var out bytes.Buffer
+	if err := srv.ServeStdio(strings.NewReader(string(req)+"\n"), &out); err != nil {
+		t.Fatalf("ServeStdio: %v", err)
+	}
+	if !strings.Contains(out.String(), `"isError":true`) {
+		t.Fatalf("expected error response for nonexistent media file: %s", out.String())
 	}
 }

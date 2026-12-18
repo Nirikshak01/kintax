@@ -35,6 +35,7 @@ export interface SceneMetaSummary {
   transition: string;
   transitionDuration: number;
   hasCaptions: boolean;
+  specHash: string;
 }
 
 export interface KintaxStageMeta {
@@ -310,20 +311,51 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
     ensureThemeFonts(themeTokens);
   }, [themeTokens]);
 
+  const fnv1aHex = (input: string): string => {
+    let h1 = 0x811c9dc5;
+    let h2 = 0x811c9dc5;
+    for (let i = 0; i < input.length; i++) {
+      const c = input.charCodeAt(i);
+      h1 ^= c;
+      h1 = Math.imul(h1, 0x01000193);
+      h2 ^= c ^ (i & 0xff);
+      h2 = Math.imul(h2, 0x01000193);
+    }
+    return (
+      (h1 >>> 0).toString(16).padStart(8, "0") +
+      (h2 >>> 0).toString(16).padStart(8, "0")
+    );
+  };
+
   const mapScenesSummary = (tl: CompiledTimeline | null): SceneMetaSummary[] => {
     if (!tl) return [];
     const globalSubs = Boolean(tl.subtitles && tl.subtitles.cues.length > 0);
-    return tl.scenes.map((s) => ({
-      id: s.id,
-      index: s.index,
-      startTime: s.startTime,
-      endTime: s.endTime,
-      duration: s.duration,
-      transition: s.transition,
-      transitionDuration: s.transitionDuration,
-      hasCaptions:
-        globalSubs || Boolean(s.subtitles && s.subtitles.cues.length > 0),
-    }));
+    return tl.scenes.map((s, idx) => {
+      const prevOverlapScene =
+        idx > 0 && s.transition !== "cut" && tl.scenes[idx - 1].endTime > s.startTime
+          ? tl.scenes[idx - 1]
+          : null;
+      const hashPayload = JSON.stringify({
+        aspect: tl.aspect,
+        theme: tl.theme,
+        postFx: tl.postFx ?? null,
+        globalSubs: tl.subtitles ?? null,
+        scene: s,
+        prevOutgoing: prevOverlapScene,
+      });
+      return {
+        id: s.id,
+        index: s.index,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        duration: s.duration,
+        transition: s.transition,
+        transitionDuration: s.transitionDuration,
+        hasCaptions:
+          globalSubs || Boolean(s.subtitles && s.subtitles.cues.length > 0),
+        specHash: fnv1aHex(hashPayload),
+      };
+    });
   };
 
   // Ref snapshot so window.__KINTAX_META__() always returns fresh data synchronously
