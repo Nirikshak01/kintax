@@ -1,0 +1,10 @@
+name = "kintax-mcp"
+main = "src/index.ts"
+compatibility_date = "2025-02-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Zero database, zero KV/D1/R2, zero browser bindings.
+# Runs entirely on the free Cloudflare Workers tier (*.workers.dev).
+
+[observability]
+enabled = false
