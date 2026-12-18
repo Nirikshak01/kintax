@@ -521,6 +521,7 @@ export type KineticTextVariant =
   | "body"
   | "caption"
   | "eyebrow"
+  | "kicker"
   | "quote"
   | "mono"
   | "poster-slam"
@@ -530,6 +531,7 @@ export interface KineticTextNode extends BaseComponentProps {
   kind: "KineticText";
   text: string;
   variant: KineticTextVariant;
+  size?: number;
   align: "left" | "center" | "right";
   highlight?: string;
   highlightStyle: "marker" | "underline" | "pill" | "accent" | "glow";
@@ -849,7 +851,8 @@ export interface IconNode extends BaseComponentProps {
 }
 
 export interface LogoRowItem {
-  src: string;
+  src?: string;
+  name?: string;
   label?: string;
   rounded?: boolean;
   assetId?: string;
@@ -872,6 +875,7 @@ export interface CommandPillNode extends BaseComponentProps {
   copyAt?: number;
   prefix: string;
   pillTheme: "dark" | "light" | "auto";
+  fit?: "wrap" | "shrink";
 }
 
 export interface RichTextNode extends BaseComponentProps {

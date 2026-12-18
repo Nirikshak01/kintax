@@ -31,7 +31,7 @@ func TestBuildAudioFilterArgs(t *testing.T) {
 		"volume=0.2000",
 		"adelay=1000|1000,volume=0.50",
 		"amix=inputs=2",
-		"apad=whole_dur=6.000,atrim=0:6.000,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[aout]",
+		"apad=whole_dur=6.000,atrim=0:6.000,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100,aformat=channel_layouts=stereo[aout]",
 	} {
 		if !strings.Contains(bgmSfx, want) {
 			t.Fatalf("BGM+SFX expected %q in args: %s", want, bgmSfx)
@@ -58,7 +58,7 @@ func TestBuildAudioFilterArgs(t *testing.T) {
 		"adelay=250|250,volume=0.90",
 		"adelay=3100|3100,volume=0.50",
 		"amix=inputs=4",
-		"apad=whole_dur=10.000,atrim=0:10.000,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[aout]",
+		"apad=whole_dur=10.000,atrim=0:10.000,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100,aformat=channel_layouts=stereo[aout]",
 		"-c:a aac -b:a 192k",
 	} {
 		if !strings.Contains(voBgmSfx, want) {
@@ -76,7 +76,7 @@ func TestBuildAudioFilterArgs(t *testing.T) {
 	}
 	for _, want := range []string{
 		"apad=whole_dur=8.000[vo]",
-		"[vo]apad=whole_dur=8.000,atrim=0:8.000,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[aout]",
+		"[vo]apad=whole_dur=8.000,atrim=0:8.000,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100,aformat=channel_layouts=stereo[aout]",
 	} {
 		if !strings.Contains(voOnly, want) {
 			t.Fatalf("VO-only expected %q in args: %s", want, voOnly)
@@ -90,7 +90,7 @@ func TestBuildAudioFilterArgs(t *testing.T) {
 	}), " ")
 	for _, want := range []string{
 		"adelay=500|500,volume=0.50[sfx0]",
-		"[sfx0]apad=whole_dur=4.000,atrim=0:4.000,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[aout]",
+		"[sfx0]apad=whole_dur=4.000,atrim=0:4.000,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100,aformat=channel_layouts=stereo[aout]",
 	} {
 		if !strings.Contains(sfxOnly, want) {
 			t.Fatalf("SFX-only expected %q in args: %s", want, sfxOnly)

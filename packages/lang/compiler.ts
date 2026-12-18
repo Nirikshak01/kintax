@@ -848,6 +848,7 @@ function compileComponent(
           "body",
           "caption",
           "eyebrow",
+          "kicker",
           "quote",
           "mono",
           "poster-slam",
@@ -856,6 +857,8 @@ function compileComponent(
         "headline",
         "variant"
       );
+      const sizeRaw = asNumber(getArg(ctx, call, "size", undefined, visited));
+      const size = sizeRaw !== undefined && sizeRaw > 0 ? sizeRaw : undefined;
       const align = asEnum(
         ctx,
         getArg(ctx, call, "align", undefined, visited),
@@ -896,6 +899,7 @@ function compileComponent(
         ...base,
         text,
         variant,
+        ...(size !== undefined ? { size } : {}),
         align,
         highlight,
         highlightStyle,
@@ -2096,23 +2100,55 @@ function compileComponent(
           const resolved = resolveRef(ctx, el, visited);
           if (!resolved) continue;
           if (resolved.kind === "string") {
-            const src = resolved.value;
-            const assetId = src ? nextAssetId(ctx, sceneId) : undefined;
-            if (assetId && src) {
-              ctx.imageAssets.push({ id: assetId, src, sceneId });
+            const raw = resolved.value;
+            const looksLikeAsset =
+              !isKnownIconName(raw) &&
+              (/^(https?:\/\/|data:|blob:|asset:\/\/|\/|\.\/|\.\.\/)/i.test(raw) ||
+                /\.[a-z0-9]{2,5}(\?.*)?$/i.test(raw));
+            if (looksLikeAsset) {
+              const assetId = nextAssetId(ctx, sceneId);
+              ctx.imageAssets.push({ id: assetId, src: raw, sceneId });
+              items.push({ src: raw, assetId });
+            } else {
+              if (!isKnownIconName(raw)) {
+                addWarning(
+                  ctx,
+                  "UNKNOWN_ICON",
+                  `Unknown LogoRow icon name '${raw || "(empty)"}'; rendering fallback badge.`,
+                  resolved,
+                  base.id
+                );
+              }
+              items.push({ name: raw });
             }
-            items.push({ src, assetId });
           } else if (resolved.kind === "object") {
             const map = new Map<string, AstValue>();
             for (const p of resolved.properties) map.set(p.key, p.value);
-            const src = asString(resolveRef(ctx, map.get("src"), visited)) ?? "";
+            const src = asString(resolveRef(ctx, map.get("src"), visited));
+            const name = asString(resolveRef(ctx, map.get("name"), visited));
             const label = asString(resolveRef(ctx, map.get("label"), visited));
             const rounded = asBoolean(resolveRef(ctx, map.get("rounded"), visited));
-            const assetId = src ? nextAssetId(ctx, sceneId) : undefined;
-            if (assetId && src) {
-              ctx.imageAssets.push({ id: assetId, src, sceneId });
+            const effectiveSrc = src || undefined;
+            if (!effectiveSrc && name && !isKnownIconName(name)) {
+              addWarning(
+                ctx,
+                "UNKNOWN_ICON",
+                `Unknown LogoRow icon name '${name}'; rendering fallback badge.`,
+                resolved,
+                base.id
+              );
             }
-            items.push({ src, label, rounded, assetId });
+            const assetId = effectiveSrc ? nextAssetId(ctx, sceneId) : undefined;
+            if (assetId && effectiveSrc) {
+              ctx.imageAssets.push({ id: assetId, src: effectiveSrc, sceneId });
+            }
+            items.push({
+              ...(effectiveSrc ? { src: effectiveSrc } : {}),
+              ...(name ? { name } : {}),
+              label,
+              rounded,
+              assetId,
+            });
           }
         }
       }
@@ -2161,6 +2197,13 @@ function compileComponent(
         "dark",
         "theme"
       );
+      const fit = asEnum(
+        ctx,
+        getArg(ctx, call, "fit", undefined, visited),
+        ["wrap", "shrink"] as const,
+        "shrink",
+        "fit"
+      );
       const node: CommandPillNode = {
         kind: "CommandPill",
         ...base,
@@ -2170,6 +2213,7 @@ function compileComponent(
         copyAt,
         prefix,
         pillTheme,
+        fit,
       };
       return node;
     }
@@ -2766,7 +2810,7 @@ function compileSceneCall(
       : transition === "cut"
         ? 0
         : 0.35;
-  if (transition === "cut" && rawTransDuration === undefined) {
+  if (transition === "cut") {
     transitionDuration = 0;
   }
 
@@ -3270,7 +3314,7 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
     const { _sfxDelay: _ignored, ...sceneWithoutInternal } = raw;
 
     let overlap = 0;
-    if (i > 0) {
+    if (i > 0 && raw.transition !== "cut") {
       const prevScene = scenes[i - 1];
       const maxAllowedOverlap = Math.min(
         prevScene.duration * 0.5,
@@ -3286,8 +3330,6 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
         );
       }
       overlap = Math.max(0, Math.min(raw.transitionDuration, maxAllowedOverlap));
-    } else if (raw.transitionDuration > 0 && raw.transition === "cut") {
-      overlap = 0;
     }
 
     const startTime = Number(Math.max(0, prevEnd - overlap).toFixed(4));
@@ -3295,7 +3337,7 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
 
     const compiledScene: CompiledScene = {
       ...sceneWithoutInternal,
-      transitionDuration: i === 0 && raw.transition === "cut" ? 0 : raw.transitionDuration,
+      transitionDuration: raw.transition === "cut" ? 0 : raw.transitionDuration,
       startTime,
       endTime,
     };

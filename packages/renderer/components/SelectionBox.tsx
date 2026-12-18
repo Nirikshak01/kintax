@@ -26,6 +26,10 @@ export const SelectionBoxView: React.FC<{ node: SelectionBoxNode }> = ({
     localT,
     parentDelay,
     inGrid,
+    inSplit,
+    width: stageLogicalW,
+    height: stageLogicalH,
+    aspect,
   } = useSceneTime();
 
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
@@ -59,10 +63,22 @@ export const SelectionBoxView: React.FC<{ node: SelectionBoxNode }> = ({
     if (!el) return;
     const r = el.getBoundingClientRect();
     if (r.width > 0 && r.height > 0) {
-      const next = `${Math.round(r.width)} × ${Math.round(r.height)}`;
+      const stageEl = el.closest("[data-kintax-stage]") as HTMLElement | null;
+      const stageRect = stageEl?.getBoundingClientRect();
+      const scaleX =
+        stageRect && stageRect.width > 0 && stageLogicalW > 0
+          ? stageLogicalW / stageRect.width
+          : 1;
+      const scaleY =
+        stageRect && stageRect.height > 0 && stageLogicalH > 0
+          ? stageLogicalH / stageRect.height
+          : 1;
+      const logicalW = Math.round(r.width * scaleX);
+      const logicalH = Math.round(r.height * scaleY);
+      const next = `${logicalW} × ${logicalH}`;
       setMeasuredDims((prev) => (prev === next ? prev : next));
     }
-  }, [node.showDimensions, node.dimensions, localT]);
+  }, [node.showDimensions, node.dimensions, node.children, aspect, stageLogicalW, stageLogicalH, localT]);
 
   const accentColor = node.color ?? "var(--kx-accent)";
   const dimText = node.dimensions ?? (node.showDimensions ? measuredDims : undefined);
@@ -77,7 +93,18 @@ export const SelectionBoxView: React.FC<{ node: SelectionBoxNode }> = ({
     padding: PADDING_MAP[node.padding] ?? PADDING_MAP.sm,
     width: "fit-content",
     maxWidth: "100%",
-    margin: "0 auto",
+    marginTop: node.label
+      ? "clamp(10px, 3.8cqmin, 46px)"
+      : node.handles
+        ? "clamp(4px, 0.9cqmin, 14px)"
+        : "0px",
+    marginBottom: dimText
+      ? "clamp(12px, 4.4cqmin, 54px)"
+      : node.handles
+        ? "clamp(4px, 0.9cqmin, 14px)"
+        : "0px",
+    marginLeft: "auto",
+    marginRight: "auto",
     ...enterCss,
   };
 
@@ -143,7 +170,7 @@ export const SelectionBoxView: React.FC<{ node: SelectionBoxNode }> = ({
               backgroundColor: accentColor,
               color: "#FFFFFF",
               fontFamily: "var(--kx-font-mono)",
-              fontSize: "clamp(10px, 2.6cqmin, 24px)",
+              fontSize: "clamp(var(--kx-floor-body, 18px), 2.6cqmin, 34px)",
               fontWeight: 700,
               lineHeight: 1.2,
               whiteSpace: "nowrap",
@@ -167,7 +194,7 @@ export const SelectionBoxView: React.FC<{ node: SelectionBoxNode }> = ({
               backgroundColor: accentColor,
               color: "#FFFFFF",
               fontFamily: "var(--kx-font-mono)",
-              fontSize: "clamp(10px, 2.6cqmin, 24px)",
+              fontSize: "clamp(var(--kx-floor-body, 18px), 2.6cqmin, 34px)",
               fontWeight: 600,
               fontVariantNumeric: "tabular-nums",
               lineHeight: 1.2,
@@ -190,6 +217,7 @@ export const SelectionBoxView: React.FC<{ node: SelectionBoxNode }> = ({
             scenePadding,
             parentDelay: effectiveDelay,
             hideTreeCursor: true,
+            inSplit,
           }}
         >
           <ComponentListRenderer nodes={node.children} />

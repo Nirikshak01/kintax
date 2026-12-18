@@ -52,10 +52,31 @@ export function computeCommandPillState(
   };
 }
 
+export function computeCommandPillFontCqmin(
+  command: string,
+  isPortrait: boolean,
+  fit: "wrap" | "shrink" = "shrink"
+): number {
+  if (fit === "wrap") return 2.6;
+  if (command.length > 75) {
+    return isPortrait ? 2.42 : 2.48;
+  }
+  if (command.length > 48) {
+    return isPortrait ? 2.48 : 2.54;
+  }
+  return 2.6;
+}
+
 export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
   node,
 }) => {
-  const { localT, parentDelay, themeTokens, inGrid } = useSceneTime();
+  const { localT, parentDelay, themeTokens, inGrid, aspect } = useSceneTime();
+  const isPortrait = aspect === "9:16";
+  const fitMode = node.fit ?? "shrink";
+  const isLongShrink = fitMode === "shrink" && node.command.length > 55;
+  const cmdFontCqmin = computeCommandPillFontCqmin(node.command, isPortrait, fitMode);
+  const cmdFontSize = `clamp(var(--kx-floor-pill, 16px), ${cmdFontCqmin}cqmin, 32px)`;
+
   const clickTargets = useClickTargets();
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
@@ -93,16 +114,19 @@ export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: "clamp(8px, 2.2cqmin, 28px)",
-    padding: "clamp(6px, 1.35cqmin, 18px) clamp(8px, 1.8cqmin, 24px)",
+    gap: isLongShrink ? "clamp(6px, 1.4cqmin, 20px)" : "clamp(8px, 2.2cqmin, 28px)",
+    padding: isLongShrink
+      ? "clamp(5px, 1.15cqmin, 15px) clamp(8px, 1.5cqmin, 20px)"
+      : "clamp(6px, 1.35cqmin, 18px) clamp(8px, 1.8cqmin, 24px)",
     borderRadius: "1.6cqmin",
     backgroundColor: bg,
     color: fg,
     border: `1px solid ${border}`,
     boxShadow: "var(--kx-shadow-elevated)",
-    maxWidth: "min(84cqw, 100%)",
+    maxWidth: "min(88cqw, 100%)",
     width: "fit-content",
     margin: "0 auto",
+    fontSize: cmdFontSize,
     ...enterCss,
   };
 
@@ -111,13 +135,14 @@ export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
       data-component="CommandPill"
       data-copied={state.isCopied ? "true" : "false"}
       data-pill-theme={useDark ? "dark" : "light"}
+      data-fit={fitMode}
       style={pillCss}
     >
       <div
         style={{
           display: "flex",
           alignItems: "center",
-          gap: "clamp(6px, 1.2cqmin, 16px)",
+          gap: "clamp(6px, 1.1cqmin, 16px)",
           minWidth: 0,
         }}
       >
@@ -125,8 +150,8 @@ export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
           <Terminal
             aria-hidden="true"
             style={{
-              width: "clamp(14px, 2.5cqmin, 30px)",
-              height: "clamp(14px, 2.5cqmin, 30px)",
+              width: "clamp(14px, 2.4cqmin, 30px)",
+              height: "clamp(14px, 2.4cqmin, 30px)",
               color: accent,
               flexShrink: 0,
             }}
@@ -136,7 +161,7 @@ export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
             aria-hidden="true"
             style={{
               fontFamily: "var(--kx-font-mono)",
-              fontSize: "clamp(12px, 2.6cqmin, 32px)",
+              fontSize: cmdFontSize,
               fontWeight: 700,
               color: accent,
               flexShrink: 0,
@@ -148,9 +173,10 @@ export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
         <code
           style={{
             fontFamily: "var(--kx-font-mono)",
-            fontSize: "clamp(12px, 2.6cqmin, 32px)",
+            fontSize: cmdFontSize,
             fontWeight: 500,
             color: fg,
+            textAlign: "left",
             whiteSpace: "normal",
             overflowWrap: "anywhere",
             wordBreak: "break-word",
@@ -175,7 +201,7 @@ export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
           border: `1px solid ${btnBorder}`,
           color: btnColor,
           fontFamily: "var(--kx-font-mono)",
-          fontSize: "clamp(11px, 2.6cqmin, 28px)",
+          fontSize: "clamp(var(--kx-floor-body, 18px), 2.6cqmin, 28px)",
           fontWeight: 600,
           lineHeight: 1.2,
           whiteSpace: "nowrap",

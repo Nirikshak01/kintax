@@ -170,7 +170,7 @@ export function formatCodeLinesForAspect(
 }
 
 export const CodeBlockView: React.FC<{ node: CodeBlockNode }> = ({ node }) => {
-  const { localT, parentDelay, aspect, inGrid } = useSceneTime();
+  const { localT, parentDelay, aspect, inGrid, inSplit } = useSceneTime();
   const isPortrait = aspect === "9:16";
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
@@ -204,7 +204,8 @@ export const CodeBlockView: React.FC<{ node: CodeBlockNode }> = ({ node }) => {
 
   const cardStyle: CSSProperties = {
     width: "100%",
-    maxWidth: isPortrait ? "min(84cqw, 100%)" : "min(86cqw, 100%)",
+    maxWidth: isPortrait ? "min(84cqw, 100%)" : inSplit ? "100%" : "min(86cqw, 100%)",
+    minWidth: 0,
     margin: "0 auto",
     borderRadius: "var(--kx-radius-card)",
     backgroundColor: "var(--kx-code-bg)",
@@ -219,7 +220,7 @@ export const CodeBlockView: React.FC<{ node: CodeBlockNode }> = ({ node }) => {
   return (
     <div
       data-component="CodeBlock"
-      data-wrap-mode={isPortrait ? "semantic-break" : "nowrap"}
+      data-wrap-mode={isPortrait ? "semantic-break" : inSplit ? "split-wrap" : "pre-wrap"}
       style={cardStyle}
     >
       {/* Window Chrome */}
@@ -300,7 +301,9 @@ export const CodeBlockView: React.FC<{ node: CodeBlockNode }> = ({ node }) => {
           fontSize: "var(--kx-text-mono)",
           lineHeight: 1.48,
           overflow: "hidden",
-          whiteSpace: "pre",
+          whiteSpace: "pre-wrap",
+          overflowWrap: "anywhere",
+          wordBreak: "break-word",
         }}
       >
         {lines.map((line, idx) => {
@@ -321,7 +324,8 @@ export const CodeBlockView: React.FC<{ node: CodeBlockNode }> = ({ node }) => {
                 borderRadius: "4px",
                 padding: "0 0.4em",
                 margin: "0 -0.4em",
-                whiteSpace: "pre",
+                minWidth: 0,
+                whiteSpace: "pre-wrap",
               }}
             >
               {node.showLineNumbers && (
@@ -337,7 +341,14 @@ export const CodeBlockView: React.FC<{ node: CodeBlockNode }> = ({ node }) => {
                   {lineNumber}
                 </span>
               )}
-              <span style={{ flex: 1 }}>
+              <span
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  overflowWrap: "anywhere",
+                  wordBreak: "break-word",
+                }}
+              >
                 {tokens.map((tok, tIdx) => (
                   <span key={tIdx} style={{ color: tok.color }}>
                     {tok.text}

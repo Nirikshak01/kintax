@@ -600,7 +600,22 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 		startFrame, frameCount, timestamps := ComputeFrameWindow(winStart, winEnd, fps)
 		_ = startFrame
 		totalFrames = frameCount
-		renderedScenes = len(res.Scenes)
+		if strings.TrimSpace(opts.Scene) != "" {
+			renderedScenes = 1
+		} else if strings.TrimSpace(opts.Range) != "" {
+			count := 0
+			for _, sc := range res.Scenes {
+				if sc.EndTime > winStart && sc.StartTime < winEnd {
+					count++
+				}
+			}
+			if count == 0 && len(res.Scenes) > 0 {
+				count = 1
+			}
+			renderedScenes = count
+		} else {
+			renderedScenes = len(res.Scenes)
+		}
 
 		// 5. Spawn single-pass FFmpeg encoder reading MJPEG from stdin (pipe:0)
 		pipe, err := StartFFmpegPipeWithScale(fps, opts.OutputPath, audioSpec, effScale)

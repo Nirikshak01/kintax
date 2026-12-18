@@ -17,11 +17,15 @@ export interface CalloutGeometry {
   endXPct: number;
   endYPct: number;
   pillTransform: string;
+  pillLeftPct: number;
+  pillRightPct: number;
+  flippedHorizontal: boolean;
 }
 
 /**
  * Pure deterministic geometry helper: maps a DOM target rect and stage rect
- * into logical stage SVG coordinates (stageLogicalW x stageLogicalH) for Callout leader lines.
+ * into logical stage SVG coordinates (stageLogicalW x stageLogicalH) for Callout leader lines,
+ * preserving 1:1 dx/dy offsets and clamping the pill strictly inside the 6% safe area.
  */
 export function computeCalloutGeometry(
   targetRect: RectLike,
@@ -32,9 +36,12 @@ export function computeCalloutGeometry(
     dy: number;
     stageLogicalW: number;
     stageLogicalH: number;
+    pillWidth?: number;
+    pillHeight?: number;
+    label?: string;
   }
 ): CalloutGeometry {
-  const { edge, dx, dy, stageLogicalW, stageLogicalH } = opts;
+  const { edge, dx, dy, stageLogicalW, stageLogicalH, pillWidth, pillHeight, label } = opts;
   if (
     !Number.isFinite(stageRect.width) ||
     !Number.isFinite(stageRect.height) ||
@@ -53,6 +60,9 @@ export function computeCalloutGeometry(
       endXPct: 50,
       endYPct: 50,
       pillTransform: "translate(0, -50%)",
+      pillLeftPct: 40,
+      pillRightPct: 60,
+      flippedHorizontal: false,
     };
   }
 
@@ -69,11 +79,69 @@ export function computeCalloutGeometry(
     isBottom ? targetRect.top + targetRect.height : targetRect.top
   );
 
+  // 1:1 mapping in stage logical coordinates (positive dx = right, negative = left; positive dy = down, negative = up)
   const safeDx = dx === 0 ? (isRight ? 72 : -72) : dx;
   const safeDy = dy === 0 ? (isBottom ? 56 : -56) : dy;
 
-  const endX = clamp(anchorX + safeDx, stageLogicalW * 0.07, stageLogicalW * 0.93);
-  const endY = clamp(anchorY + safeDy, stageLogicalH * 0.07, stageLogicalH * 0.93);
+  const safeMinX = stageLogicalW * 0.06;
+  const safeMaxX = stageLogicalW * 0.94;
+  const safeMinY = stageLogicalH * 0.06;
+  const safeMaxY = stageLogicalH * 0.94;
+  const maxSafeWidth = Math.max(80, safeMaxX - safeMinX);
+  const maxSafeHeight = Math.max(40, safeMaxY - safeMinY);
+
+  const estimatedPillW = label
+    ? Math.max(120, Math.round(label.length * 15.5 + 44))
+    : Math.round(Math.min(240, stageLogicalW * 0.24));
+  const logicalPillW = clamp(
+    pillWidth && pillWidth > 0 ? (pillWidth / stageRect.width) * stageLogicalW : estimatedPillW,
+    40,
+    maxSafeWidth
+  );
+  const logicalPillH = clamp(
+    pillHeight && pillHeight > 0 ? (pillHeight / stageRect.height) * stageLogicalH : 44,
+    20,
+    maxSafeHeight
+  );
+
+  const rawEndX = anchorX + safeDx;
+  const rawEndY = anchorY + safeDy;
+
+  let extendRight = isRight;
+  let flippedHorizontal = false;
+  let endX = rawEndX;
+
+  if (!extendRight) {
+    // Pill extends leftward: [endX - logicalPillW, endX]
+    if (rawEndX - logicalPillW < safeMinX) {
+      // Auto-flip horizontal placement rightward so top-left / bottom-left never clips offscreen x < 6%
+      extendRight = true;
+      flippedHorizontal = true;
+      const flippedEnd = Math.max(safeMinX, rawEndX);
+      endX = clamp(flippedEnd, safeMinX, Math.max(safeMinX, safeMaxX - logicalPillW));
+    } else {
+      endX = clamp(rawEndX, Math.min(safeMaxX, safeMinX + logicalPillW), safeMaxX);
+    }
+  } else {
+    // Pill extends rightward: [endX, endX + logicalPillW]
+    if (rawEndX + logicalPillW > safeMaxX) {
+      if (rawEndX - logicalPillW >= safeMinX) {
+        extendRight = false;
+        flippedHorizontal = true;
+        endX = clamp(rawEndX, Math.min(safeMaxX, safeMinX + logicalPillW), safeMaxX);
+      } else {
+        endX = clamp(rawEndX, safeMinX, Math.max(safeMinX, safeMaxX - logicalPillW));
+      }
+    } else {
+      endX = clamp(rawEndX, safeMinX, Math.max(safeMinX, safeMaxX - logicalPillW));
+    }
+  }
+
+  const endY = clamp(
+    rawEndY,
+    safeMinY + logicalPillH * 0.5,
+    safeMaxY - logicalPillH * 0.5
+  );
   const elbowX = anchorX + (endX - anchorX) * 0.45;
   const elbowY = endY;
 
@@ -82,9 +150,14 @@ export function computeCalloutGeometry(
   const pathLength = Math.max(1, Number((seg1 + seg2).toFixed(2)));
   const pathD = `M ${anchorX.toFixed(1)} ${anchorY.toFixed(1)} L ${elbowX.toFixed(1)} ${elbowY.toFixed(1)} L ${endX.toFixed(1)} ${endY.toFixed(1)}`;
 
+  const pillLeft = extendRight ? endX : endX - logicalPillW;
+  const pillRight = extendRight ? endX + logicalPillW : endX;
+
   const endXPct = Number(((endX / stageLogicalW) * 100).toFixed(3));
   const endYPct = Number(((endY / stageLogicalH) * 100).toFixed(3));
-  const pillTransform = isRight
+  const pillLeftPct = Number(((pillLeft / stageLogicalW) * 100).toFixed(3));
+  const pillRightPct = Number(((pillRight / stageLogicalW) * 100).toFixed(3));
+  const pillTransform = extendRight
     ? "translate(0%, -50%)"
     : "translate(-100%, -50%)";
 
@@ -100,6 +173,9 @@ export function computeCalloutGeometry(
     endXPct,
     endYPct,
     pillTransform,
+    pillLeftPct,
+    pillRightPct,
+    flippedHorizontal,
   };
 }
 
@@ -145,6 +221,7 @@ export const CalloutView: React.FC<{ node: CalloutNode }> = ({ node }) => {
   } = useSceneTime();
 
   const layerRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLDivElement>(null);
   const [geom, setGeom] = useState<CalloutGeometry | null>(null);
   const warnedRef = useRef<string | null>(null);
 
@@ -186,12 +263,20 @@ export const CalloutView: React.FC<{ node: CalloutNode }> = ({ node }) => {
 
       const stageRect = layerEl.getBoundingClientRect();
       const targetRect = targetEl.getBoundingClientRect();
+      const pillRect = pillRef.current?.getBoundingClientRect();
+      const scaleCompensation = Math.max(0.5, progress.pillScale);
+
       const next = computeCalloutGeometry(targetRect, stageRect, {
         edge: node.edge,
         dx: node.dx,
         dy: node.dy,
         stageLogicalW,
         stageLogicalH,
+        pillWidth:
+          pillRect && pillRect.width > 0 ? pillRect.width / scaleCompensation : undefined,
+        pillHeight:
+          pillRect && pillRect.height > 0 ? pillRect.height / scaleCompensation : undefined,
+        label: node.label,
       });
 
       setGeom((prev) =>
@@ -199,7 +284,8 @@ export const CalloutView: React.FC<{ node: CalloutNode }> = ({ node }) => {
         Math.abs(prev.anchorX - next.anchorX) < 0.2 &&
         Math.abs(prev.anchorY - next.anchorY) < 0.2 &&
         Math.abs(prev.endX - next.endX) < 0.2 &&
-        Math.abs(prev.endY - next.endY) < 0.2
+        Math.abs(prev.endY - next.endY) < 0.2 &&
+        prev.pillTransform === next.pillTransform
           ? prev
           : next
       );
@@ -211,11 +297,13 @@ export const CalloutView: React.FC<{ node: CalloutNode }> = ({ node }) => {
     node.edge,
     node.dx,
     node.dy,
+    node.label,
     sceneId,
     aspect,
     stageLogicalW,
     stageLogicalH,
     localT,
+    progress.pillScale,
   ]);
 
   const dashOffset = geom ? geom.pathLength * (1 - progress.lineDraw) : 0;
@@ -233,9 +321,12 @@ export const CalloutView: React.FC<{ node: CalloutNode }> = ({ node }) => {
     border: `1.5px solid ${color}`,
     boxShadow: "var(--kx-shadow-card)",
     fontFamily: "var(--kx-font-mono)",
-    fontSize: "clamp(11px, 2.6cqmin, 28px)",
+    fontSize: "clamp(var(--kx-floor-body, 18px), 2.6cqmin, 30px)",
     fontWeight: 600,
     lineHeight: 1.2,
+    maxWidth: "min(84cqw, 100%)",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
     whiteSpace: "nowrap",
     pointerEvents: "none",
   };
@@ -296,7 +387,12 @@ export const CalloutView: React.FC<{ node: CalloutNode }> = ({ node }) => {
           />
         </svg>
       )}
-      <div data-callout-pill="true" style={pillStyle}>
+      <div
+        ref={pillRef}
+        data-callout-pill="true"
+        data-flipped-horizontal={geom?.flippedHorizontal ? "true" : "false"}
+        style={pillStyle}
+      >
         {node.label}
       </div>
     </div>

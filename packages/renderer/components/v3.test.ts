@@ -5,12 +5,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { compileOpenUI, isKnownIconName, normalizeIconName } from "../../lang";
 import { StageClockProvider } from "../core/clock";
 import { computeCalloutGeometry, computeCalloutProgress } from "./Callout";
-import { computeCommandPillState } from "./CommandPill";
+import { computeCommandPillFontCqmin, computeCommandPillState } from "./CommandPill";
+import { computeAutoFitFontSize } from "./context";
+import { shouldSuppressCursorLabel } from "./CursorClick";
 import { computeDepthStackLayers } from "./DepthStack";
 import { computeIconAnimTransform, resolveIconComponent } from "./Icon";
+import { getVariantTypography } from "./KineticText";
 import { computeMediaBgTransform } from "./MediaBg";
 import { computePromptBoxState } from "./PromptBox";
-import { parseRichTextTokens } from "./RichText";
+import { getRichTextFontSize, parseRichTextTokens } from "./RichText";
 import { Stage } from "./Stage";
 
 function renderAt(source: string, t: number, assets: Record<string, string> = {}): string {
@@ -227,3 +230,219 @@ test("DepthStack, SelectionBox, LogoRow, Callout, MediaBg, and AudioCue render d
     assert.equal(html.includes('data-component="AudioCue"'), false);
   }
 });
+
+test("v3.0.0 typography floors prevent KineticText & RichText collapse and guard fit-content containers", () => {
+  // KineticText variants map to explicit cqmin floors (8.5+, 5.8+, 3.4+, 2.6+) & numeric px
+  assert.ok(getVariantTypography("hero", false).fontSize.includes("8.6cqmin"));
+  assert.ok(getVariantTypography("title", false).fontSize.includes("5.85cqmin"));
+  assert.ok(getVariantTypography("subtitle", false).fontSize.includes("3.45cqmin"));
+  assert.ok(getVariantTypography("kicker", false).fontSize.includes("2.6cqmin"));
+  assert.ok(getVariantTypography("hero", false, 96).fontSize.includes("8.8889cqmin"));
+
+  // RichText explicit cqmin sizes (never smaller than Badge 2.6cqmin / ~28px)
+  assert.ok(getRichTextFontSize("xl").includes("6.3cqmin"));
+  assert.ok(getRichTextFontSize("lg").includes("4.45cqmin"));
+  assert.ok(getRichTextFontSize("md").includes("3.15cqmin"));
+  assert.ok(getRichTextFontSize("sm").includes("2.6cqmin"));
+  assert.ok(getRichTextFontSize(88).includes("8.1481cqmin"));
+
+  // useAutoFitText guard: fit-content flex child MUST NOT shrink when maxAvailableWidth has headroom
+  const noFalseShrink = computeAutoFitFontSize({
+    basePx: 92,
+    clientWidth: 420,
+    scrollWidth: 424,
+    clientHeight: 110,
+    scrollHeight: 110,
+    floorPx: 28,
+    maxAvailableWidth: 1440,
+    checkHeightOverflow: false,
+  });
+  assert.equal(noFalseShrink, null);
+});
+
+test("CommandPill defaults to fit=shrink (>= 26px at 1080p) and CursorClick suppresses duplicate Copied! tooltip", () => {
+  const longCmd =
+    "curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh | sh";
+  assert.ok(computeCommandPillFontCqmin(longCmd, true, "shrink") * 10.8 >= 26);
+  assert.ok(computeCommandPillFontCqmin(longCmd, false, "shrink") * 10.8 >= 26);
+
+  assert.equal(
+    shouldSuppressCursorLabel({
+      label: "Copied!",
+      target: "installPill:copy",
+      targetIsCopyControl: true,
+    }),
+    true
+  );
+  assert.equal(
+    shouldSuppressCursorLabel({
+      label: undefined,
+      target: "installPill",
+      targetIsCopyControl: true,
+    }),
+    true
+  );
+  assert.equal(
+    shouldSuppressCursorLabel({
+      label: "Custom Note",
+      target: "installPill:copy",
+      targetIsCopyControl: true,
+      targetHandlesLabel: false,
+    }),
+    false
+  );
+});
+
+test("LogoRow renders { name } Lucide icons and SelectionBox reserves margins; v3-showcase.oui SSR-renders in 16:9 & 9:16", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const showcasePath = path.resolve(process.cwd(), "examples/v3-showcase.oui");
+  const showcaseSource = fs.readFileSync(showcasePath, "utf8");
+
+  for (const aspect of ["16:9", "9:16"] as const) {
+    const tl = compileOpenUI(showcaseSource.replace('Video("16:9"', `Video("${aspect}"`));
+    assert.equal(tl.valid, true);
+
+    // Scene 1: SelectionBox reserves top & bottom margins for label + WxH pill
+    const htmlS1 = renderToStaticMarkup(
+      React.createElement(StageClockProvider, {
+        timeline: tl,
+        t: 1.5,
+        registerCdpBridge: false,
+        children: React.createElement(Stage),
+      })
+    );
+    assert.ok(htmlS1.includes('data-component="SelectionBox"'));
+    assert.ok(htmlS1.includes("margin-top:clamp(10px, 3.8cqmin, 46px)"));
+    assert.ok(htmlS1.includes('data-size="xl"'));
+
+    // Scene 3: LogoRow { name } entries resolve via Lucide SVG icons (data-logo-icon)
+    const htmlS3 = renderToStaticMarkup(
+      React.createElement(StageClockProvider, {
+        timeline: tl,
+        t: tl.scenes[2].startTime + 1.5,
+        registerCdpBridge: false,
+        children: React.createElement(Stage),
+      })
+    );
+    assert.ok(htmlS3.includes('data-logo-icon="code"'));
+    assert.ok(htmlS3.includes('data-logo-icon="sparkles"'));
+
+    // Scene 4: CommandPill fit=shrink & CursorClick Copied! deduplicated
+    const htmlS4 = renderToStaticMarkup(
+      React.createElement(StageClockProvider, {
+        timeline: tl,
+        t: tl.scenes[3].startTime + 2.2,
+        registerCdpBridge: false,
+        children: React.createElement(Stage),
+      })
+    );
+    assert.ok(htmlS4.includes('data-component="CommandPill"'));
+    assert.ok(htmlS4.includes('data-fit="shrink"'));
+    assert.ok(htmlS4.includes('data-copied="true"'));
+    assert.equal(htmlS4.includes('data-cursor-label="true"'), false);
+  }
+});
+
+test("v3.0.1 engine fixes: useAutoFitText preserves inline fontSize, CSS/NodeFlow/CodeBlock/Backdrop/Overlay behave cleanly, and audit flags visual overlaps", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+
+  // 1. context.tsx must never wipe declared inline fontSize via el.style.fontSize = ""
+  const contextSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "packages/renderer/components/context.tsx"),
+    "utf8"
+  );
+  assert.equal(contextSrc.includes('el.style.fontSize = ""'), false);
+  assert.ok(contextSrc.includes("dataset.baseFontSize"));
+
+  // 2. stage.css defines realistic floors, portrait Split cap, and compact thumbnail reset
+  const stageCss = fs.readFileSync(
+    path.resolve(process.cwd(), "packages/renderer/core/stage.css"),
+    "utf8"
+  );
+  assert.ok(stageCss.includes("--kx-text-hero: clamp(48px"));
+  assert.ok(stageCss.includes("--kx-text-body: clamp(18px"));
+  assert.ok(stageCss.includes("max-height: 43cqh"));
+  assert.ok(stageCss.includes("@container kintax-stage (max-width: 520px)"));
+
+  // 3. KineticText, RichText, NodeFlow, CodeBlock, Backdrop, and Screen Overlay SSR assertions
+  const tl = compileOpenUI(`
+    root = Video("16:9", "midnight-saas", [s1])
+    s1 = Scene(3.5, [
+      Backdrop("aurora", { patternOpacity: 0.4 }),
+      Split(
+        [
+          KineticText("Engine V3", "hero"),
+          RichText("Subhead **bold**", { size: "lg" }),
+          CodeBlock("const veryLongCommandLine = 'hello_world_without_spaces_or_pipes';", "ts")
+        ],
+        [
+          NodeFlow([{ id: "n1", label: "One" }, { id: "n2", label: "Two" }], { direction: "vertical" })
+        ],
+        { ratio: "50-50" }
+      ),
+      Overlay([Badge("HUD", "accent")], { space: "screen", anchor: "top-right", x: 94, y: 6 })
+    ])
+  `);
+  assert.equal(tl.valid, true);
+  const html = renderToStaticMarkup(
+    React.createElement(StageClockProvider, {
+      timeline: tl,
+      t: 1.5,
+      registerCdpBridge: false,
+      children: React.createElement(Stage),
+    })
+  );
+
+  assert.ok(html.includes("data-base-font-size="));
+  assert.ok(html.includes("width:100%"));
+  assert.equal(html.includes("54cqw"), false);
+  assert.ok(html.includes("white-space:pre-wrap"));
+  assert.ok(html.includes("overflow-wrap:anywhere"));
+  assert.ok(html.includes('data-backdrop-variant="aurora"'));
+  assert.ok(html.includes('class="kx-pattern-aurora"'));
+  const overlayIdx = html.indexOf('data-component="Overlay"');
+  assert.ok(overlayIdx > -1);
+  assert.equal(html.slice(overlayIdx, overlayIdx + 120).includes('data-audit-ignore="true"'), false);
+
+  // 4. evaluateAuditBoxes flags overlapping non-text visual modules (e.g. DeviceFrame vs Chart)
+  const { evaluateAuditBoxes } = await import("../core/audit");
+  const phoneEl = {
+    contains: () => false,
+    closest: () => null,
+  } as unknown as Element;
+  const chartEl = {
+    contains: () => false,
+    closest: () => null,
+  } as unknown as Element;
+  const overlapReport = evaluateAuditBoxes({
+    sceneId: "s1",
+    stageRect: { left: 0, top: 0, right: 1080, bottom: 1920, width: 1080, height: 1920 },
+    hasBottomCaptions: false,
+    boxes: [
+      {
+        id: "phone",
+        label: "DeviceFrame",
+        component: "DeviceFrame",
+        rect: { left: 100, top: 120, right: 520, bottom: 720, width: 420, height: 600 },
+        isText: false,
+        el: phoneEl,
+      },
+      {
+        id: "chart",
+        label: "Chart",
+        component: "Chart",
+        rect: { left: 320, top: 300, right: 720, bottom: 620, width: 400, height: 320 },
+        isText: false,
+        el: chartEl,
+      },
+    ],
+  });
+  assert.ok(
+    overlapReport.issues.some((iss) => iss.type === "text-overlap" && iss.ids.includes("phone") && iss.ids.includes("chart")),
+    `Expected audit to flag non-text sibling overlap, got: ${JSON.stringify(overlapReport.issues)}`
+  );
+});
+
+

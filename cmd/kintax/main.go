@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -18,7 +19,15 @@ import (
 	"github.com/Nirikshak01/kintax/internal/voice"
 )
 
-const version = "3.0.0"
+const version = "3.0.1"
+
+type silentExitError struct {
+	code int
+}
+
+func (e silentExitError) Error() string {
+	return ""
+}
 
 func main() {
 	if len(os.Args) < 2 {
@@ -73,6 +82,17 @@ func main() {
 	}
 
 	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			os.Exit(0)
+		}
+		var silent silentExitError
+		if errors.As(err, &silent) {
+			code := silent.code
+			if code == 0 {
+				code = 1
+			}
+			os.Exit(code)
+		}
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
 	}
@@ -188,6 +208,9 @@ func runValidate(args []string) error {
 	}
 
 	if !res.Valid {
+		if *asJSON {
+			return silentExitError{code: 1}
+		}
 		return fmt.Errorf("validation failed with %d error(s)", len(res.Errors))
 	}
 	return nil
@@ -207,7 +230,7 @@ type stillCLIOptions struct {
 func parseStillArgs(args []string) (*stillCLIOptions, error) {
 	fs := flag.NewFlagSet("still", flag.ContinueOnError)
 	atSpec := fs.String("at", "", "comma-separated timestamps in seconds (e.g. 0.5,3.2,36.0)")
-	outDir := fs.String("o", ".", "output directory for captured PNG stills")
+	outDir := fs.String("o", ".", "output directory or .png file path (single timestamp)")
 	aspect := fs.String("aspect", "", "aspect override (16:9 | 9:16 | 1:1)")
 	assetDir := fs.String("asset-dir", "", "project directory containing assets.lock.json")
 	sidecar := fs.Bool("sidecar", false, "write <prefix>_stills.json sidecar in output directory")
@@ -221,7 +244,7 @@ func parseStillArgs(args []string) (*stillCLIOptions, error) {
 		return nil, err
 	}
 	if len(pos) < 1 || strings.TrimSpace(*atSpec) == "" {
-		return nil, fmt.Errorf("usage: kintax still <file.oui> --at <t1,t2,...> -o <outDir> [--aspect 16:9|9:16|1:1] [--asset-dir <dir>] [--sidecar] [--json]")
+		return nil, fmt.Errorf("usage: kintax still <file.oui> --at <t1,t2,...> -o <outDir|frame.png> [--aspect 16:9|9:16|1:1] [--asset-dir <dir>] [--sidecar] [--json]")
 	}
 	timestamps, err := render.ParseTimestamps(*atSpec)
 	if err != nil {
@@ -444,6 +467,9 @@ func runLint(args []string) error {
 	}
 
 	if *strict && !res.Passed {
+		if *asJSON {
+			return silentExitError{code: 1}
+		}
 		return fmt.Errorf("layout lint failed with %d error(s)", len(res.Errors))
 	}
 	return nil
@@ -489,6 +515,9 @@ func runDoctor(args []string) error {
 	}
 
 	if !report.OK {
+		if *asJSON {
+			return silentExitError{code: 1}
+		}
 		return fmt.Errorf("doctor checks failed")
 	}
 	return nil
@@ -636,6 +665,9 @@ func runAudio(args []string) error {
 		return fmt.Errorf("usage: kintax audio meter <media-file> [--json]")
 	}
 	switch args[0] {
+	case "help", "--help", "-h":
+		fmt.Println("usage: kintax audio meter <media-file> [--json]")
+		return nil
 	case "meter":
 		fs := flag.NewFlagSet("audio meter", flag.ContinueOnError)
 		asJSON := fs.Bool("json", false, "output JSON")
@@ -761,6 +793,9 @@ func runCache(args []string) error {
 	}
 
 	switch args[0] {
+	case "help", "--help", "-h":
+		fmt.Println("usage: kintax cache <status|clean> [--json]")
+		return nil
 	case "status":
 		fs := flag.NewFlagSet("cache status", flag.ContinueOnError)
 		asJSON := fs.Bool("json", false, "output JSON")
@@ -800,6 +835,9 @@ func runAssets(args []string) error {
 	}
 
 	switch args[0] {
+	case "help", "--help", "-h":
+		fmt.Println("usage: kintax assets <search|add|replace|list|fetch> [options]")
+		return nil
 	case "search":
 		fs := flag.NewFlagSet("assets search", flag.ContinueOnError)
 		kind := fs.String("kind", "", "filter kind (sfx, bgm, icons, vectors, textures, voices)")

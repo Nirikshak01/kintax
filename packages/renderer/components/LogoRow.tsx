@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import type { LogoRowItem, LogoRowNode } from "../../lang/types";
 import { clamp, enterStyleToCss, getEnterStyle } from "../core/physics";
 import { resolveAssetSrc, useSceneTime } from "./context";
+import { resolveIconComponent } from "./Icon";
 
 function toLogoSizeCss(size: number): string {
   const cq = size > 16 ? size / 10.8 : size;
@@ -22,10 +23,13 @@ const LogoItemTile: React.FC<{
   localT: number;
   assets: Record<string, string>;
 }> = ({ item, index, node, effectiveDelay, localT, assets }) => {
-  const resolvedSrc = resolveAssetSrc(assets, {
-    src: item.src,
-    assetId: item.assetId,
-  });
+  const resolvedSrc =
+    resolveAssetSrc(assets, {
+      src: item.src,
+      assetId: item.assetId,
+      query: item.name,
+    }) ??
+    (item.name ? resolveAssetSrc(assets, { src: `asset://${item.name}` }) : undefined);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     setFailed(false);
@@ -44,10 +48,12 @@ const LogoItemTile: React.FC<{
   const logoSize = toLogoSizeCss(node.size);
   const isMono = node.rowStyle === "monochrome";
   const isPill = node.rowStyle === "pill";
-  const showFallback = !resolvedSrc || failed;
+  const IconComp = !resolvedSrc && item.name ? resolveIconComponent(item.name) : null;
+  const showFallback = (!resolvedSrc && !IconComp) || (Boolean(resolvedSrc) && failed);
 
+  const rawSourceName = item.name ?? item.src ?? "";
   const monogram =
-    (item.label?.trim() || item.src.replace(/^asset:\/\//, "").split("/").pop() || "L")
+    (item.label?.trim() || rawSourceName.replace(/^asset:\/\//, "").split("/").pop() || "L")
       .slice(0, 2)
       .toUpperCase();
 
@@ -83,7 +89,7 @@ const LogoItemTile: React.FC<{
     >
       {showFallback ? (
         <div
-          aria-label={item.label ?? item.src}
+          aria-label={item.label ?? item.name ?? item.src ?? "Logo"}
           style={{
             width: imgBoxSize,
             height: imgBoxSize,
@@ -102,10 +108,34 @@ const LogoItemTile: React.FC<{
         >
           {monogram}
         </div>
+      ) : IconComp ? (
+        <div
+          data-logo-icon={item.name}
+          aria-label={item.label ?? item.name}
+          style={{
+            width: imgBoxSize,
+            height: imgBoxSize,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            color: "var(--kx-ink)",
+            opacity: isMono ? 0.85 : 1,
+            flexShrink: 0,
+          }}
+        >
+          <IconComp
+            aria-hidden="true"
+            style={{
+              width: "100%",
+              height: "100%",
+              display: "block",
+            }}
+          />
+        </div>
       ) : (
         <img
           src={resolvedSrc}
-          alt={item.label ?? ""}
+          alt={item.label ?? item.name ?? ""}
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
           style={{
@@ -162,7 +192,7 @@ export const LogoRowView: React.FC<{ node: LogoRowNode }> = ({ node }) => {
     >
       {node.items.map((item, idx) => (
         <LogoItemTile
-          key={`${item.src}-${idx}`}
+          key={`${item.src ?? item.name ?? "logo"}-${idx}`}
           item={item}
           index={idx}
           node={node}

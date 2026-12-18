@@ -115,7 +115,9 @@ export const NodeFlowView: React.FC<{ node: NodeFlowNode }> = ({ node }) => {
     alignItems: "center",
     justifyContent: "center",
     width: "100%",
-    maxWidth: isVertical ? "78cqw" : isFive ? "86cqw" : "80cqw",
+    maxWidth: isVertical ? "min(78cqw, 100%)" : isFive ? "min(86cqw, 100%)" : "min(80cqw, 100%)",
+    minWidth: 0,
+    boxSizing: "border-box",
     margin: "0 auto",
     gap: 0,
     ...enterCss,
@@ -156,9 +158,11 @@ export const NodeFlowView: React.FC<{ node: NodeFlowNode }> = ({ node }) => {
                   : isFive
                     ? "1.05cqmin 1.15cqmin"
                     : "1.4cqmin 1.7cqmin",
-                minWidth: isVertical ? "54cqw" : isFive ? "auto" : "14cqw",
-                maxWidth: isVertical ? "76cqw" : isFive ? "22cqw" : "24cqw",
-                flexShrink: isFive && !isVertical ? 1 : 0,
+                minWidth: 0,
+                width: isVertical ? "100%" : undefined,
+                maxWidth: isVertical ? "min(76cqw, 100%)" : isFive ? "min(22cqw, 100%)" : "min(24cqw, 100%)",
+                boxSizing: "border-box",
+                flexShrink: isVertical ? 0 : 1,
                 borderRadius: "var(--kx-radius-card)",
                 backgroundColor: isActive ? "var(--kx-bg-elevated)" : "var(--kx-surface)",
                 border: isActive

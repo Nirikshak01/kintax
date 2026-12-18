@@ -265,3 +265,69 @@ test("getOpenUISchemaCatalog includes all 40 components and version metadata", (
   assert.ok(cat.minVersion.length > 0);
   assert.ok(cat.themes.includes("cyber-terminal"));
 });
+
+test("evaluateAuditBoxes flags TEXT_TOO_SMALL (< 26px general and < 44px hero/title/xl on 1080p) while accepting compliant sizes", async () => {
+  const { evaluateAuditBoxes } = await import("./audit");
+  const fakeNode = {
+    contains: () => false,
+    closest: () => null,
+  } as unknown as Element;
+
+  const stageRect = { left: 0, top: 0, right: 1920, bottom: 1080, width: 1920, height: 1080 };
+
+  const res = evaluateAuditBoxes({
+    sceneId: "s1",
+    stageRect,
+    hasBottomCaptions: false,
+    boxes: [
+      {
+        id: "collapsedRich",
+        label: "Tiny rich",
+        rect: { left: 400, top: 200, right: 600, bottom: 230, width: 200, height: 30 },
+        isText: true,
+        component: "RichText",
+        fontPx: 15.6,
+        textRole: "normal",
+        el: fakeNode,
+      },
+      {
+        id: "collapsedHero",
+        label: "Small hero",
+        rect: { left: 400, top: 300, right: 700, bottom: 350, width: 300, height: 50 },
+        isText: true,
+        component: "KineticText",
+        fontPx: 32,
+        textRole: "hero",
+        el: fakeNode,
+      },
+      {
+        id: "goodHero",
+        label: "Real hero",
+        rect: { left: 400, top: 450, right: 900, bottom: 560, width: 500, height: 110 },
+        isText: true,
+        component: "KineticText",
+        fontPx: 92,
+        textRole: "hero",
+        el: fakeNode,
+      },
+      {
+        id: "goodBadge",
+        label: "Badge",
+        rect: { left: 400, top: 620, right: 600, bottom: 660, width: 200, height: 40 },
+        isText: true,
+        component: "Badge",
+        fontPx: 28,
+        textRole: "normal",
+        el: fakeNode,
+      },
+    ],
+  });
+
+  const smallIssues = res.issues.filter((i) => i.type === "TEXT_TOO_SMALL");
+  assert.equal(smallIssues.length, 2);
+  assert.ok(smallIssues.some((i) => i.ids.includes("collapsedRich")));
+  assert.ok(smallIssues.some((i) => i.ids.includes("collapsedHero")));
+  assert.equal(smallIssues.some((i) => i.ids.includes("goodHero")), false);
+  assert.equal(smallIssues.some((i) => i.ids.includes("goodBadge")), false);
+});
+

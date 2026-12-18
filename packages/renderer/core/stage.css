@@ -23,13 +23,13 @@
   user-select: none;
 
   /* Fluid Container-Query Type Scale (auto-reflows across 16:9, 9:16, 1:1) */
-  --kx-text-hero: clamp(4px, min(8.2cqw, 9.2cqh), 160px);
-  --kx-text-headline: clamp(3.5px, min(5.6cqw, 6.4cqh), 108px);
-  --kx-text-subhead: clamp(3px, min(3.4cqw, 3.8cqh), 64px);
-  --kx-text-body: clamp(2.8px, 3.0cqmin, 54px);
-  --kx-text-caption: clamp(2.6px, 2.6cqmin, 44px);
-  --kx-text-mono: clamp(2.6px, 2.6cqmin, 44px);
-  --kx-text-metric: clamp(4px, min(9.2cqw, 10.5cqh), 180px);
+  --kx-text-hero: clamp(48px, min(8.2cqw, 9.2cqh), 160px);
+  --kx-text-headline: clamp(32px, min(5.6cqw, 6.4cqh), 108px);
+  --kx-text-subhead: clamp(22px, min(3.4cqw, 3.8cqh), 64px);
+  --kx-text-body: clamp(18px, 3.0cqmin, 54px);
+  --kx-text-caption: clamp(18px, 2.6cqmin, 44px);
+  --kx-text-mono: clamp(18px, 2.6cqmin, 44px);
+  --kx-text-metric: clamp(48px, min(9.2cqw, 10.5cqh), 180px);
 
   /* Fluid Container-Query Spacing Tokens */
   --kx-pad-none: 0px;
@@ -105,7 +105,7 @@
   display: grid;
   width: 100%;
   height: 100%;
-  grid-template-columns: var(--kx-split-cols, 1fr 1fr);
+  grid-template-columns: var(--kx-split-cols, minmax(0, 1fr) minmax(0, 1fr));
   grid-template-rows: 1fr;
   align-items: var(--kx-split-align, center);
   gap: var(--kx-split-gap, var(--kx-gap-md));
@@ -113,17 +113,25 @@
 
 @container kintax-stage (aspect-ratio < 1) {
   .kintax-stage {
-    --kx-text-metric: clamp(4px, min(7.6cqw, 5.4cqh), 130px);
+    --kx-text-metric: clamp(40px, min(7.6cqw, 5.4cqh), 130px);
     --kx-gap-sm: clamp(1.5px, min(1.8cqw, 1.4cqh), 24px);
     --kx-gap-md: clamp(2px, min(2.8cqw, 2.2cqh), 38px);
   }
 
   .kx-stage-portrait-stack,
   .kx-split-auto {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, auto) minmax(0, auto);
     align-content: center;
     height: auto;
+    max-height: 100%;
+    overflow: hidden;
+  }
+
+  .kx-split-auto > [data-split-pane] {
+    max-height: 43cqh;
+    min-height: 0;
+    overflow: hidden;
   }
 
   .kx-split-auto[data-reverse-portrait="true"] > :first-child {
@@ -251,7 +259,7 @@
 /* Ultra-tight brutalist poster slam typography */
 .kx-poster-slam {
   font-family: var(--kx-font-display, sans-serif);
-  font-size: clamp(6px, min(11.4cqw, 12.8cqh), 220px);
+  font-size: clamp(var(--kx-floor-hero, 48px), min(11.4cqw, 12.8cqh), 220px);
   font-weight: 900;
   line-height: 0.88;
   letter-spacing: -0.045em;
@@ -330,3 +338,25 @@
   transform-origin: center 70%;
 }
 
+/* Compact proportional floors only inside small UI preview thumbnails (< 520px wide) */
+@container kintax-stage (max-width: 520px) {
+  .kintax-stage {
+    --kx-text-hero: clamp(4px, min(8.2cqw, 9.2cqh), 160px);
+    --kx-text-headline: clamp(3.5px, min(5.6cqw, 6.4cqh), 108px);
+    --kx-text-subhead: clamp(3px, min(3.4cqw, 3.8cqh), 64px);
+    --kx-text-body: clamp(2.8px, 3.0cqmin, 54px);
+    --kx-text-caption: clamp(2.6px, 2.6cqmin, 44px);
+    --kx-text-mono: clamp(2.6px, 2.6cqmin, 44px);
+    --kx-text-metric: clamp(4px, min(9.2cqw, 10.5cqh), 180px);
+    --kx-floor-hero: 4px;
+    --kx-floor-outline: 4px;
+    --kx-floor-title: 3.5px;
+    --kx-floor-sub: 3px;
+    --kx-floor-quote: 3px;
+    --kx-floor-body: 2.6px;
+    --kx-floor-pill: 4px;
+    --kx-floor-rt-md: 2.6px;
+    --kx-floor-rt-lg: 2.6px;
+    --kx-floor-rt-xl: 2.6px;
+  }
+}

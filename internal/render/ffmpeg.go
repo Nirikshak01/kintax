@@ -242,7 +242,7 @@ func BuildAudioFilterArgs(spec AudioMixSpec) []string {
 	}
 
 	finalChain := fmt.Sprintf(
-		"apad=whole_dur=%.3f,atrim=0:%.3f,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[aout]",
+		"apad=whole_dur=%.3f,atrim=0:%.3f,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100,aformat=channel_layouts=stereo[aout]",
 		dur, dur,
 	)
 

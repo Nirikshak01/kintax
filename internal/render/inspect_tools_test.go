@@ -96,3 +96,18 @@ func TestRunDoctorJSONAndSecretRedaction(t *testing.T) {
 		t.Fatalf("expected writable .kintax check, got %+v", report.KintaxDir)
 	}
 }
+
+func TestInspectElementFontPxSerialization(t *testing.T) {
+	el := InspectElement{
+		ID:        "hero",
+		Component: "KineticText",
+		FontPx:    92.5,
+	}
+	raw, err := json.Marshal(el)
+	if err != nil {
+		t.Fatalf("marshal InspectElement: %v", err)
+	}
+	if !strings.Contains(string(raw), `"fontPx":92.5`) {
+		t.Fatalf("expected fontPx in JSON output, got %s", string(raw))
+	}
+}

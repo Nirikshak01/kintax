@@ -107,20 +107,26 @@ export const BackdropRenderer: React.FC<BackdropRendererProps> = ({ node }) => {
       ? Math.pow(Math.max(0, Math.sin(localT * Math.PI * 3.5)), 6)
       : 0;
 
+  const isAuroraVariant = variant === "aurora" || variant === "mesh-glow";
+  const outerPatternClass = isAuroraVariant ? "" : patternClass;
+
   return (
     <>
       <div
-        className={`kx-backdrop-layer ${patternClass}`.trim()}
+        className={`kx-backdrop-layer ${outerPatternClass}`.trim()}
         data-backdrop-variant={variant}
         data-audit-ignore="true"
         style={layerStyle}
       >
-        {(variant === "aurora" || variant === "mesh-glow") && (
+        {isAuroraVariant && (
           <div
+            className="kx-pattern-aurora"
             style={{
               position: "absolute",
-              inset: 0,
-              opacity: Math.max(0.2, patternOpacity * 1.4),
+              inset: "-8%",
+              width: "116%",
+              height: "116%",
+              opacity: clamp(Math.max(0.25, patternOpacity * 1.4), 0.25, 0.9),
               filter: "blur(40px)",
             }}
           />

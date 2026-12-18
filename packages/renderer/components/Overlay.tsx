@@ -109,7 +109,6 @@ export const OverlayView: React.FC<{ node: OverlayNode }> = ({ node }) => {
       data-component="Overlay"
       data-space={node.space}
       data-anchor={node.anchor}
-      data-audit-ignore={node.space === "screen" ? "true" : undefined}
       style={{
         position: "absolute",
         inset: 0,

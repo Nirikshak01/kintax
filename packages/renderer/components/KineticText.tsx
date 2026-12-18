@@ -24,14 +24,25 @@ interface VariantTypography {
 
 export function getVariantTypography(
   variant: KineticTextVariant,
-  isPortrait: boolean
+  isPortrait: boolean,
+  customSize?: number
 ): VariantTypography {
+  const customFontSize =
+    typeof customSize === "number" && Number.isFinite(customSize) && customSize > 0
+      ? (() => {
+          const cq = clamp(customSize > 16 ? customSize / 10.8 : customSize, 2.6, 24);
+          return `clamp(var(--kx-floor-body, 18px), ${cq.toFixed(4)}cqmin, 260px)`;
+        })()
+      : undefined;
+
   switch (variant) {
     case "poster-slam":
       return {
-        fontSize: isPortrait
-          ? "clamp(5px, min(11.4cqw, 8.2cqh), 170px)"
-          : "clamp(5px, min(11.0cqw, 14.2cqh), 210px)",
+        fontSize:
+          customFontSize ??
+          (isPortrait
+            ? "clamp(var(--kx-floor-hero, 48px), max(10.5cqmin, min(11.4cqw, 8.2cqh)), 210px)"
+            : "clamp(var(--kx-floor-hero, 48px), max(10.5cqmin, min(11.0cqw, 14.2cqh)), 210px)"),
         fontFamily: "var(--kx-font-display)",
         fontWeight: 900,
         lineHeight: 0.9,
@@ -40,9 +51,11 @@ export function getVariantTypography(
       };
     case "outline-stroke":
       return {
-        fontSize: isPortrait
-          ? "clamp(4.5px, min(9.8cqw, 7.0cqh), 148px)"
-          : "clamp(4.5px, min(9.2cqw, 12.2cqh), 184px)",
+        fontSize:
+          customFontSize ??
+          (isPortrait
+            ? "clamp(var(--kx-floor-outline, 44px), max(9.2cqmin, min(9.8cqw, 7.0cqh)), 184px)"
+            : "clamp(var(--kx-floor-outline, 44px), max(9.2cqmin, min(9.2cqw, 12.2cqh)), 184px)"),
         fontFamily: "var(--kx-font-display)",
         fontWeight: 900,
         lineHeight: 0.94,
@@ -51,9 +64,7 @@ export function getVariantTypography(
       };
     case "hero":
       return {
-        fontSize: isPortrait
-          ? "clamp(4px, min(8.2cqw, 5.6cqh), 120px)"
-          : "clamp(4px, min(6.8cqw, 10.5cqh), 136px)",
+        fontSize: customFontSize ?? "clamp(var(--kx-floor-hero, 48px), 8.6cqmin, 160px)",
         fontFamily: "var(--kx-font-display)",
         fontWeight: "var(--kx-display-weight)",
         lineHeight: 1.0,
@@ -62,9 +73,7 @@ export function getVariantTypography(
     case "title":
     case "headline":
       return {
-        fontSize: isPortrait
-          ? "clamp(3.5px, min(5.8cqw, 4.3cqh), 92px)"
-          : "clamp(3.5px, min(4.9cqw, 7.6cqh), 96px)",
+        fontSize: customFontSize ?? "clamp(var(--kx-floor-title, 32px), 5.85cqmin, 112px)",
         fontFamily: "var(--kx-font-display)",
         fontWeight: "var(--kx-display-weight)",
         lineHeight: 1.06,
@@ -73,9 +82,7 @@ export function getVariantTypography(
     case "subtitle":
     case "subhead":
       return {
-        fontSize: isPortrait
-          ? "clamp(3px, max(2.8cqmin, min(3.8cqw, 2.7cqh)), 54px)"
-          : "clamp(3px, max(2.8cqmin, min(2.7cqw, 4.2cqh)), 54px)",
+        fontSize: customFontSize ?? "clamp(var(--kx-floor-sub, 22px), 3.45cqmin, 64px)",
         fontFamily: "var(--kx-font-body)",
         fontWeight: 500,
         lineHeight: 1.28,
@@ -83,28 +90,28 @@ export function getVariantTypography(
       };
     case "quote":
       return {
-        fontSize: isPortrait
-          ? "clamp(3px, min(4.8cqw, 3.4cqh), 68px)"
-          : "clamp(3px, min(3.8cqw, 5.8cqh), 72px)",
+        fontSize: customFontSize ?? "clamp(var(--kx-floor-quote, 24px), 4.0cqmin, 76px)",
         fontFamily: "var(--kx-font-display)",
         fontWeight: 500,
         lineHeight: 1.15,
         letterSpacing: "-0.015em",
         fontStyle: "italic",
       };
+    case "kicker":
     case "eyebrow":
     case "caption":
       return {
-        fontSize: "clamp(2.6px, 2.6cqmin, 44px)",
+        fontSize: customFontSize ?? "clamp(var(--kx-floor-body, 18px), 2.6cqmin, 44px)",
         fontFamily: "var(--kx-font-mono)",
         fontWeight: 600,
         lineHeight: 1.3,
         letterSpacing: "0.08em",
-        textTransform: variant === "eyebrow" ? "uppercase" : undefined,
+        textTransform:
+          variant === "eyebrow" || variant === "kicker" ? "uppercase" : undefined,
       };
     case "mono":
       return {
-        fontSize: "clamp(2.6px, 2.8cqmin, 46px)",
+        fontSize: customFontSize ?? "clamp(var(--kx-floor-body, 18px), 2.8cqmin, 46px)",
         fontFamily: "var(--kx-font-mono)",
         fontWeight: 500,
         lineHeight: 1.38,
@@ -113,7 +120,7 @@ export function getVariantTypography(
     case "body":
     default:
       return {
-        fontSize: "clamp(2.8px, 3.0cqmin, 48px)",
+        fontSize: customFontSize ?? "clamp(var(--kx-floor-body, 18px), 3.0cqmin, 52px)",
         fontFamily: "var(--kx-font-body)",
         fontWeight: "var(--kx-body-weight)",
         lineHeight: 1.4,
@@ -274,11 +281,11 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
 }) => {
   const { localT, parentDelay, aspect, inGrid, bpm } = useSceneTime();
   const textRef = useRef<HTMLDivElement>(null);
-  useAutoFitText(textRef, [node.text, node.variant, aspect, inGrid]);
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const effectiveEnter = inGrid ? "none" : node.enter;
   const isPortrait = aspect === "9:16";
-  const typo = getVariantTypography(node.variant, isPortrait);
+  const typo = getVariantTypography(node.variant, isPortrait, node.size);
+  useAutoFitText(textRef, [node.text, node.variant, node.size, aspect, inGrid], typo.fontSize);
   const isOutlineStroke = node.variant === "outline-stroke";
   const isPosterSlam = node.variant === "poster-slam";
 
@@ -316,7 +323,8 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
     textAlign: node.align,
     color: node.color ?? "var(--kx-ink)",
     maxWidth: isPosterSlam || isOutlineStroke ? "min(80cqw, 100%)" : "min(78cqw, 100%)",
-    width: "fit-content",
+    width: "100%",
+    minWidth: 0,
     margin:
       node.align === "center"
         ? "0 auto"
@@ -384,6 +392,7 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
         data-component="KineticText"
         data-variant={node.variant}
         data-bloom={node.bloom ? "true" : undefined}
+        data-base-font-size={typo.fontSize}
         style={{ ...containerStyle, ...enterCss }}
       >
         {segments.map((seg, idx) =>
@@ -439,6 +448,7 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
         data-component="KineticText"
         data-variant={node.variant}
         data-bloom={node.bloom ? "true" : undefined}
+        data-base-font-size={typo.fontSize}
         style={{ ...containerStyle, ...enterCss }}
       >
         {segments.map((seg, idx) =>
@@ -475,6 +485,7 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
         data-component="KineticText"
         data-variant={node.variant}
         data-bloom={node.bloom ? "true" : undefined}
+        data-base-font-size={typo.fontSize}
         style={{ ...containerStyle, ...enterCss }}
       >
         {segments.map((seg, idx) =>
@@ -506,6 +517,7 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
       data-component="KineticText"
       data-variant={node.variant}
       data-bloom={node.bloom ? "true" : undefined}
+      data-base-font-size={typo.fontSize}
       style={containerStyle}
     >
       {segments.map((seg, segIdx) => {

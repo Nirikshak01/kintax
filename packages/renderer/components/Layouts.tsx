@@ -13,16 +13,16 @@ import { SceneContext, useSceneTime } from "./context";
 function getSplitColumns(ratio: SplitNode["ratio"]): string {
   switch (ratio) {
     case "60-40":
-      return "1.5fr 1fr";
+      return "minmax(0, 1.5fr) minmax(0, 1fr)";
     case "40-60":
-      return "1fr 1.5fr";
+      return "minmax(0, 1fr) minmax(0, 1.5fr)";
     case "70-30":
-      return "2.33fr 1fr";
+      return "minmax(0, 2.33fr) minmax(0, 1fr)";
     case "30-70":
-      return "1fr 2.33fr";
+      return "minmax(0, 1fr) minmax(0, 2.33fr)";
     case "50-50":
     default:
-      return "1fr 1fr";
+      return "minmax(0, 1fr) minmax(0, 1fr)";
   }
 }
 
@@ -96,8 +96,10 @@ export const CenterStackView: React.FC<{ node: CenterStackNode }> = ({
         sceneStartTime: sceneCtx.sceneStartTime,
         sceneDuration: sceneCtx.sceneDuration,
         hasSubtitles: sceneCtx.hasSubtitles,
+        scenePadding: sceneCtx.scenePadding,
         parentDelay: effectiveDelay,
         inGrid: false,
+        inSplit: sceneCtx.inSplit,
       }}
     >
       <div data-component="CenterStack" style={style}>
@@ -137,15 +139,17 @@ export const SplitView: React.FC<{ node: SplitNode }> = ({ node }) => {
     ? {
         display: "grid",
         width: "100%",
-        maxWidth: "80cqw",
+        maxWidth: "min(80cqw, 100%)",
+        maxHeight: "100%",
         margin: "0 auto",
-        gridTemplateColumns: "1fr",
-        gridTemplateRows: "auto auto",
+        gridTemplateColumns: "minmax(0, 1fr)",
+        gridTemplateRows: "minmax(0, auto) minmax(0, auto)",
         alignContent: "center",
         alignItems: alignMap[node.align],
         gap: gapVar,
         minWidth: 0,
         minHeight: 0,
+        overflow: "hidden",
         ...enterCss,
       }
     : ({
@@ -153,7 +157,8 @@ export const SplitView: React.FC<{ node: SplitNode }> = ({ node }) => {
         "--kx-split-align": alignMap[node.align],
         "--kx-split-gap": gapVar,
         width: "100%",
-        maxWidth: "80cqw",
+        maxWidth: "min(80cqw, 100%)",
+        maxHeight: "100%",
         margin: "0 auto",
         minWidth: 0,
         minHeight: 0,
@@ -166,6 +171,8 @@ export const SplitView: React.FC<{ node: SplitNode }> = ({ node }) => {
     gap: `var(--kx-gap-${node.gap})`,
     minWidth: 0,
     minHeight: 0,
+    maxHeight: isVertical ? "43cqh" : "100%",
+    overflow: "hidden",
     justifyContent: "center",
   };
 
@@ -181,8 +188,10 @@ export const SplitView: React.FC<{ node: SplitNode }> = ({ node }) => {
         sceneStartTime: sceneCtx.sceneStartTime,
         sceneDuration: sceneCtx.sceneDuration,
         hasSubtitles: sceneCtx.hasSubtitles,
+        scenePadding: sceneCtx.scenePadding,
         parentDelay: effectiveDelay,
         inGrid: false,
+        inSplit: true,
       }}
     >
       <div
@@ -191,10 +200,10 @@ export const SplitView: React.FC<{ node: SplitNode }> = ({ node }) => {
         data-reverse-portrait={node.reverseOnPortrait ? "true" : "false"}
         style={gridStyle}
       >
-        <div style={slotStyle}>
+        <div data-split-pane="left" style={slotStyle}>
           <ComponentListRenderer nodes={leftItems} />
         </div>
-        <div style={slotStyle}>
+        <div data-split-pane="right" style={slotStyle}>
           <ComponentListRenderer nodes={rightItems} />
         </div>
       </div>
