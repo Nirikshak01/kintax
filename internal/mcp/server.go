@@ -22,7 +22,7 @@ import (
 const (
 	protocolVersion = "2024-11-05"
 	skillURI        = "kintax://skill"
-	serverVersion   = "2.5.1"
+	serverVersion   = "3.0.0"
 )
 
 type rpcRequest struct {

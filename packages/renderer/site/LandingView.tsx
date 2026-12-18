@@ -40,8 +40,10 @@ export interface LandingViewProps {
   ) => void;
 }
 
-const INSTALL_CMD =
+const INSTALL_CMD_UNIX =
   "curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh | sh";
+const INSTALL_CMD_WIN =
+  "irm https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.ps1 | iex";
 
 const HOW_IT_WORKS_STEPS = [
   {
@@ -84,55 +86,67 @@ const MCP_TOOLS = [
     icon: CheckCircle2,
   },
   {
-    name: "kintax_inspect",
+    name: "kintax_inspect_layout",
     description:
-      "Renders an 8-frame visual QA contact sheet across 16:9 or 9:16 for autonomous agent self-review.",
+      "Returns numeric __KINTAX_INSPECT__() DOM bounding boxes & safe-area flags at exact timestamps so agents fix overlaps in 1 turn.",
     icon: Grid2x2,
   },
   {
     name: "kintax_render",
     description:
-      "Zero-disk 1080p MP4 export (16:9, 9:16, 1:1) streaming CDP screenshots straight into FFmpeg audio muxing.",
+      "Zero-disk 1080p MP4 export (16:9, 9:16, 1:1) with --scene, --draft, --cache/--resume, and FFmpeg sidechain audio muxing.",
     icon: Clapperboard,
   },
   {
     name: "kintax_assets",
     description:
-      "Searches 300+ curated SFX, 20+ BGM tracks & cutout photography resolved via your external JSON manifest.",
+      "Searches 300+ built-in SFX/BGM tracks and fetches live logos, photos & audio via Monid into asset:// locks.",
     icon: ImageIcon,
   },
   {
-    name: "kintax_voiceover",
+    name: "kintax_tts",
     description:
-      "Generates synced speech narration + exact karaoke word-boundary SubtitleTrack timestamps via Edge-TTS / Whisper.",
+      "Generates Edge-TTS or ElevenLabs narration + exact word-level words.json & SubtitleTrack cues with EBU R128 metering.",
     icon: AudioLines,
   },
 ];
 
-const V25_HIGHLIGHTS = [
+const V30_HIGHLIGHTS = [
   {
-    tag: "Parser",
-    title: "@openuidev/lang-core",
+    tag: "Layout",
+    title: "Non-Flow Overlay & Pin",
     detail:
-      "Positional schema grammar with createStreamingParser chunk replay and Rule 5 AST diagnostics.",
+      "World & screen Overlay layers, edge-locked Pin callouts, SafeZone reserves, and Camera(follow) target tracking.",
   },
   {
-    tag: "27 Modules",
-    title: "7 New Interactive Nodes",
+    tag: "Assets",
+    title: "asset:// + Monid 4,500+ Tools",
     detail:
-      "CursorClick target tracking, 5-stage NodeFlow, CompareSplit, ChatBubble, TimelineUI, VectorStage & AudioWave.",
-  },
-  {
-    tag: "Optics",
-    title: "14 Transitions & PostFX",
-    detail:
-      "Directional whip blur cuts, flash-slam, split-curtain, shutter-slice, Camera impact shake, bloom & vignette.",
+      "Fetch live logos, cutouts, screenshots & audio into .kintax/assets.lock.json via Monid—zero base64 hacks.",
   },
   {
     tag: "Visual QA",
-    title: "__KINTAX_AUDIT__()",
+    title: "Numeric JSON BBox Inspector",
     detail:
-      "Automated frame assertions for 6% safe area, caption-zone clearance, zero text clipping, and 2.6cqmin floors.",
+      "kintax inspect --at --json and lint --layout --strict detect overlap, text clipping & bounds numerically.",
+  },
+  {
+    tag: "Audio",
+    title: "Built-in TTS & AudioCue",
+    detail:
+      "Edge-TTS & ElevenLabs word timings, AudioCue timeline SFX, FFmpeg sidechain ducking & -14 LUFS metering.",
+  },
+  {
+    tag: "Speed",
+    title: "Partial Scene Cache",
+    detail:
+      "Render --scene, --range, or --draft chunks and reuse unchanged scenes deterministically via --cache --resume.",
+  },
+  {
+    tag: "Engine",
+    title: "40 Components & 14 Themes",
+    detail:
+      "RichText, CommandPill, PromptBox, SelectionBox, DepthStack, LogoRow, 22 transitions & 7 Pro scene effects.",
   },
 ];
 
@@ -152,6 +166,10 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
 
   const heroTimeline = streamTimeline ?? baseHeroTimeline;
   const heroDuration = Math.max(0.1, heroTimeline.duration);
+
+  const [installOS, setInstallOS] = useState<"unix" | "windows">("unix");
+  const activeInstallCmd =
+    installOS === "windows" ? INSTALL_CMD_WIN : INSTALL_CMD_UNIX;
 
   const [heroAspect, setHeroAspect] = useState<AspectRatio>("16:9");
   const [heroPlaying, setHeroPlaying] = useState(true);
@@ -255,7 +273,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
             {/* Top Pill Badge */}
             <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#141413]/12 bg-[#EFECE4] px-3 sm:px-3.5 py-1.5 font-mono text-[10px] sm:text-[11px] font-semibold tracking-[0.06em] sm:tracking-[0.08em] whitespace-nowrap text-[#141413]">
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D97757]" aria-hidden="true" />
-              <span>OFFICIAL @openuidev/lang-core • v2.5.1</span>
+              <span>OFFICIAL @openuidev/lang-core • v3.0 • MONID-POWERED</span>
             </div>
 
             {/* Editorial Serif Headline + Terracotta Rough.js Underline */}
@@ -298,19 +316,54 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
               <AgentLogoStrip />
             </div>
 
-            {/* Dark Ink Copyable Install Pill */}
-            <div className="mt-8 w-fit max-w-full">
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#141413]/15 bg-[#141413] px-4 py-2.5 text-[#F7F5F0] shadow-sm">
-                <div className="flex min-w-0 items-center gap-2.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                  <Terminal
-                    className="h-4 w-4 shrink-0 text-[#D97757]"
-                    aria-hidden="true"
-                  />
-                  <code className="font-mono text-xs sm:text-[12.5px] whitespace-nowrap text-[#F7F5F0]/95">
-                    {INSTALL_CMD}
-                  </code>
+            {/* OS Switcher + Dark Ink Copyable Install Pill */}
+            <div className="mt-8 flex w-full flex-col items-center gap-2.5">
+              <div
+                role="tablist"
+                aria-label="Installer operating system"
+                className="inline-flex items-center gap-1 rounded-xl border border-[#141413]/12 bg-[#EFECE4] p-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={installOS === "unix"}
+                  onClick={() => setInstallOS("unix")}
+                  className={`rounded-lg px-3 py-1 font-mono text-[11px] font-semibold transition-colors cursor-pointer ${
+                    installOS === "unix"
+                      ? "bg-[#141413] text-[#F7F5F0]"
+                      : "text-[#6B6860] hover:text-[#141413]"
+                  }`}
+                >
+                  Linux / macOS
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={installOS === "windows"}
+                  onClick={() => setInstallOS("windows")}
+                  className={`rounded-lg px-3 py-1 font-mono text-[11px] font-semibold transition-colors cursor-pointer ${
+                    installOS === "windows"
+                      ? "bg-[#141413] text-[#F7F5F0]"
+                      : "text-[#6B6860] hover:text-[#141413]"
+                  }`}
+                >
+                  Windows (PowerShell)
+                </button>
+              </div>
+
+              <div className="w-fit max-w-full">
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#141413]/15 bg-[#141413] px-4 py-2.5 text-[#F7F5F0] shadow-sm">
+                  <div className="flex min-w-0 items-center gap-2.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <Terminal
+                      className="h-4 w-4 shrink-0 text-[#D97757]"
+                      aria-hidden="true"
+                    />
+                    <code className="font-mono text-xs sm:text-[12.5px] whitespace-nowrap text-[#F7F5F0]/95">
+                      {activeInstallCmd}
+                    </code>
+                  </div>
+                  <CopyButton text={activeInstallCmd} tone="dark" />
                 </div>
-                <CopyButton text={INSTALL_CMD} tone="dark" />
               </div>
             </div>
 
@@ -448,9 +501,9 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
               </div>
             </div>
 
-            {/* Compact v2.5.1 Highlights Row */}
-            <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {V25_HIGHLIGHTS.map((item) => (
+            {/* v3.0 Highlights Grid */}
+            <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {V30_HIGHLIGHTS.map((item) => (
                 <div
                   key={item.title}
                   className="rounded-xl border border-[#141413]/10 bg-white/90 px-4 py-3.5"
@@ -460,7 +513,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                       {item.tag}
                     </span>
                     <span className="font-mono text-[10px] text-[#6B6860]">
-                      v2.5.1
+                      v3.0
                     </span>
                   </div>
                   <h2 className="mt-1 text-sm font-bold tracking-tight text-[#141413]">
@@ -611,7 +664,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                   className="mt-1.5 text-3xl sm:text-4xl tracking-[-0.02em] text-[#141413]"
                   style={{ fontFamily: '"Instrument Serif", Georgia, serif' }}
                 >
-                  Seven curated themes. Six showcase presets.
+                  Fourteen curated themes. Seven showcase presets.
                 </h2>
               </div>
               <p className="max-w-sm text-sm text-[#6B6860]">
@@ -623,7 +676,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
 
             <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
               {presetThumbnails.map(({ preset, timeline }, index) => {
-                const isSixthNew = index === 5 || preset.id === "agent-live-workflow";
+                const isV3New = index === presetThumbnails.length - 1 || preset.id === "v3-showcase";
                 return (
                   <button
                     key={preset.id}
@@ -633,9 +686,9 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                   >
                     {/* Uniform 16:10 Preview Well */}
                     <div className="relative flex aspect-[16/10] w-full items-center justify-center bg-[#EFECE4] p-4 border-b border-[#141413]/8">
-                      {isSixthNew && (
+                      {isV3New && (
                         <span className="absolute top-3 right-3 z-10 inline-flex items-center rounded-full border border-[#D97757]/40 bg-[#141413] px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.08em] text-[#10FF88] shadow-xs">
-                          NEW IN v2.5.1
+                          NEW IN v3.0
                         </span>
                       )}
                       <div
@@ -714,7 +767,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                 Ready to direct motion with code?
               </h2>
               <p className="mt-1 text-sm text-[#6B6860]">
-                Try all 6 presets, replay OpenUI Lang streams, or wire{" "}
+                Try all 7 presets, replay OpenUI Lang streams, or wire{" "}
                 <code className="font-mono text-xs text-[#141413]">kintax mcp</code>{" "}
                 into your agent.
               </p>

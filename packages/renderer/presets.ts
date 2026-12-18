@@ -560,4 +560,136 @@ installCode = CodeBlock("curl -fsSL https://raw.githubusercontent.com/Nirikshak0
 copyBtn = Badge("Copy", "accent", { enter: "spring-scale", delay: 0.2 })
 copyCursor = CursorClick("copyBtn", 1.5, "Copied!", { from: "bottom-right", style: "pointer", sfx: "pop-crisp" })`,
   },
+  {
+    id: "v3-showcase",
+    name: "Kintax v3.0 Showcase",
+    theme: "linear-obsidian",
+    defaultAspect: "16:9",
+    description:
+      "Flagship v3.0 showcase with RichText + SelectionBox, PromptBox + Callout + Camera(follow), VectorStage outside-bottom + Pin + LogoRow + AudioCue, and DepthStack + CommandPill Copy click.",
+    source: `root = Video("16:9", "linear-obsidian", [s1, s2, s3, s4], {
+  fps: 30,
+  title: "Kintax v3.0 Showcase",
+  bgm: "titanium-keynote-pad",
+  bgmVolume: 0.28,
+  postFx: { bloom: 0.22, vignette: 0.25, grain: 0.02 }
+})
+
+s1 = Scene(3.8, [
+  Camera("push-in", 0.3),
+  Backdrop("mesh-glow", { patternOpacity: 0.35 }),
+  GlowOrb("#5E6AD2", "center", { size: "lg", intensity: 0.35 }),
+  CenterStack([s1Badge, heroSelection, subRich], { gap: "md" })
+], { transition: "cut", effects: ["laser-sweep"], sfx: "sub-drop" })
+
+s1Badge = Badge("KINTAX V3.0 · ZERO-HACK ENGINE", "accent", { enter: "spring-scale", delay: 0.05 })
+heroSelection = SelectionBox([heroRich], {
+  label: "f(t) Engine",
+  color: "#5E6AD2",
+  showDimensions: true,
+  delay: 0.18
+})
+heroRich = RichText("**Direct** *cinematic* motion.", {
+  size: "xl",
+  align: "center",
+  delay: 0.08
+})
+subRich = RichText("Write {{positional}} OpenUI Lang once — reflow **16:9** & *9:16*.", {
+  size: "md",
+  align: "center",
+  delay: 0.35
+})
+
+s2 = Scene(4.0, [
+  Camera("push-in", 0.25, {
+    follow: "promptBox",
+    followZoom: 1.06,
+    followFrom: 1.1,
+    followDuration: 1.0,
+    followEasing: "ease-in-out"
+  }),
+  Backdrop("swiss-grid", { vignette: true }),
+  CenterStack([s2Badge, promptBox], { gap: "md" }),
+  featureCallout
+], { transition: "wipe-up", transitionDuration: 0.35, sfx: "whoosh-tech" })
+
+s2Badge = Badge("PROMPT -> ASSET:// + VOICEOVER", "neutral", { enter: "spring-scale", delay: 0.05 })
+promptBox = PromptBox("Create a 15s product launch reel with voiceover and Monid logos", {
+  submitAt: 2.2,
+  chips: ["Monid", "Edge-TTS", "Auto-Reflow"],
+  buttonLabel: "Direct",
+  theme: "dark",
+  delay: 0.1
+})
+featureCallout = Callout("promptBox", "Live Monid + TTS", {
+  edge: "bottom-right",
+  dx: -320,
+  dy: 52,
+  delay: 0.45
+})
+
+s3 = Scene(3.8, [
+  Backdrop("dot-grid"),
+  Split(
+    [stageVector],
+    [CenterStack([s3Badge, sparkIcon, toolLogos], { gap: "sm", align: "start" })],
+    { ratio: "50-50", direction: "auto", gap: "md" }
+  ),
+  pinBadge,
+  cuePop1,
+  cuePop2
+], { transition: "morph-blur", transitionDuration: 0.35, sfx: "shutter-soft" })
+
+stageVector = VectorStage("orbit-rings", "ZERO-HACK STAGE", {
+  labelPosition: "outside-bottom",
+  labelGap: 10,
+  speed: 1.2,
+  delay: 0.1
+})
+pinBadge = Pin("stageVector", "top", [pinnedTag], { gap: 8, align: "center", delay: 0.35 })
+pinnedTag = Badge("PINNED", "accent", { enter: "spring-scale" })
+s3Badge = Badge("40 MODULES · 14 THEMES", "neutral", { enter: "spring-scale", delay: 0.08 })
+sparkIcon = Icon("sparkles", {
+  shape: "circle",
+  bg: "#5E6AD2",
+  color: "#FFFFFF",
+  size: 26,
+  anim: "pulse",
+  delay: 0.18
+})
+toolLogos = LogoRow([
+  { name: "code", label: "OpenUI" },
+  { name: "sparkles", label: "Monid" },
+  { name: "mic", label: "Edge-TTS" },
+  { name: "layers", label: "FFmpeg" }
+], { style: "pill", size: 20, stagger: 0.08, delay: 0.25 })
+cuePop1 = AudioCue(0.35, "pop-crisp", { volume: 0.85 })
+cuePop2 = AudioCue(0.95, "pop-crisp", { volume: 0.85 })
+
+s4 = Scene(4.0, [
+  Backdrop("radial-spot"),
+  CenterStack([depthTitle, installPill], { gap: "lg" }),
+  copyPointer
+], { transition: "iris", transitionDuration: 0.35, sfx: "click-confirm" })
+
+depthTitle = DepthStack(["ZERO HACKS", "ONE SCRIPT", "KINTAX V3"], {
+  copies: 4,
+  depth: 0.38,
+  speed: 0.9,
+  accentLast: true,
+  delay: 0.08
+})
+installPill = CommandPill("curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh | sh", {
+  copyLabel: "Copy",
+  copiedLabel: "Copied!",
+  prefix: "$",
+  theme: "dark",
+  delay: 0.25
+})
+copyPointer = CursorClick("installPill:copy", 1.8, "Copied!", {
+  from: "bottom-right",
+  style: "pointer",
+  sfx: "pop-crisp"
+})`,
+  },
 ];

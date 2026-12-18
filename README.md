@@ -1,6 +1,6 @@
-# Kintax v2.5.1
+# Kintax v3.0.0
 
-**Deterministic OpenUI Lang motion graphics engine your AI agent can direct — live in the browser or zero-disk 1080p MP4 via MCP.**
+**Deterministic OpenUI Lang motion graphics engine your AI agent can direct — live in the browser or zero-disk 1080p MP4 via MCP, powered by Monid (`asset://`).**
 
 Built for the **Burn The Chat OpenUI Buildathon**.
 
@@ -10,84 +10,96 @@ Built for the **Burn The Chat OpenUI Buildathon**.
 
 ## Quick Install
 
-Install the Kintax CLI & MCP server (macOS / Linux):
+**Linux / macOS:**
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh | sh
 ```
 
+**Windows (PowerShell):**
+
+```powershell
+irm https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.ps1 | iex
+```
+
+Both installers verify SHA256 `checksums.txt`, register `kintax mcp` with detected AI agents, and offer interactive **Monid** setup (`https://app.monid.ai/?aid=RJPNVMUC` for $1 free signup credit; fallback promo code `MONID-SIGNUP`). You can also connect anytime via `kintax setup monid` or `MONID_API_KEY`.
+
 ---
 
-## Why Kintax v2.5.1?
+## Why Kintax v3.0.0?
 
 LLMs struggle with After Effects–style coordinate math (`x`, `y`, `width`, `height`) and brittle CSS keyframes. Kintax uses the official **`@openuidev/lang-core`** positional **OpenUI Lang** dialect (`.oui`) and compiles it into a **pure mathematical function of time `f(t)`**:
 
-1. **Official Positional OpenUI Lang & Streaming AST:** Schema-driven parsing via `kintaxLibrary` (`27` typed Zod components), streaming placeholder synthesis, statement-level IDs, and strict Rule 5 validation (`root !== null && errors.length === 0 && unresolved.length === 0`).
-2. **Zero Coordinates, Infinite Reflow:** Semantic layouts (`CenterStack`, `Split`, `BentoGrid`, `PosterGrid`, `CompareSplit`) driven by CSS Container Queries (`cqw` / `cqh`) automatically adapt one `.oui` script across `16:9`, `9:16`, and `1:1`.
-3. **100% Deterministic Motion & Velocity Blur:** Analytical harmonic springs, deterministic camera impact micro-shake, SVG directional velocity blur (`whip-left`, `whip-right`, `whip-up`), `flash-slam`, Rough.js SVG strokes, CSS 3D `wireframe-cube`, and `<video>` trims are computed purely from `t` — zero CSS `@keyframes`, zero `requestAnimationFrame` drift inside scenes.
-4. **Cinema PostFX & Zero-Disk CDP → FFmpeg Pipe:** Scene-wide `bloom`, RGB `chromatic` aberration, `grain`, `vignette`, and `letterbox` bars composited inside `<Stage />`. Headless Chromium seeks `?headless=1` via `window.__KINTAX_SEEK__(t)` and pipes MJPEG frames directly into FFmpeg `stdin` (`0 KB` temp PNGs) with mixed SFX, ducked BGM, and trimmed `VideoClip` audio/video.
+1. **Official Positional OpenUI Lang & Streaming AST:** Schema-driven parsing via `kintaxLibrary` (`40` typed Zod components), streaming placeholder synthesis, statement-level IDs, and strict Rule 5 validation (`root !== null && errors.length === 0 && unresolved.length === 0`).
+2. **Non-Flow Precision + Zero-Hack Reflow:** Semantic layouts (`CenterStack`, `Split`, `BentoGrid`, `PosterGrid`, `CompareSplit`) driven by CSS Container Queries (`cqw` / `cqh`) automatically adapt across `16:9`, `9:16`, and `1:1`, paired with `Overlay(world|screen)`, `Pin(target, edge)`, `SafeZone`, and `Camera(follow)`.
+3. **Monid `asset://` Registry & 4,500+ Endpoints:** Fetch logos, cutouts, screenshots, and audio via Monid (`kintax assets fetch --provider monid`) into `.kintax/assets/` + `assets.lock.json`, and reference `asset://<id>` cleanly in `.oui`.
+4. **Numeric Self-Inspection & Partial Scene Cache:** `kintax inspect --at --json` and `kintax lint --layout --strict` expose exact DOM bounding boxes (`__KINTAX_INSPECT__()`) so agents fix overlaps/clips numerically before rendering `--scene` / `--draft` / `--cache --resume` chunks.
+5. **Built-in TTS, `AudioCue` & EBU R128 Metering:** `kintax tts` (Edge-TTS or ElevenLabs) outputs MP3 + `words.json`, FFmpeg mixes `AudioCue` + sidechain-ducked BGM, and `kintax audio meter --json` verifies `-14 LUFS` broadcast loudness.
 
 ---
 
-## OpenUI Lang Example
+## OpenUI Lang v3.0 Example
 
 ```oui
-root = Video("16:9", "katana-crimson", [s1, s2], {
-  fps: 60,
-  bgm: "hyper-katana-drive",
-  postFx: { bloom: 0.45, grain: 0.14, vignette: 0.4, letterbox: true }
+root = Video("16:9", "linear-obsidian", [s1, s2], {
+  fps: 30,
+  bgm: "titanium-keynote-pad",
+  postFx: { bloom: 0.22, vignette: 0.25, grain: 0.02 }
 })
 
-s1 = Scene(1.2, [
-  Camera("whip-zoom", 0.75, { shakeAt: 0.18, shakeIntensity: 0.6 }),
+s1 = Scene(3.4, [
+  Camera("push-in", 0.3, { follow: "installPill", followZoom: 1.06, followFrom: 0.9 }),
+  Backdrop("mesh-glow"),
+  CenterStack([heroRich, installPill], { gap: "md" }),
+  copyTip,
+  copyPointer,
+  AudioCue(1.6, "click-confirm")
+], { transition: "wipe-up", transitionDuration: 0.35, effects: ["laser-sweep"], sfx: "whoosh-tech" })
+
+heroRich = RichText("**Direct** *cinematic* motion.", { size: "xl", delay: 0.1 })
+installPill = CommandPill("curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh | sh", { delay: 0.2 })
+copyTip = Pin("installPill", "top-right", [Badge("Copy & Run", "accent")], { gap: 8, delay: 0.35 })
+copyPointer = CursorClick("installPill:copy", 1.6, "Copied!", { style: "pointer" })
+
+s2 = Scene(3.0, [
   Backdrop("perspective-grid"),
-  CenterStack([eyebrow, hero])
-], { transition: "cut", sfx: "sub-drop" })
-
-eyebrow = Badge("KINTAX V2.5", "accent", { delay: 0.05 })
-hero = KineticText("KATANA VELOCITY", "poster-slam", {
-  enter: "stretch-x",
-  viewfinder: true,
-  bloom: true
-})
-
-s2 = Scene(2.0, [
-  Backdrop("spotlight-sweep"),
-  pipeline
-], { transition: "whip-left", transitionDuration: 0.24, sfx: "whoosh-tech" })
+  CenterStack([LogoRow(["code", "sparkles", "layers"], { style: "pill" }), pipeline])
+], { transition: "flash-slam", transitionDuration: 0.3, sfx: "bass-drop" })
 
 pipeline = NodeFlow([
   { label: "Agent", icon: "spark" },
-  { label: "MCP", icon: "zap" },
+  { label: "Monid", icon: "zap" },
   { label: "FFmpeg", icon: "layers" }
 ], { beamStyle: "pulse" })
 ```
 
 ---
 
-## Works With Your AI Agent (MCP)
+## Works With Your AI Agent (MCP & CLI)
 
-Connect `kintax mcp` to **Antigravity (AGY)**, **Claude Code**, **Codex**, **OpenCode**, or **Hermes**, and pair with [`SKILL.md`](./SKILL.md) (featuring both **Profile A — Editorial/Keynote** and **Profile B — Hyper-Kinetic Hype**):
+Connect `kintax mcp` to **Antigravity (AGY)**, **Claude Code**, **Codex**, **OpenCode**, or **Hermes**, and pair with [`SKILL.md`](./SKILL.md):
 
-| MCP Tool | Purpose |
+| CLI / MCP Capability | Purpose |
 | --- | --- |
-| `kintax_schema` | Library-generated (`dist/system-prompt.txt`) OpenUI Lang spec & 27-component cheat-sheet |
-| `kintax_validate` | Rule 5 AST validation, coordinate checks, unresolved refs, and timing diagnostics |
-| `kintax_inspect` | Renders an 8-frame `4x2` Contact Sheet for autonomous visual QA |
-| `kintax_render` | Zero-disk Chromium CDP → FFmpeg 1080p MP4 export with SFX, BGM & voiceover |
-| `kintax_assets` | Queries 300+ SFX, 20+ BGM tracks & cutout photography from your audio manifest |
-| `kintax_voiceover` | Generates Edge-TTS narration + word-level karaoke `SubtitleTrack` timings |
+| `kintax doctor --json` / `kintax_doctor` | Verify Chrome/Chromium, FFmpeg filters, Monid key status, and `.kintax/` write access |
+| `kintax schema` / `kintax_schema` | Library-generated (`dist/system-prompt.txt`) OpenUI Lang spec & 40-component catalog |
+| `kintax validate` / `kintax_validate` | Rule 5 AST validation, coordinate checks, unresolved refs, and timing diagnostics |
+| `kintax lint --layout --strict` / `kintax_lint_layout` | Deterministic overlap, clipping, safe-area, and `target`/`follow` checks across all scenes |
+| `kintax inspect --at --json` / `kintax_inspect_layout` | Exact `__KINTAX_INSPECT__()` DOM bounding boxes + `4x2` contact sheet QA |
+| `kintax still --at <t1,t2>` / `kintax_still_at` | Capture exact-timestamp PNG frames in one warm Chromium session |
+| `kintax render` / `kintax_render` | Zero-disk CDP -> FFmpeg MP4 export (`--scene`, `--range`, `--draft`, `--cache`, `--resume`) |
+| `kintax assets` / `kintax_assets` | Search 300+ SFX/BGM or fetch live logos/photos/audio via Monid (`asset://`) |
+| `kintax tts` / `kintax audio meter` | Edge-TTS or ElevenLabs voiceover + `words.json` and EBU R128 loudness metering |
 
 ---
 
-## 27 Components · 7 Themes · 14 Transitions · 5 Showcase Presets
+## 40 Components · 14 Themes · 22 Transitions · 7 Showcase Presets
 
-- **Core & PostFX:** `Video` (`postFx`), `Scene` (`flashColor`), `Camera` (`whip-zoom` + `shakeAt`), `Backdrop` (`perspective-grid`, `bokeh-particles`, `spotlight-sweep`, `flash-strobe`, etc.), `GlowOrb`, `SubtitleTrack`
-- **Layouts:** `CenterStack`, `Split`, `BentoGrid`, `PosterGrid`, `CompareSplit`
-- **Typography, Media & Motion Modules:** `KineticText` (`poster-slam`, `outline-stroke`, `viewfinder`, `bloom`), `Badge`, `Ticker`, `SketchAnnotate`, `MediaCutout`, `VideoClip`, `MetricCounter`, `Chart`, `DeviceFrame`, `CodeBlock`, `CursorClick`, `NodeFlow`, `TimelineUI`, `VectorStage`, `AudioWave`, `ChatBubble`
-- **7 Curated Themes:** `editorial-light` · `apple-keynote` · `midnight-saas` · `katana-crimson` · `nothing-mono` · `poster-pop` · `cyber-terminal`
-- **14 Transitions (`cut` + 13 animated):** `cut` · `fade` · `wipe-up` · `wipe-left` · `iris` · `blinds` · `zoom-punch` · `morph-blur` · `whip-left` · `whip-right` · `whip-up` · `flash-slam` · `split-curtain` · `shutter-slice`
-- **5 Built-in Presets:** `editorial-cutout` · `midnight-saas-launch` · `koto-01-spec` · `katana-kinetic-hype` · `ai-product-keynote`
+- **Core & PostFX:** `Video` (`postFx`, `bpm`), `Scene` (`flashColor`, `bgAsset`, `accent`, `effects`), `Camera` (`whip-zoom`, `shakeAt`, `follow`), `Backdrop` (19 variants), `MediaBg`, `GlowOrb`, `AudioCue`, `SubtitleTrack`
+- **Layouts & Precision:** `CenterStack`, `Split`, `BentoGrid`, `PosterGrid`, `CompareSplit`, `Overlay` (`world` / `screen`), `Pin`, `SafeZone`, `DeviceFrame`, `SketchAnnotate`, `SelectionBox`
+- **Typography, Media & Motion Modules:** `KineticText`, `RichText`, `DepthStack`, `Badge`, `Icon`, `LogoRow`, `CommandPill`, `PromptBox`, `Callout`, `Ticker`, `MediaCutout`, `VideoClip`, `MetricCounter`, `Chart`, `CodeBlock`, `CursorClick`, `NodeFlow`, `TimelineUI`, `VectorStage`, `AudioWave`, `ChatBubble`
+- **14 Curated Themes:** `editorial-light` · `apple-keynote` · `midnight-saas` · `katana-crimson` · `nothing-mono` · `poster-pop` · `cyber-terminal` · `linear-obsidian` · `swiss-minimal` · `editorial-serif` · `bold-ad-pop` · `luxury-gold` · `blueprint-tech` · `retro-synth`
+- **7 Built-in Presets:** `editorial-cutout` · `midnight-saas-launch` · `koto-01-spec` · `katana-kinetic-hype` · `ai-product-keynote` · `agent-live-workflow` · `v3-showcase`
 
 ---
 
@@ -95,21 +107,13 @@ Connect `kintax mcp` to **Antigravity (AGY)**, **Claude Code**, **Codex**, **Ope
 
 ```sh
 npm install
-npm run dev     # Product site + Interactive Studio on http://localhost:3000
-npm test        # Run all test suites (OpenUI Lang + Renderer + Presets + SSR)
-npm run lint    # tsc --noEmit
-npm run build   # Build production bundle -> dist/ (also writes dist/system-prompt.txt)
+npm run dev          # Product site + Interactive Studio on http://localhost:3000
+npm test             # Run all test suites (OpenUI Lang + Renderer + Presets + SSR)
+npm run lint         # tsc --noEmit
+npm run build        # Build production bundle -> dist/ (also writes dist/system-prompt.txt)
+make prepare-embed   # Sync dist/ + SKILL.md into internal/embed/
+go test ./...        # Run all Go CLI, MCP, render, config, and TTS tests
 ```
-
----
-
-## Documentation
-
-- [`ENGINE_CONTEXT.md`](./ENGINE_CONTEXT.md) — Ground-truth architecture, exact types, CDP bridge contract, and Go embed spec
-- [`V2_5_UPGRADE_MANIFEST.md`](./V2_5_UPGRADE_MANIFEST.md) — Surgical file manifest & Go CLI/MCP merge blueprint
-- [`CLI_MCP_CONTRACT.md`](./CLI_MCP_CONTRACT.md) — Chromium CDP + FFmpeg `image2pipe` & `adelay`/`amix` worker specification
-- [`SKILL.md`](./SKILL.md) — Agentic Motion Director profiles & self-QA rules
-- [`MERGE_NOTES.md`](./MERGE_NOTES.md) — Wave 1 (v2.5.1) handoff notes for Go CLI/MCP sync
 
 ---
 

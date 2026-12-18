@@ -151,9 +151,9 @@ export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
             fontSize: "clamp(12px, 2.6cqmin, 32px)",
             fontWeight: 500,
             color: fg,
-            whiteSpace: "nowrap",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
+            whiteSpace: "normal",
+            overflowWrap: "anywhere",
+            wordBreak: "break-word",
             lineHeight: 1.25,
           }}
         >

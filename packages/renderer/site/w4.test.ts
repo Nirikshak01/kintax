@@ -63,16 +63,18 @@ test("Preset 6 (Live Agent Workflow) uses dark theme, 4 scenes (~12s), required 
   assert.ok(htmlAfter.includes('data-clicked="true"'));
 });
 
-test("LandingView and DocsView render W4 copy, v2.5.1 highlights, Replay stream, 6 presets with NEW IN v2.5.1, and positional Docs syntax", () => {
+test("LandingView and DocsView render v3.0 copy, OS installer tabs, v3.0 highlights, Replay stream, 7 presets with NEW IN v3.0, and positional Docs syntax", () => {
   const noop = () => {};
   const landingHtml = renderToStaticMarkup(
     React.createElement(LandingView, { onNavigate: noop })
   );
 
-  assert.ok(landingHtml.includes("OFFICIAL @openuidev/lang-core • v2.5.1"));
+  assert.ok(landingHtml.includes("OFFICIAL @openuidev/lang-core • v3.0 • MONID-POWERED"));
   assert.ok(landingHtml.includes("Replay stream"));
-  assert.ok(landingHtml.includes("NEW IN v2.5.1"));
-  assert.ok(landingHtml.includes("Live Agent Workflow"));
+  assert.ok(landingHtml.includes("NEW IN v3.0"));
+  assert.ok(landingHtml.includes("Kintax v3.0 Showcase"));
+  assert.ok(landingHtml.includes("Linux / macOS"));
+  assert.ok(landingHtml.includes("Windows (PowerShell)"));
   assert.ok(
     landingHtml.includes(
       "curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh | sh"
@@ -83,9 +85,10 @@ test("LandingView and DocsView render W4 copy, v2.5.1 highlights, Replay stream,
   const docsHtml = renderToStaticMarkup(
     React.createElement(DocsView, { onNavigate: noop })
   );
-  assert.ok(docsHtml.includes("Kintax v2.5.1 Documentation"));
-  assert.ok(docsHtml.includes("OpenUI Lang v2.5.1 Reference"));
+  assert.ok(docsHtml.includes("Kintax v3.0.0 Documentation"));
+  assert.ok(docsHtml.includes("OpenUI Lang v3.0 Reference"));
   assert.ok(docsHtml.includes("createStreamingParser"));
   assert.ok(docsHtml.includes("SubtitleTrack([...]"));
+  assert.ok(docsHtml.includes("kintax setup monid"));
   assert.equal(docsHtml.includes("SubtitleTrack(style="), false);
 });
