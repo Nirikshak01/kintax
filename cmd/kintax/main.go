@@ -6,10 +6,12 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/Nirikshak01/kintax/internal/assets"
+	embedassets "github.com/Nirikshak01/kintax/internal/embed"
 	"github.com/Nirikshak01/kintax/internal/mcp"
 	"github.com/Nirikshak01/kintax/internal/render"
 	"github.com/Nirikshak01/kintax/internal/voice"
@@ -34,10 +36,18 @@ func main() {
 		printUsage()
 	case "validate":
 		err = runValidate(args)
+	case "still":
+		err = runStill(args)
 	case "inspect":
 		err = runInspect(args)
+	case "lint":
+		err = runLint(args)
 	case "render":
 		err = runRender(args)
+	case "doctor":
+		err = runDoctor(args)
+	case "schema":
+		err = runSchema(args)
 	case "cache":
 		err = runCache(args)
 	case "assets":
@@ -69,8 +79,12 @@ Usage:
 
 Commands:
   render      Render an .oui script to MP4 via headless Chromium CDP -> FFmpeg
-  inspect     Capture a 4x2 labeled QA contact sheet JPEG
+  still       Capture exact-timestamp PNG frames in one headless Chrome session
+  inspect     Capture a 4x2 contact sheet JPEG or --json DOM layout bboxes
+  lint        Run deterministic layout, asset, and targetId checks across scenes
   validate    Compile & validate an .oui script
+  doctor      Check Chrome, FFmpeg filters, Monid key presence, and .kintax/ access
+  schema      Output OpenUI Lang v2 system prompt or --json component catalog
   mcp         Start stdio MCP server
   assets      Search or resolve catalog SFX, BGM, icons, vectors, and textures
   voiceover   Generate Edge-TTS narration + word-level timestamps
@@ -116,12 +130,16 @@ func runValidate(args []string) error {
 	fs := flag.NewFlagSet("validate", flag.ContinueOnError)
 	asJSON := fs.Bool("json", false, "output JSON")
 	assetDir := fs.String("asset-dir", "", "project directory containing assets.lock.json")
-	pos, err := parseFlexibleFlags(fs, args, map[string]bool{"asset-dir": true})
+	minVersion := fs.String("min-version", "", "minimum required kintax binary version")
+	pos, err := parseFlexibleFlags(fs, args, map[string]bool{"asset-dir": true, "min-version": true})
 	if err != nil {
 		return err
 	}
+	if err := render.CheckMinVersion(version, *minVersion); err != nil {
+		return err
+	}
 	if len(pos) < 1 {
-		return fmt.Errorf("usage: kintax validate <script.oui> [--asset-dir <dir>] [--json]")
+		return fmt.Errorf("usage: kintax validate <script.oui> [--asset-dir <dir>] [--min-version <v>] [--json]")
 	}
 
 	sourceBytes, err := os.ReadFile(pos[0])
@@ -165,18 +183,130 @@ func runValidate(args []string) error {
 	return nil
 }
 
+type stillCLIOptions struct {
+	File       string
+	Timestamps []float64
+	OutDir     string
+	Aspect     string
+	AssetDir   string
+	Sidecar    bool
+	AsJSON     bool
+	MinVersion string
+}
+
+func parseStillArgs(args []string) (*stillCLIOptions, error) {
+	fs := flag.NewFlagSet("still", flag.ContinueOnError)
+	atSpec := fs.String("at", "", "comma-separated timestamps in seconds (e.g. 0.5,3.2,36.0)")
+	outDir := fs.String("o", ".", "output directory for captured PNG stills")
+	aspect := fs.String("aspect", "", "aspect override (16:9 | 9:16 | 1:1)")
+	assetDir := fs.String("asset-dir", "", "project directory containing assets.lock.json")
+	sidecar := fs.Bool("sidecar", false, "write <prefix>_stills.json sidecar in output directory")
+	asJSON := fs.Bool("json", false, "output JSON")
+	minVersion := fs.String("min-version", "", "minimum required kintax binary version")
+
+	pos, err := parseFlexibleFlags(fs, args, map[string]bool{
+		"at": true, "o": true, "aspect": true, "asset-dir": true, "min-version": true,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(pos) < 1 || strings.TrimSpace(*atSpec) == "" {
+		return nil, fmt.Errorf("usage: kintax still <file.oui> --at <t1,t2,...> -o <outDir> [--aspect 16:9|9:16|1:1] [--asset-dir <dir>] [--sidecar] [--json]")
+	}
+	timestamps, err := render.ParseTimestamps(*atSpec)
+	if err != nil {
+		return nil, err
+	}
+	return &stillCLIOptions{
+		File:       pos[0],
+		Timestamps: timestamps,
+		OutDir:     *outDir,
+		Aspect:     *aspect,
+		AssetDir:   *assetDir,
+		Sidecar:    *sidecar,
+		AsJSON:     *asJSON,
+		MinVersion: *minVersion,
+	}, nil
+}
+
+func runStill(args []string) error {
+	opts, err := parseStillArgs(args)
+	if err != nil {
+		return err
+	}
+	if err := render.CheckMinVersion(version, opts.MinVersion); err != nil {
+		return err
+	}
+
+	sourceBytes, err := os.ReadFile(opts.File)
+	if err != nil {
+		return fmt.Errorf("read %q: %w", opts.File, err)
+	}
+
+	prefix := strings.TrimSuffix(filepath.Base(opts.File), filepath.Ext(opts.File))
+	eng, err := render.NewEngine()
+	if err != nil {
+		return err
+	}
+	defer eng.Close()
+
+	res, err := eng.CaptureStills(render.StillOptions{
+		OuiSource:    string(sourceBytes),
+		FilePrefix:   prefix,
+		OutDir:       opts.OutDir,
+		Timestamps:   opts.Timestamps,
+		Aspect:       opts.Aspect,
+		AssetDir:     opts.AssetDir,
+		WriteSidecar: opts.Sidecar,
+	})
+	if err != nil {
+		return err
+	}
+
+	if opts.AsJSON {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(res)
+	}
+
+	for _, st := range res.Stills {
+		fmt.Printf("Wrote %s (scene=%s #%d, local=%.2fs, global=%.2fs, frame=%d)\n",
+			st.File, st.SceneID, st.SceneIndex, st.LocalTime, st.GlobalTime, st.Frame)
+	}
+	if res.SidecarPath != "" {
+		fmt.Printf("Sidecar: %s\n", res.SidecarPath)
+	}
+	return nil
+}
+
 func runInspect(args []string) error {
 	fs := flag.NewFlagSet("inspect", flag.ContinueOnError)
 	outPath := fs.String("o", "inspect.jpg", "output contact sheet JPEG path")
 	frames := fs.Int("frames", 8, "number of frames to sample")
+	atSpec := fs.String("at", "", "comma-separated timestamps in seconds (e.g. 1.0,4.5)")
 	aspect := fs.String("aspect", "", "aspect override (16:9 | 9:16 | 1:1)")
 	assetDir := fs.String("asset-dir", "", "project directory containing assets.lock.json")
-	pos, err := parseFlexibleFlags(fs, args, map[string]bool{"o": true, "frames": true, "aspect": true, "asset-dir": true})
+	asJSON := fs.Bool("json", false, "output structured __KINTAX_INSPECT__() JSON instead of JPEG contact sheet")
+	minVersion := fs.String("min-version", "", "minimum required kintax binary version")
+	pos, err := parseFlexibleFlags(fs, args, map[string]bool{
+		"o": true, "frames": true, "at": true, "aspect": true, "asset-dir": true, "min-version": true,
+	})
 	if err != nil {
 		return err
 	}
+	if err := render.CheckMinVersion(version, *minVersion); err != nil {
+		return err
+	}
 	if len(pos) < 1 {
-		return fmt.Errorf("usage: kintax inspect <script.oui> [-o inspect.jpg] [--frames 8] [--aspect 16:9|9:16|1:1] [--asset-dir <dir>]")
+		return fmt.Errorf("usage: kintax inspect <script.oui> [--at <t1,t2,...>] [--json] [-o inspect.jpg] [--frames 8] [--aspect 16:9|9:16|1:1] [--asset-dir <dir>]")
+	}
+
+	var timestamps []float64
+	if strings.TrimSpace(*atSpec) != "" {
+		timestamps, err = render.ParseTimestamps(*atSpec)
+		if err != nil {
+			return err
+		}
 	}
 
 	sourceBytes, err := os.ReadFile(pos[0])
@@ -190,11 +320,28 @@ func runInspect(args []string) error {
 	}
 	defer eng.Close()
 
+	if *asJSON {
+		bundle, err := eng.InspectLayout(render.InspectLayoutOptions{
+			OuiSource:  string(sourceBytes),
+			File:       pos[0],
+			Timestamps: timestamps,
+			Aspect:     *aspect,
+			AssetDir:   *assetDir,
+		})
+		if err != nil {
+			return err
+		}
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(bundle)
+	}
+
 	res, err := eng.Inspect(render.InspectOptions{
-		OuiSource: string(sourceBytes),
-		Aspect:    *aspect,
-		Frames:    *frames,
-		AssetDir:  *assetDir,
+		OuiSource:  string(sourceBytes),
+		Aspect:     *aspect,
+		Frames:     *frames,
+		Timestamps: timestamps,
+		AssetDir:   *assetDir,
 	})
 	if err != nil {
 		return err
@@ -219,6 +366,161 @@ func runInspect(args []string) error {
 	return nil
 }
 
+func runLint(args []string) error {
+	fs := flag.NewFlagSet("lint", flag.ContinueOnError)
+	layout := fs.Bool("layout", true, "run deterministic layout checks across all scenes")
+	strict := fs.Bool("strict", false, "exit non-zero if any layout/asset/target errors are found")
+	aspect := fs.String("aspect", "", "aspect override (16:9 | 9:16 | 1:1)")
+	assetDir := fs.String("asset-dir", "", "project directory containing assets.lock.json")
+	asJSON := fs.Bool("json", false, "output JSON")
+	minVersion := fs.String("min-version", "", "minimum required kintax binary version")
+
+	pos, err := parseFlexibleFlags(fs, args, map[string]bool{
+		"aspect": true, "asset-dir": true, "min-version": true,
+	})
+	if err != nil {
+		return err
+	}
+	if err := render.CheckMinVersion(version, *minVersion); err != nil {
+		return err
+	}
+	if len(pos) < 1 {
+		return fmt.Errorf("usage: kintax lint <file.oui> --layout [--strict] [--aspect 16:9|9:16|1:1] [--asset-dir <dir>] [--json]")
+	}
+	_ = *layout
+
+	sourceBytes, err := os.ReadFile(pos[0])
+	if err != nil {
+		return fmt.Errorf("read %q: %w", pos[0], err)
+	}
+
+	eng, err := render.NewEngine()
+	if err != nil {
+		return err
+	}
+	defer eng.Close()
+
+	res, err := eng.LintLayout(render.LintOptions{
+		OuiSource: string(sourceBytes),
+		File:      pos[0],
+		Strict:    *strict,
+		Aspect:    *aspect,
+		AssetDir:  *assetDir,
+	})
+	if err != nil {
+		return err
+	}
+
+	if *asJSON {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(res); err != nil {
+			return err
+		}
+	} else {
+		status := "PASS"
+		if !res.Passed {
+			status = "FAIL"
+		}
+		fmt.Printf("Lint %s: %s (%d scenes, %d frames, %dx%d, %d error(s), %d warning(s))\n",
+			res.File, status, res.ScenesChecked, res.FramesChecked, res.Width, res.Height,
+			len(res.Errors), len(res.Warnings))
+		for _, e := range res.Errors {
+			fmt.Printf("  [ERR  %s] scene=%s t=%.2fs %v: %s\n", e.Code, e.SceneID, e.Time, e.IDs, e.Message)
+		}
+		for _, w := range res.Warnings {
+			fmt.Printf("  [WARN %s] scene=%s t=%.2fs %v: %s\n", w.Code, w.SceneID, w.Time, w.IDs, w.Message)
+		}
+	}
+
+	if *strict && !res.Passed {
+		return fmt.Errorf("layout lint failed with %d error(s)", len(res.Errors))
+	}
+	return nil
+}
+
+func runDoctor(args []string) error {
+	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
+	asJSON := fs.Bool("json", false, "output JSON")
+	if _, err := parseFlexibleFlags(fs, args, map[string]bool{}); err != nil {
+		return err
+	}
+
+	report := render.RunDoctor(version)
+	if *asJSON {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(report); err != nil {
+			return err
+		}
+	} else {
+		fmt.Printf("Kintax Doctor v%s (%s/%s, %s)\n", report.Version, report.OS, report.Arch, report.GoVersion)
+		if report.Browser.OK {
+			fmt.Printf("  [OK]      Browser: %s (%s)\n", report.Browser.Path, report.Browser.Version)
+		} else {
+			fmt.Printf("  [MISSING] Browser: %s\n", report.Browser.Error)
+		}
+		if report.FFmpeg.OK {
+			fmt.Printf("  [OK]      FFmpeg:  %s (sidechaincompress=%v, loudnorm=%v)\n",
+				report.FFmpeg.Path, report.FFmpeg.Filters.SidechainCompress, report.FFmpeg.Filters.Loudnorm)
+		} else {
+			fmt.Printf("  [MISSING] FFmpeg:  %s\n", report.FFmpeg.Error)
+		}
+		if report.Monid.Configured {
+			fmt.Printf("  [OK]      Monid:   configured (source=%s)\n", report.Monid.Source)
+		} else {
+			fmt.Printf("  [INFO]    Monid:   not configured (optional)\n")
+		}
+		if report.KintaxDir.Writable {
+			fmt.Printf("  [OK]      Storage: %s writable (exists=%v)\n", report.KintaxDir.Path, report.KintaxDir.Exists)
+		} else {
+			fmt.Printf("  [ERROR]   Storage: %s not writable (%s)\n", report.KintaxDir.Path, report.KintaxDir.Error)
+		}
+	}
+
+	if !report.OK {
+		return fmt.Errorf("doctor checks failed")
+	}
+	return nil
+}
+
+func runSchema(args []string) error {
+	fs := flag.NewFlagSet("schema", flag.ContinueOnError)
+	asJSON := fs.Bool("json", false, "output JSON component catalog + minimum version")
+	minVersion := fs.String("min-version", "", "minimum required kintax binary version")
+	if _, err := parseFlexibleFlags(fs, args, map[string]bool{"min-version": true}); err != nil {
+		return err
+	}
+	if err := render.CheckMinVersion(version, *minVersion); err != nil {
+		return err
+	}
+
+	if !*asJSON {
+		fmt.Println(mcp.BuildSchemaPrompt(nil))
+		return nil
+	}
+
+	var catalog map[string]any
+	if len(embedassets.SchemaCatalogJSON) > 0 {
+		if err := json.Unmarshal(embedassets.SchemaCatalogJSON, &catalog); err != nil {
+			return fmt.Errorf("parse embedded schema catalog: %w", err)
+		}
+	}
+	if catalog == nil {
+		catalog = map[string]any{}
+	}
+	catalog["binaryVersion"] = version
+	if minV, ok := catalog["minVersion"].(string); ok && minV != "" {
+		if err := render.CheckMinVersion(version, minV); err != nil {
+			return err
+		}
+	}
+
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	return enc.Encode(catalog)
+}
+
 func runRender(args []string) error {
 	fs := flag.NewFlagSet("render", flag.ContinueOnError)
 	outPath := fs.String("o", "out.mp4", "output MP4 path")
@@ -228,11 +530,15 @@ func runRender(args []string) error {
 	assetDir := fs.String("asset-dir", "", "project directory containing assets.lock.json")
 	cleanCache := fs.Bool("clean-cache", false, "clean ~/.kintax/cache after render completes")
 	asJSON := fs.Bool("json", false, "output JSON summary")
+	minVersion := fs.String("min-version", "", "minimum required kintax binary version")
 
 	pos, err := parseFlexibleFlags(fs, args, map[string]bool{
-		"o": true, "aspect": true, "fps": true, "voiceover": true, "asset-dir": true,
+		"o": true, "aspect": true, "fps": true, "voiceover": true, "asset-dir": true, "min-version": true,
 	})
 	if err != nil {
+		return err
+	}
+	if err := render.CheckMinVersion(version, *minVersion); err != nil {
 		return err
 	}
 	if len(pos) < 1 {

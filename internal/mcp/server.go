@@ -21,6 +21,7 @@ import (
 const (
 	protocolVersion = "2024-11-05"
 	skillURI        = "kintax://skill"
+	serverVersion   = "2.5.1"
 )
 
 type rpcRequest struct {
@@ -145,7 +146,7 @@ func (s *Server) handleRequest(req rpcRequest) rpcResponse {
 				},
 				"serverInfo": map[string]any{
 					"name":    "kintax",
-					"version": "2.5.1",
+					"version": serverVersion,
 				},
 			},
 		}
@@ -231,6 +232,32 @@ func (s *Server) handleRequest(req rpcRequest) rpcResponse {
 func (s *Server) callTool(name string, rawArgs json.RawMessage) toolCallResult {
 	switch name {
 	case "kintax_schema":
+		var args struct {
+			Format        string `json:"format"`
+			KintaxVersion string `json:"kintax_version"`
+		}
+		if len(rawArgs) > 0 {
+			_ = json.Unmarshal(rawArgs, &args)
+		}
+		if err := render.CheckMinVersion(serverVersion, args.KintaxVersion); err != nil {
+			return errResult(err)
+		}
+		if strings.EqualFold(strings.TrimSpace(args.Format), "json") {
+			var catalog map[string]any
+			if len(embedassets.SchemaCatalogJSON) > 0 {
+				if err := json.Unmarshal(embedassets.SchemaCatalogJSON, &catalog); err != nil {
+					return errResult(err)
+				}
+			}
+			if catalog == nil {
+				catalog = map[string]any{}
+			}
+			catalog["binaryVersion"] = serverVersion
+			b, _ := json.MarshalIndent(catalog, "", "  ")
+			return toolCallResult{
+				Content: []contentBlock{{Type: "text", Text: string(b)}},
+			}
+		}
 		return toolCallResult{
 			Content: []contentBlock{{
 				Type: "text",
@@ -497,9 +524,173 @@ func (s *Server) callTool(name string, rawArgs json.RawMessage) toolCallResult {
 			Content: []contentBlock{{Type: "text", Text: string(summary)}},
 		}
 
+	case "kintax_still_at":
+		var args struct {
+			File          string            `json:"file"`
+			FilePath      string            `json:"filePath"`
+			OuiSource     string            `json:"ouiSource"`
+			Timestamps    []float64         `json:"timestamps"`
+			OutDir        string            `json:"outDir"`
+			Aspect        string            `json:"aspect"`
+			AssetDir      string            `json:"assetDir"`
+			AssetMap      map[string]string `json:"assetMap"`
+			Sidecar       bool              `json:"sidecar"`
+			KintaxVersion string            `json:"kintax_version"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errResult(err)
+		}
+		if err := render.CheckMinVersion(serverVersion, args.KintaxVersion); err != nil {
+			return errResult(err)
+		}
+		fileRef := firstNonEmpty(args.File, args.FilePath)
+		src, err := resolveOuiInput(args.OuiSource, fileRef)
+		if err != nil {
+			return errResult(err)
+		}
+		if len(args.Timestamps) == 0 {
+			return errResult(fmt.Errorf("timestamps array is required"))
+		}
+		prefix := "kintax"
+		if strings.TrimSpace(fileRef) != "" {
+			prefix = strings.TrimSuffix(filepath.Base(fileRef), filepath.Ext(fileRef))
+		}
+		eng, err := s.ensureEngine()
+		if err != nil {
+			return errResult(err)
+		}
+		res, err := eng.CaptureStills(render.StillOptions{
+			OuiSource:    src,
+			FilePrefix:   prefix,
+			OutDir:       args.OutDir,
+			Timestamps:   args.Timestamps,
+			Aspect:       args.Aspect,
+			AssetDir:     args.AssetDir,
+			AssetMap:     args.AssetMap,
+			WriteSidecar: args.Sidecar,
+		})
+		if err != nil {
+			return errResult(err)
+		}
+		b, _ := json.MarshalIndent(res, "", "  ")
+		return toolCallResult{
+			Content: []contentBlock{{Type: "text", Text: string(b)}},
+		}
+
+	case "kintax_inspect_layout":
+		var args struct {
+			File          string            `json:"file"`
+			FilePath      string            `json:"filePath"`
+			OuiSource     string            `json:"ouiSource"`
+			Timestamps    []float64         `json:"timestamps"`
+			Aspect        string            `json:"aspect"`
+			AssetDir      string            `json:"assetDir"`
+			AssetMap      map[string]string `json:"assetMap"`
+			KintaxVersion string            `json:"kintax_version"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errResult(err)
+		}
+		if err := render.CheckMinVersion(serverVersion, args.KintaxVersion); err != nil {
+			return errResult(err)
+		}
+		fileRef := firstNonEmpty(args.File, args.FilePath)
+		src, err := resolveOuiInput(args.OuiSource, fileRef)
+		if err != nil {
+			return errResult(err)
+		}
+		eng, err := s.ensureEngine()
+		if err != nil {
+			return errResult(err)
+		}
+		res, err := eng.InspectLayout(render.InspectLayoutOptions{
+			OuiSource:  src,
+			File:       fileRef,
+			Timestamps: args.Timestamps,
+			Aspect:     args.Aspect,
+			AssetDir:   args.AssetDir,
+			AssetMap:   args.AssetMap,
+		})
+		if err != nil {
+			return errResult(err)
+		}
+		b, _ := json.MarshalIndent(res, "", "  ")
+		return toolCallResult{
+			Content: []contentBlock{{Type: "text", Text: string(b)}},
+		}
+
+	case "kintax_lint_layout":
+		var args struct {
+			File          string            `json:"file"`
+			FilePath      string            `json:"filePath"`
+			OuiSource     string            `json:"ouiSource"`
+			Strict        bool              `json:"strict"`
+			Aspect        string            `json:"aspect"`
+			AssetDir      string            `json:"assetDir"`
+			AssetMap      map[string]string `json:"assetMap"`
+			KintaxVersion string            `json:"kintax_version"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errResult(err)
+		}
+		if err := render.CheckMinVersion(serverVersion, args.KintaxVersion); err != nil {
+			return errResult(err)
+		}
+		fileRef := firstNonEmpty(args.File, args.FilePath)
+		src, err := resolveOuiInput(args.OuiSource, fileRef)
+		if err != nil {
+			return errResult(err)
+		}
+		eng, err := s.ensureEngine()
+		if err != nil {
+			return errResult(err)
+		}
+		res, err := eng.LintLayout(render.LintOptions{
+			OuiSource: src,
+			File:      fileRef,
+			Strict:    args.Strict,
+			Aspect:    args.Aspect,
+			AssetDir:  args.AssetDir,
+			AssetMap:  args.AssetMap,
+		})
+		if err != nil {
+			return errResult(err)
+		}
+		b, _ := json.MarshalIndent(res, "", "  ")
+		return toolCallResult{
+			Content: []contentBlock{{Type: "text", Text: string(b)}},
+			IsError: args.Strict && !res.Passed,
+		}
+
+	case "kintax_doctor":
+		var args struct {
+			KintaxVersion string `json:"kintax_version"`
+		}
+		if len(rawArgs) > 0 {
+			_ = json.Unmarshal(rawArgs, &args)
+		}
+		if err := render.CheckMinVersion(serverVersion, args.KintaxVersion); err != nil {
+			return errResult(err)
+		}
+		report := render.RunDoctor(serverVersion)
+		b, _ := json.MarshalIndent(report, "", "  ")
+		return toolCallResult{
+			Content: []contentBlock{{Type: "text", Text: string(b)}},
+			IsError: !report.OK,
+		}
+
 	default:
 		return errResult(fmt.Errorf("unknown tool %q", name))
 	}
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func resolveOuiInput(ouiSource, filePath string) (string, error) {
@@ -527,10 +718,13 @@ func toolDefinitions() []map[string]any {
 	return []map[string]any{
 		{
 			"name":        "kintax_schema",
-			"description": "Returns the compact OpenUI Lang v2 specification, 20-component cheat-sheet, and available SFX/BGM category summaries.",
+			"description": "Returns the compact OpenUI Lang v2 specification, 40-component cheat-sheet, or JSON component catalog + minimum version.",
 			"inputSchema": map[string]any{
-				"type":       "object",
-				"properties": map[string]any{},
+				"type": "object",
+				"properties": map[string]any{
+					"format":         map[string]any{"type": "string", "enum": []string{"text", "json"}},
+					"kintax_version": map[string]any{"type": "string"},
+				},
 			},
 		},
 		{
@@ -642,6 +836,70 @@ func toolDefinitions() []map[string]any {
 					"clean_cache":    map[string]any{"type": "boolean"},
 					"assetDir":       map[string]any{"type": "string"},
 					"assetMap":       map[string]any{"type": "object"},
+				},
+			},
+		},
+		{
+			"name":        "kintax_still_at",
+			"description": "Captures exact-timestamp PNG stills in one headless Chromium session with sceneId, localTime, globalTime, and frame metadata.",
+			"inputSchema": map[string]any{
+				"type":     "object",
+				"required": []string{"timestamps"},
+				"properties": map[string]any{
+					"file":           map[string]any{"type": "string"},
+					"filePath":       map[string]any{"type": "string"},
+					"ouiSource":      map[string]any{"type": "string"},
+					"timestamps":     map[string]any{"type": "array", "items": map[string]any{"type": "number", "minimum": 0}},
+					"outDir":         map[string]any{"type": "string"},
+					"aspect":         map[string]any{"type": "string", "enum": []string{"16:9", "9:16", "1:1"}},
+					"assetDir":       map[string]any{"type": "string"},
+					"assetMap":       map[string]any{"type": "object"},
+					"sidecar":        map[string]any{"type": "boolean"},
+					"kintax_version": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			"name":        "kintax_inspect_layout",
+			"description": "Runs window.__KINTAX_INSPECT__() at exact timestamps (or mid/near-end of every scene) returning DOM bboxes, cursor hit-test, collisions, and audit issues.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"file":           map[string]any{"type": "string"},
+					"filePath":       map[string]any{"type": "string"},
+					"ouiSource":      map[string]any{"type": "string"},
+					"timestamps":     map[string]any{"type": "array", "items": map[string]any{"type": "number", "minimum": 0}},
+					"aspect":         map[string]any{"type": "string", "enum": []string{"16:9", "9:16", "1:1"}},
+					"assetDir":       map[string]any{"type": "string"},
+					"assetMap":       map[string]any{"type": "object"},
+					"kintax_version": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			"name":        "kintax_lint_layout",
+			"description": "Runs deterministic layout, asset://, and targetId checks across mid + near-end frames of every scene, returning pass/fail and structured issues.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"file":           map[string]any{"type": "string"},
+					"filePath":       map[string]any{"type": "string"},
+					"ouiSource":      map[string]any{"type": "string"},
+					"strict":         map[string]any{"type": "boolean"},
+					"aspect":         map[string]any{"type": "string", "enum": []string{"16:9", "9:16", "1:1"}},
+					"assetDir":       map[string]any{"type": "string"},
+					"assetMap":       map[string]any{"type": "object"},
+					"kintax_version": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			"name":        "kintax_doctor",
+			"description": "Checks Chrome/Chromium path & version, FFmpeg & sidechaincompress/loudnorm filters, Monid key presence (status only), and .kintax/ write access.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"kintax_version": map[string]any{"type": "string"},
 				},
 			},
 		},

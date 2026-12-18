@@ -1,4 +1,12 @@
 import { kintaxLibrary } from "./library";
+import {
+  SUPPORTED_COMPONENTS,
+  VALID_ASPECT_RATIOS,
+  VALID_ENTER_ANIMS,
+  VALID_SCENE_EFFECTS,
+  VALID_THEMES,
+  VALID_TRANSITIONS,
+} from "./types";
 
 /**
  * Kintax v2.5.1 — Library-Generated OpenUI Lang System Prompt
@@ -84,3 +92,47 @@ export function getOpenUISystemPrompt(
 }
 
 export const CANONICAL_PROMPT_EXAMPLE = CANONICAL_EXAMPLE;
+
+export interface OpenUISchemaCatalog {
+  schemaVersion: string;
+  minVersion: string;
+  componentCount: number;
+  components: Array<{ name: string; description: string }>;
+  groups: Array<{ name: string; components: string[]; notes?: string[] }>;
+  aspectRatios: readonly string[];
+  themes: readonly string[];
+  transitions: readonly string[];
+  enterAnims: readonly string[];
+  sceneEffects: readonly string[];
+}
+
+/**
+ * Generates a machine-readable component & enum catalog synchronized with `kintaxLibrary`.
+ */
+export function getOpenUISchemaCatalog(): OpenUISchemaCatalog {
+  const components = SUPPORTED_COMPONENTS.map((name) => {
+    const def = kintaxLibrary.components[name];
+    return {
+      name,
+      description: def?.description ?? "",
+    };
+  });
+  const groups = (kintaxLibrary.componentGroups ?? []).map((g) => ({
+    name: g.name,
+    components: [...g.components],
+    ...(g.notes ? { notes: [...g.notes] } : {}),
+  }));
+
+  return {
+    schemaVersion: "2.5.1",
+    minVersion: "2.5.0",
+    componentCount: components.length,
+    components,
+    groups,
+    aspectRatios: VALID_ASPECT_RATIOS,
+    themes: VALID_THEMES,
+    transitions: VALID_TRANSITIONS,
+    enterAnims: VALID_ENTER_ANIMS,
+    sceneEffects: VALID_SCENE_EFFECTS,
+  };
+}

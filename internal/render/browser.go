@@ -239,15 +239,24 @@ func (b *Browser) Seek(t float64) (float64, error) {
 
 // CaptureJPEG captures the current frame as JPEG bytes at the given quality (e.g. 92).
 func (b *Browser) CaptureJPEG(quality int) ([]byte, error) {
+	q := int64(quality)
+	return b.captureScreenshot(page.CaptureScreenshotFormatJpeg, &q)
+}
+
+// CapturePNG captures the current frame as lossless PNG bytes.
+func (b *Browser) CapturePNG() ([]byte, error) {
+	return b.captureScreenshot(page.CaptureScreenshotFormatPng, nil)
+}
+
+func (b *Browser) captureScreenshot(format page.CaptureScreenshotFormat, quality *int64) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(b.tabCtx, 90*time.Second)
 	defer cancel()
 
-	q := int64(quality)
 	fromSurface := true
 	optimizeForSpeed := true
 	res, err := chromedp.Call(ctx, page.CaptureScreenshot, page.CaptureScreenshotParams{
-		Format:           page.CaptureScreenshotFormatJpeg,
-		Quality:          &q,
+		Format:           format,
+		Quality:          quality,
 		FromSurface:      &fromSurface,
 		OptimizeForSpeed: &optimizeForSpeed,
 	})
@@ -268,4 +277,51 @@ func (b *Browser) Audit() (*AuditResult, error) {
 		return nil, fmt.Errorf("__KINTAX_AUDIT__ failed: %w", err)
 	}
 	return &res, nil
+}
+
+// InspectLayout runs window.__KINTAX_INSPECT__() on the currently seeked frame.
+func (b *Browser) InspectLayout() (*LayoutInspectResult, error) {
+	ctx, cancel := context.WithTimeout(b.tabCtx, 15*time.Second)
+	defer cancel()
+
+	expr := `typeof window.__KINTAX_INSPECT__ === "function" ? window.__KINTAX_INSPECT__() : null`
+	var res *LayoutInspectResult
+	resVal, err := chromedp.Run(ctx, chromedp.Evaluate[LayoutInspectResult](expr))
+	if err != nil {
+		return nil, fmt.Errorf("__KINTAX_INSPECT__ failed: %w", err)
+	}
+	res = &resVal
+	return res, nil
+}
+
+// UnanchoredTarget describes a Pin or Callout whose targetId did not resolve in the live DOM.
+type UnanchoredTarget struct {
+	Component string `json:"component"`
+	TargetID  string `json:"targetId"`
+}
+
+// QueryUnanchoredTargets checks the currently seeked scene DOM for Pin/Callout nodes
+// that failed to resolve their targetId.
+func (b *Browser) QueryUnanchoredTargets() ([]UnanchoredTarget, error) {
+	ctx, cancel := context.WithTimeout(b.tabCtx, 10*time.Second)
+	defer cancel()
+
+	expr := `(() => {
+		const out = [];
+		const active = document.querySelector('[data-scene-role="sole"]:not([data-audit-ignore="true"])')
+			|| document.querySelector('[data-scene-id]');
+		if (!active) return out;
+		active.querySelectorAll('[data-component="Pin"][data-pinned="false"]').forEach((el) => {
+			out.push({ component: "Pin", targetId: el.getAttribute("data-target") || "" });
+		});
+		active.querySelectorAll('[data-component="Callout"][data-anchored="false"]').forEach((el) => {
+			out.push({ component: "Callout", targetId: el.getAttribute("data-target") || "" });
+		});
+		return out;
+	})()`
+	res, err := chromedp.Run(ctx, chromedp.Evaluate[[]UnanchoredTarget](expr))
+	if err != nil {
+		return nil, fmt.Errorf("query unanchored targets: %w", err)
+	}
+	return res, nil
 }

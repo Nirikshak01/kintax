@@ -811,10 +811,34 @@ export function parseHexRgb(hex: string): [number, number, number] | null {
   return null;
 }
 
-export function computeContrastRatio(hexA: string, hexB: string): number {
-  const rgbA = parseHexRgb(hexA);
-  const rgbB = parseHexRgb(hexB);
-  if (!rgbA || !rgbB) return 0;
+export function parseColorRgba(
+  input: string
+): [number, number, number, number] | null {
+  const trimmed = input.trim();
+  const hexRgb = parseHexRgb(trimmed);
+  if (hexRgb) {
+    return [hexRgb[0], hexRgb[1], hexRgb[2], 1];
+  }
+  const m = trimmed.match(
+    /^rgba?\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)(?:\s*[,/]\s*([0-9.]+%?))?\s*\)$/i
+  );
+  if (!m) return null;
+  const r = Math.max(0, Math.min(255, parseFloat(m[1])));
+  const g = Math.max(0, Math.min(255, parseFloat(m[2])));
+  const b = Math.max(0, Math.min(255, parseFloat(m[3])));
+  let a = 1;
+  if (m[4] !== undefined) {
+    a = m[4].endsWith("%") ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+    a = Math.max(0, Math.min(1, a));
+  }
+  if ([r, g, b, a].some((n) => !Number.isFinite(n))) return null;
+  return [r, g, b, a];
+}
+
+export function computeContrastRatio(colorA: string, colorB: string): number {
+  const rgbaA = parseColorRgba(colorA);
+  const rgbaB = parseColorRgba(colorB);
+  if (!rgbaA || !rgbaB) return 0;
   const lum = (rgb: [number, number, number]) => {
     const ch = rgb.map((v) => {
       const s = v / 255;
@@ -822,8 +846,8 @@ export function computeContrastRatio(hexA: string, hexB: string): number {
     });
     return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
   };
-  const l1 = lum(rgbA);
-  const l2 = lum(rgbB);
+  const l1 = lum([rgbaA[0], rgbaA[1], rgbaA[2]]);
+  const l2 = lum([rgbaB[0], rgbaB[1], rgbaB[2]]);
   const bright = Math.max(l1, l2);
   const dark = Math.min(l1, l2);
   return Number(((bright + 0.05) / (dark + 0.05)).toFixed(2));

@@ -20,6 +20,22 @@ import type {
 import { clamp } from "./physics";
 import { ensureThemeFonts, getTheme, type ThemeTokens } from "./themes";
 import { runKintaxAudit, type KintaxAuditResult } from "./audit";
+import {
+  runKintaxInspect,
+  type InspectRuntimeContext,
+  type KintaxInspectResult,
+} from "./inspect";
+
+export interface SceneMetaSummary {
+  id: string;
+  index: number;
+  startTime: number;
+  endTime: number;
+  duration: number;
+  transition: string;
+  transitionDuration: number;
+  hasCaptions: boolean;
+}
 
 export interface KintaxStageMeta {
   duration: number;
@@ -32,6 +48,7 @@ export interface KintaxStageMeta {
   bgm?: string;
   bgmVolume: number;
   sceneCount: number;
+  scenes: SceneMetaSummary[];
   unresolved: string[];
   valid: boolean;
 }
@@ -73,6 +90,7 @@ declare global {
     __KINTAX_SEEK__?: (timeInSeconds: number) => Promise<number>;
     __KINTAX_META__?: () => KintaxStageMeta;
     __KINTAX_AUDIT__?: () => KintaxAuditResult;
+    __KINTAX_INSPECT__?: () => KintaxInspectResult;
   }
 }
 
@@ -292,6 +310,22 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
     ensureThemeFonts(themeTokens);
   }, [themeTokens]);
 
+  const mapScenesSummary = (tl: CompiledTimeline | null): SceneMetaSummary[] => {
+    if (!tl) return [];
+    const globalSubs = Boolean(tl.subtitles && tl.subtitles.cues.length > 0);
+    return tl.scenes.map((s) => ({
+      id: s.id,
+      index: s.index,
+      startTime: s.startTime,
+      endTime: s.endTime,
+      duration: s.duration,
+      transition: s.transition,
+      transitionDuration: s.transitionDuration,
+      hasCaptions:
+        globalSubs || Boolean(s.subtitles && s.subtitles.cues.length > 0),
+    }));
+  };
+
   // Ref snapshot so window.__KINTAX_META__() always returns fresh data synchronously
   const metaRef = useRef<KintaxStageMeta>({
     duration,
@@ -304,6 +338,7 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
     bgm: activeTimeline?.bgm,
     bgmVolume: activeTimeline?.bgmVolume ?? 0.35,
     sceneCount: activeTimeline?.scenes.length ?? 0,
+    scenes: mapScenesSummary(activeTimeline),
     unresolved: activeTimeline?.unresolved ?? [],
     valid: activeTimeline?.valid ?? false,
   });
@@ -319,8 +354,26 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
     bgm: activeTimeline?.bgm,
     bgmVolume: activeTimeline?.bgmVolume ?? 0.35,
     sceneCount: activeTimeline?.scenes.length ?? 0,
+    scenes: mapScenesSummary(activeTimeline),
     unresolved: activeTimeline?.unresolved ?? [],
     valid: activeTimeline?.valid ?? false,
+  };
+
+  const inspectCtxRef = useRef<InspectRuntimeContext>({
+    time: currentT,
+    fps,
+    width,
+    height,
+    aspect,
+    timeline: activeTimeline,
+  });
+  inspectCtxRef.current = {
+    time: currentT,
+    fps,
+    width,
+    height,
+    aspect,
+    timeline: activeTimeline,
   };
 
   const callbacksRef = useRef({ onCdpLoad, onCdpSeek });
@@ -372,10 +425,19 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
         bgm: effectiveTimeline.bgm,
         bgmVolume: effectiveTimeline.bgmVolume,
         sceneCount: effectiveTimeline.scenes.length,
+        scenes: mapScenesSummary(effectiveTimeline),
         unresolved: effectiveTimeline.unresolved,
         valid: effectiveTimeline.valid,
       };
       metaRef.current = nextMeta;
+      inspectCtxRef.current = {
+        time: 0,
+        fps: effectiveFps,
+        width: dims.width,
+        height: dims.height,
+        aspect: effectiveAspect,
+        timeline: effectiveTimeline,
+      };
 
       flushSync(() => {
         setBridgeTimeline(effectiveTimeline);
@@ -432,11 +494,16 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
       return runKintaxAudit();
     };
 
+    window.__KINTAX_INSPECT__ = (): KintaxInspectResult => {
+      return runKintaxInspect(inspectCtxRef.current);
+    };
+
     return () => {
       delete window.__KINTAX_LOAD__;
       delete window.__KINTAX_SEEK__;
       delete window.__KINTAX_META__;
       delete window.__KINTAX_AUDIT__;
+      delete window.__KINTAX_INSPECT__;
     };
   }, [registerCdpBridge]);
 

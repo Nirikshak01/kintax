@@ -21,8 +21,10 @@ export {
 export { compileAst, compileOpenUI } from "./compiler";
 export {
   getOpenUISystemPrompt,
+  getOpenUISchemaCatalog,
   CANONICAL_PROMPT_EXAMPLE,
   type OpenUIPromptOptions,
+  type OpenUISchemaCatalog,
 } from "./prompt";
 
 /**

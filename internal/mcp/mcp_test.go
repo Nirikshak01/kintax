@@ -34,7 +34,7 @@ func TestMCPStdioInitializeToolsSchemaAndAssets(t *testing.T) {
 		t.Fatalf("expected 5 JSON-RPC responses (notification skipped), got %d:\n%s", len(lines), out.String())
 	}
 
-	// Verify tools/list has all 6 tools
+	// Verify tools/list has all 13 tools
 	var toolsResp struct {
 		Result struct {
 			Tools []struct {
@@ -45,8 +45,17 @@ func TestMCPStdioInitializeToolsSchemaAndAssets(t *testing.T) {
 	if err := json.Unmarshal([]byte(lines[1]), &toolsResp); err != nil {
 		t.Fatalf("unmarshal tools/list: %v", err)
 	}
-	if len(toolsResp.Result.Tools) != 9 {
-		t.Fatalf("expected 9 MCP tools, got %d", len(toolsResp.Result.Tools))
+	if len(toolsResp.Result.Tools) != 13 {
+		t.Fatalf("expected 13 MCP tools, got %d", len(toolsResp.Result.Tools))
+	}
+	toolSet := make(map[string]bool, len(toolsResp.Result.Tools))
+	for _, tl := range toolsResp.Result.Tools {
+		toolSet[tl.Name] = true
+	}
+	for _, required := range []string{"kintax_still_at", "kintax_inspect_layout", "kintax_lint_layout", "kintax_doctor"} {
+		if !toolSet[required] {
+			t.Fatalf("expected MCP tool %q to be registered", required)
+		}
 	}
 
 	// Verify kintax://skill contains Kintax v2.5.1 content
@@ -120,5 +129,60 @@ func TestMCPAssetsAddAndList(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "sample-doc") || !strings.Contains(out.String(), ".kintax/assets/sample-doc.txt") {
 		t.Fatalf("unexpected MCP assets add/list output: %s", out.String())
+	}
+}
+
+func TestMCPDoctorAndSchemaVersionCheck(t *testing.T) {
+	srv, err := NewServer()
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+	defer srv.Close()
+
+	secret := "monid_secret_not_printed"
+	t.Setenv("MONID_API_KEY", secret)
+
+	docReq, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      1,
+		"method":  "tools/call",
+		"params":  map[string]any{"name": "kintax_doctor", "arguments": map[string]any{}},
+	})
+	schemaJSONReq, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      2,
+		"method":  "tools/call",
+		"params":  map[string]any{"name": "kintax_schema", "arguments": map[string]any{"format": "json"}},
+	})
+	staleReq, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      3,
+		"method":  "tools/call",
+		"params":  map[string]any{"name": "kintax_schema", "arguments": map[string]any{"kintax_version": "99.0.0"}},
+	})
+
+	input := string(docReq) + "\n" + string(schemaJSONReq) + "\n" + string(staleReq) + "\n"
+	var out bytes.Buffer
+	if err := srv.ServeStdio(strings.NewReader(input), &out); err != nil {
+		t.Fatalf("ServeStdio: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("expected 3 responses, got %d:\n%s", len(lines), out.String())
+	}
+	if strings.Contains(lines[0], secret) || !strings.Contains(lines[0], "ffmpeg") {
+		t.Fatalf("unexpected kintax_doctor output: %s", lines[0])
+	}
+	var schemaResp struct {
+		Result toolCallResult `json:"result"`
+	}
+	if err := json.Unmarshal([]byte(lines[1]), &schemaResp); err != nil {
+		t.Fatalf("unmarshal schema json response: %v", err)
+	}
+	if len(schemaResp.Result.Content) == 0 || !strings.Contains(schemaResp.Result.Content[0].Text, `"componentCount": 40`) {
+		t.Fatalf("expected 40-component JSON catalog in kintax_schema: %s", lines[1])
+	}
+	if !strings.Contains(lines[2], `"isError":true`) || !strings.Contains(lines[2], "upgrade") {
+		t.Fatalf("expected stale kintax_version error: %s", lines[2])
 	}
 }

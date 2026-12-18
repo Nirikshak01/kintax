@@ -22,6 +22,12 @@ import {
 } from "./physics";
 import { computeContrastRatio, getTheme } from "./themes";
 import { getAspectDimensions } from "./clock";
+import {
+  computeCollisions,
+  computeCursorHitTest,
+  computeRectBoundsFlags,
+} from "./inspect";
+import { getOpenUISchemaCatalog } from "../../lang/prompt";
 
 test("spring solver starts at 0 before delay, moves smoothly, and settles to 1", () => {
   assert.equal(spring(0, { preset: "snappy", delay: 0.2 }), 0);
@@ -170,4 +176,92 @@ test("getVelocityBlur returns exact 0 at p=0 and p=1 and peaks cleanly at p=0.5"
 
   const fastMid = getVelocityBlur(0.5, 0.42);
   assert.ok(fastMid > 0 && fastMid <= 28);
+});
+
+test("computeCollisions computes overlapPx and overlapArea while skipping ancestors and opposite CompareSplit panes", () => {
+  const collisions = computeCollisions([
+    {
+      id: "stack",
+      x: 100,
+      y: 100,
+      width: 500,
+      height: 400,
+      isAncestor: (idx) => idx >= 1,
+    },
+    { id: "title", x: 120, y: 120, width: 300, height: 80 },
+    { id: "badge", x: 400, y: 160, width: 120, height: 50 },
+    {
+      id: "leftCode",
+      x: 200,
+      y: 300,
+      width: 400,
+      height: 200,
+      compareSplitId: "split_1",
+      comparePane: "left",
+    },
+    {
+      id: "rightCode",
+      x: 200,
+      y: 300,
+      width: 400,
+      height: 200,
+      compareSplitId: "split_1",
+      comparePane: "right",
+    },
+  ]);
+
+  assert.equal(collisions.length, 1);
+  assert.equal(collisions[0].a, "title");
+  assert.equal(collisions[0].b, "badge");
+  assert.equal(collisions[0].overlapPx, 20);
+  assert.equal(collisions[0].overlapArea, 800);
+});
+
+test("computeCursorHitTest and computeRectBoundsFlags evaluate geometry accurately", () => {
+  const target = { x: 400, y: 300, width: 120, height: 48 };
+  assert.equal(computeCursorHitTest({ x: 460, y: 324 }, target), true);
+  assert.equal(computeCursorHitTest({ x: 521, y: 324 }, target, 2), true);
+  assert.equal(computeCursorHitTest({ x: 540, y: 324 }, target, 2), false);
+  assert.equal(computeCursorHitTest({ x: 10, y: 10 }, null), false);
+
+  const stage = { width: 1920, height: 1080 };
+  const safe = computeRectBoundsFlags(
+    { x: 200, y: 150, width: 600, height: 200 },
+    stage
+  );
+  assert.deepEqual(safe, {
+    clippedByStage: false,
+    inSafeArea: true,
+    inCaptionZone: false,
+  });
+
+  const captionClip = computeRectBoundsFlags(
+    { x: 200, y: 880, width: 800, height: 120 },
+    stage
+  );
+  assert.equal(captionClip.clippedByStage, false);
+  assert.equal(captionClip.inSafeArea, true);
+  assert.equal(captionClip.inCaptionZone, true);
+
+  const subCaption = computeRectBoundsFlags(
+    { x: 200, y: 940, width: 800, height: 80 },
+    stage,
+    true
+  );
+  assert.equal(subCaption.inCaptionZone, false);
+
+  const offstage = computeRectBoundsFlags(
+    { x: -20, y: 100, width: 200, height: 50 },
+    stage
+  );
+  assert.equal(offstage.clippedByStage, true);
+  assert.equal(offstage.inSafeArea, false);
+});
+
+test("getOpenUISchemaCatalog includes all 40 components and version metadata", () => {
+  const cat = getOpenUISchemaCatalog();
+  assert.equal(cat.componentCount, 40);
+  assert.equal(cat.components.length, 40);
+  assert.ok(cat.minVersion.length > 0);
+  assert.ok(cat.themes.includes("cyber-terminal"));
 });

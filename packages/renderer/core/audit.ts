@@ -1,7 +1,10 @@
+import { computeContrastRatio, parseColorRgba } from "./themes";
+
 export type AuditIssueType =
   | "text-clipped"
   | "text-overlap"
-  | "caption-zone-overlap";
+  | "caption-zone-overlap"
+  | "low-contrast";
 
 export interface AuditIssue {
   type: AuditIssueType;
@@ -60,7 +63,7 @@ const VISUAL_COMPONENT_SELECTOR = [
   '[data-component="KineticText"]',
 ].join(", ");
 
-function isIgnoredElement(el: Element): boolean {
+export function isIgnoredElement(el: Element): boolean {
   if (el.getAttribute("data-audit-ignore") === "true") return true;
   if (el.getAttribute("aria-hidden") === "true") return true;
   if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
@@ -96,7 +99,7 @@ function resolveAuditId(el: Element): string {
   return txt ? `node:${txt}` : el.tagName.toLowerCase();
 }
 
-function rectToSimple(r: DOMRect | ClientRect) {
+export function rectToSimple(r: DOMRect | ClientRect) {
   return {
     left: r.left,
     top: r.top,
@@ -365,10 +368,60 @@ export function runKintaxAudit(): KintaxAuditResult {
     }
   }
 
-  return evaluateAuditBoxes({
+  const result = evaluateAuditBoxes({
     sceneId,
     stageRect,
     hasBottomCaptions,
     boxes,
   });
+
+  // 4. Contrast warnings on text boxes when flat background color can be resolved
+  const hasDynamicBgMedia = Boolean(
+    soleScene.querySelector(
+      '[data-scene-bg-asset="true"], [data-component="MediaBg"], [data-component="VideoClip"]'
+    )
+  );
+  if (!hasDynamicBgMedia && typeof window.getComputedStyle === "function") {
+    const seenContrastIds = new Set<string>();
+    for (const box of boxes) {
+      if (!box.isText || box.isTicker || seenContrastIds.has(box.id)) continue;
+      const cs = window.getComputedStyle(box.el);
+      if (cs.webkitTextFillColor === "transparent") continue;
+      const fg = parseColorRgba(cs.color);
+      if (!fg || fg[3] < 0.8) continue;
+
+      let bgColorStr: string | null = null;
+      let cur: Element | null = box.el;
+      let abortedByGradient = false;
+      while (cur) {
+        const curCs = window.getComputedStyle(cur);
+        if (cur !== stageEl && curCs.backgroundImage && curCs.backgroundImage !== "none") {
+          abortedByGradient = true;
+          break;
+        }
+        const bgRgba = parseColorRgba(curCs.backgroundColor);
+        if (bgRgba && bgRgba[3] >= 0.85) {
+          bgColorStr = curCs.backgroundColor;
+          break;
+        }
+        if (cur === stageEl) break;
+        cur = cur.parentElement;
+      }
+      if (abortedByGradient || !bgColorStr) continue;
+
+      const fontSize = parseFloat(cs.fontSize || "16");
+      const minRatio = Number.isFinite(fontSize) && fontSize < 24 ? 4.5 : 3.0;
+      const ratio = computeContrastRatio(cs.color, bgColorStr);
+      if (ratio > 0 && ratio < minRatio) {
+        seenContrastIds.add(box.id);
+        result.issues.push({
+          type: "low-contrast",
+          ids: [box.id],
+          detail: `${box.id} contrast ratio ${ratio}:1 is below ${minRatio}:1`,
+        });
+      }
+    }
+  }
+
+  return result;
 }

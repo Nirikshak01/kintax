@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
-import {getOpenUISystemPrompt} from './packages/lang/prompt';
+import {getOpenUISchemaCatalog, getOpenUISystemPrompt} from './packages/lang/prompt';
 
 export default defineConfig(() => {
   return {
@@ -30,6 +30,11 @@ export default defineConfig(() => {
             fs.writeFileSync(
               path.join(distDir, 'system-prompt.txt'),
               getOpenUISystemPrompt(),
+              'utf8'
+            );
+            fs.writeFileSync(
+              path.join(distDir, 'schema-catalog.json'),
+              JSON.stringify(getOpenUISchemaCatalog(), null, 2) + '\n',
               'utf8'
             );
           }

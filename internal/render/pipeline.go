@@ -134,11 +134,12 @@ func (e *Engine) ValidateWithAssetDir(ouiSource, assetDir string) (*ValidateResu
 
 // InspectOptions configures kintax inspect.
 type InspectOptions struct {
-	OuiSource string
-	Aspect    string
-	Frames    int
-	AssetDir  string
-	AssetMap  map[string]string
+	OuiSource  string
+	Aspect     string
+	Frames     int
+	Timestamps []float64
+	AssetDir   string
+	AssetMap   map[string]string
 }
 
 // InspectResult contains the 4x2 contact sheet JPEG bytes and metadata.
@@ -211,17 +212,25 @@ func (e *Engine) Inspect(opts InspectOptions) (*InspectResult, error) {
 		dur = 1.0
 	}
 
-	captured := make([]ContactFrame, 0, frames)
-	timestamps := make([]float64, 0, frames)
+	sampleTimes := opts.Timestamps
+	if len(sampleTimes) == 0 {
+		sampleTimes = make([]float64, 0, frames)
+		for i := 0; i < frames; i++ {
+			t := ((float64(i) + 0.5) / float64(frames)) * dur
+			if t > dur {
+				t = dur
+			}
+			sampleTimes = append(sampleTimes, t)
+		}
+	}
+
+	captured := make([]ContactFrame, 0, len(sampleTimes))
+	timestamps := make([]float64, 0, len(sampleTimes))
 	auditByScene := make(map[string]*AuditResult)
 	var sceneOrder []string
 	issueSeen := make(map[string]struct{})
 
-	for i := 0; i < frames; i++ {
-		t := ((float64(i) + 0.5) / float64(frames)) * dur
-		if t > dur {
-			t = dur
-		}
+	for i, t := range sampleTimes {
 		if _, err := b.Seek(t); err != nil {
 			return nil, err
 		}
