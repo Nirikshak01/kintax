@@ -1,8 +1,8 @@
-# Kintax v3.0.1 — Agentic Motion Director Skill (`SKILL.md`)
+# Kintax v3.4.0 — Agentic Motion Director Skill (`SKILL.md`)
 
 Use this skill whenever generating, editing, inspecting, or rendering a Kintax `.oui` motion graphics video via MCP, CLI, or web chat.
 
-Kintax is a deterministic, container-query-driven motion engine powered by official **OpenUI Lang** positional syntax. Every visual property, spring, velocity blur, camera follow/shake, and PostFX layer is a pure mathematical function `f(t)` with zero raw pixel coordinates—meaning a single `.oui` script renders cleanly across `16:9` widescreen, `9:16` vertical reels, and `1:1` square formats.
+Kintax is a deterministic, container-query-driven motion engine powered by official **OpenUI Lang** positional syntax (**41 components · 14 themes · 22 transitions · 18 enters · 7 effects · 19 backdrops**). Every visual property, spring, velocity blur, camera follow/shake, sub-target drag trajectory, and PostFX layer is a pure mathematical function `f(t)` with zero raw pixel coordinates—meaning a single `.oui` script renders cleanly across `16:9` widescreen, `9:16` vertical reels, and `1:1` square formats.
 
 ---
 
@@ -21,143 +21,190 @@ Once connected (`kintax setup monid` or `MONID_API_KEY` env var overriding `~/.c
 
 ---
 
-## 2. Mandatory Closed-Loop Agent Workflow
+## 2. Mandatory Closed-Loop Visual Verify Workflow
 
-Never guess layouts or render blind. Always execute this closed loop:
+Never guess layouts or render blind. Always execute this exact loop:
 
-1. **Preflight once (`kintax doctor --json`):** Verify Chrome/Chromium, FFmpeg (`sidechaincompress`, `loudnorm`), Monid key status (`env` / `file` / `none`), and `.kintax/` write access.
-2. **Fetch & lock external assets -> `asset://<id>`:** Use Monid + `kintax assets fetch` / `kintax assets add` so every logo, cutout, screenshot, or audio cue resolves deterministically from `.kintax/assets/`.
-3. **Optional voiceover + word timings:** Run `kintax tts --provider edge --text "..." --out vo.mp3 --words-out words.json` (or `--provider elevenlabs`), then `kintax subtitles --from-words words.json` to emit synced `SubtitleTrack` cues.
-4. **Author `.oui` using official positional OpenUI Lang:** Load `kintax_schema` (`getOpenUISystemPrompt`) and keep **at most 3–4 visual components per scene** so nothing crowds or clips.
-5. **Validate -> Lint -> Inspect -> Still -> Render:**
-   - `kintax validate script.oui --json` -> `valid === true`, `errors.length === 0`, `unresolved.length === 0`.
-   - `kintax lint script.oui --layout --strict --json` -> catches `TEXT_TOO_SMALL`, `COMPONENT_COLLISION`, clipping, off-canvas bounds, and broken `target`/`follow` IDs deterministically.
-   - `kintax still script.oui --at <t1,t2> -o frame.png` (or `-o preview/` for multiple timestamps) -> spot-check rendered frames visually.
-   - `kintax inspect script.oui --at <t1,t2,...> --json` -> verify exact DOM bounding boxes (`__KINTAX_INSPECT__()`) and computed `fontPx`.
-   - `kintax render script.oui --scene <id> --draft --cache .kintax/cache --resume -o draft.mp4` -> fast iteration before full export (`--voiceover vo.mp3 --fit-policy pad-audio`).
-   - `kintax audio meter out.mp4 --json` -> verify broadcast loudness (`-14 LUFS`, true peak `<= -1.0 dBTP`).
+1. **Validate (`kintax validate script.oui --json`):** Confirm `valid === true`, `errors.length === 0` (catches `INVALID_TARGET_PART` with valid part lists!), and `unresolved.length === 0`.
+2. **Lint (`kintax lint script.oui --layout --strict --json`):** Catch `TEXT_TOO_SMALL`, `COMPONENT_COLLISION`, `CURSOR_CLICK_TOO_EARLY`, clipping, off-canvas bounds, and broken `target`/`follow` IDs deterministically.
+3. **Inspect (`kintax inspect script.oui --at <t1,t2,...> --json`):** Read exact DOM bounding boxes (`__KINTAX_INSPECT__()`), computed `fontPx`, `elements[].subTargets` (`[{ id, x, y, width, height }]`), and `elements[].timing` (`{ enterStart, enterEnd }`) before tuning pointer timings or callout offsets.
+4. **Contact Sheet / Still (`kintax inspect script.oui -o sheet.jpg` or `kintax still script.oui --at <t1,t2> -o frame.png`):** Visually confirm composition, handle alignment, portrait wrapping, and chrome fade-out.
+5. **Fix & Re-verify:** Repair any issue surfaced by steps 1–4 and re-run until clean.
+6. **Render (`kintax render script.oui -o out.mp4`):** Export final MP4 (use `--scene <id> --draft --cache .kintax/cache --resume` for fast iteration, then `kintax audio meter out.mp4 --json` for `-14 LUFS`).
 
 ---
 
-## 3. Official OpenUI Lang Syntax Rules (Strict Rule 5 Compliance)
+## 3. Official OpenUI Lang Syntax & Sub-Target Registry (v3.4.0)
 
 1. **Positional Arguments + Trailing `opts`:** Pass primary arguments positionally in signature order, with optional properties inside a single trailing `{ ... }` object (never `prop=value` inside parentheses).
-   - `root = Video("16:9", "linear-obsidian", [s1, s2], { fps: 60, bgm: "voxel_revolution", postFx: { bloom: 0.25, vignette: 0.25, grain: 0.03 } })`
-   - `s1 = Scene(2.8, [Backdrop("swiss-grid"), hero], { transition: "wipe-up", transitionDuration: 0.4, sfx: "whoosh_crisp_short" })`
-   - `hero = RichText("Ship **10x** {{faster}} today.", { size: "xl", delay: 0.15 })`
-   - `pill = CommandPill("curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh | sh", { copyAt: 1.6, fit: "shrink" })`
-   - `note = Pin("pill", "bottom", [Badge("Copy & Run", "accent")], { gap: 12 })`
-   - `sfx1 = AudioCue(1.6, "ui_click_crisp", { volume: 0.9 })`
-2. **Plain-Number Seconds:** All durations, delays, `transitionDuration`, `clickAt`, `copyAt`, `shakeAt`, `AudioCue.at`, and `SubtitleCue` `start`/`end` values are plain numbers in seconds (e.g. `2.8`, `0.4`, min scene duration `0.35`). Never write `2.8s` or `450ms`.
-3. **Statement Assignment IDs:** Assign identifiers via top-level OpenUI statements (`copyBtn = Badge("Copy")`, referenced as `[copyBtn]` or `"copyBtn"` in `Pin`/`Callout`/`CursorClick`/`Camera(..., { follow: "copyBtn" })`) rather than passing `id=...` props.
+2. **Plain-Number Seconds:** All durations, delays, `transitionDuration`, `clickAt`, `grabAt`, `releaseAt`, `copyAt`, `shakeAt`, `hideChromeAt`, `AudioCue.at`, and `SubtitleCue` timestamps are plain numbers in seconds (min scene duration `0.35`).
+3. **Statement Assignment IDs & Semantic Sub-Targets (`id:part`):**
+   - `CommandPill`: `:copy`
+   - `PromptBox`: `:input`, `:submit`, `:chips`
+   - `SelectionBox`: `:box`, `:handle-tl`, `:handle-tr`, `:handle-bl`, `:handle-br`
+   - `NodeFlow`: `:node-0..node-4`
+   - `BentoGrid`: `:card-0..card-N`
+   - Passing an unknown part (e.g. `p3_prompt:foo`) fails compilation with `INVALID_TARGET_PART` listing the valid parts.
 4. **Coordinate & Scale Contracts:**
-   - **Zero pixel coordinates on flow components:** Never pass `x`, `y`, `width`, `height`, `top`, `bottom`, `left`, or `right` on flow components.
-   - **`Overlay` coordinates (`0..100` stage %):** On `Overlay(children, { space, anchor, x, y, width, height, zIndex })`, numeric `x`, `y`, `width`, and `height` are **stage percentages (`0..100`)** (e.g., `x: 94, y: 6` = 94% from left, 6% from top; keep inside `6..94` safe margins).
-   - **`PostFxConfig` intensities (`0..1`):** On `Video(..., { postFx: { bloom, chromatic, grain, vignette, letterbox, effects } })`, numeric `bloom`, `chromatic`, `grain`, and `vignette` use normalized **`0.0` to `1.0`** scales (e.g., `bloom: 0.22, grain: 0.03, vignette: 0.25`).
+   - Never pass `x`, `y`, `width`, `height`, `top`, `bottom`, `left`, or `right` on flow components.
+   - `Overlay(children, { space, anchor, x, y, width, height, zIndex })` uses `0..100` stage percentages (`6..94` safe margins).
+   - `PostFxConfig` (`bloom`, `chromatic`, `grain`, `vignette`) uses normalized `0.0..1.0` scales.
 5. **14 Curated Themes (`ThemeName`):**
    - Light: `editorial-light`, `nothing-mono`, `poster-pop`, `swiss-minimal`, `editorial-serif`, `bold-ad-pop`.
    - Dark: `midnight-saas`, `katana-crimson`, `apple-keynote`, `cyber-terminal`, `linear-obsidian`, `luxury-gold`, `blueprint-tech`, `retro-synth`.
 
 ---
 
-## 4. Two Explicit Director Profiles (Choose Before Writing)
+## 4. Transition & 3D Mood / Speed Matrix (All 22 Transitions)
 
-### Profile A — Editorial / Keynote Mode
-Best for product launches, SaaS walkthroughs, hardware specs, and storytelling explainers.
-- **Pacing:** **`2.2–4.0`** seconds per scene; `transitionDuration: 0.35..0.5` (never >50% of adjacent scenes).
-- **Transitions & Optics:** `wipe-up`, `split-curtain`, `morph-blur`, `iris`, `fade`, `card-push`, `page-flip-3d`; `Camera("push-in", 0.35, { rackBlurFrom: 5, rackBlurTo: 0, follow: "targetId" })`.
-- **Components:** `Split`, `CompareSplit`, `BentoGrid`, `Chart`, `SketchAnnotate`, `MediaCutout("asset://hero", "polaroid")`, `DeviceFrame`, `CodeBlock`, `Icon`, `LogoRow`, `CommandPill`, `PromptBox`, `RichText`, `CursorClick`.
-- **PostFX:** Subtle polish (`postFx: { bloom: 0.22, vignette: 0.25, grain: 0.02 }`).
-
-### Profile B — Hyper-Kinetic Hype Mode
-Best for viral developer hooks, brutalist trailers, AI drops, and high-energy launch reels.
-- **Pacing:** Rapid **`0.5–1.8`** second cuts (`min 0.35` scene duration; `fps: 60` recommended); `transitionDuration: 0.18..0.28`.
-- **Transitions & Optics:** `flash-slam`, `whip-left`, `whip-right`, `whip-up`, `whip-down`, `shutter-slice`, `zoom-punch-in`, `crash-zoom-blur`, `diagonal-slash`, `rgb-glitch-cut`. Pair impacts with `Camera("whip-zoom", 0.75, { shakeAt: 0.12, shakeIntensity: 0.7, shakeDuration: 0.25 })`.
-- **Components & Motion:** `KineticText("...", "poster-slam", { enter: "stretch-x"|"letter-stretch"|"word-stagger-pop", viewfinder: true, bloom: true })`, `DepthStack`, `SelectionBox`, `Callout`, `MediaBg`, `NodeFlow(..., { beamStyle: "pulse" })`, `VectorStage("bezier-editor"|"starburst"|"radar")`, `Ticker(..., "ribbon")`.
-- **Scene Effects & Audio:** `effects: ["laser-sweep", "halftone-dots", "duotone-grade", "rgb-glitch-burst", "depth-of-field-blur", "diagonal-wipe-mask", "circle-iris-mask"]`, `postFx: { bloom: 0.45, grain: 0.14, vignette: 0.4, letterbox: true }`, plus verified `AudioCue` IDs (`impact_sub_boom`, `riser_phaser_up`, `whoosh_fast_air`, `impact_hit_punch`).
+| Category | Transitions | Best Duration | Director Mood / Pairing |
+| --- | --- | --- | --- |
+| **Fast / Punchy** | `cut`, `flash-slam`, `whip-left`, `whip-right`, `whip-up`, `whip-down`, `zoom-punch`, `zoom-punch-in`, `zoom-punch-out`, `crash-zoom-blur` | `0.18–0.28` | High-energy hooks, hype cuts (`katana-crimson`, `Camera("whip-zoom")` + `shakeAt`, `impact_sub_boom`). |
+| **Smooth / Editorial** | `fade`, `wipe-up`, `wipe-left`, `iris`, `blinds`, `morph-blur`, `split-curtain`, `shutter-slice`, `card-push` | `0.32–0.48` | Keynote storytelling, SaaS walkthroughs, product specs (`linear-obsidian`, `editorial-light`, `whoosh_crisp_short`). |
+| **3D / Glitch** | `page-flip-3d`, `diagonal-slash`, `rgb-glitch-cut` | `0.26–0.42` | Editorial flips, cyber reveals, beat-drop stingers (`cyber-terminal`, `retro-synth`, `glitch_short`). |
 
 ---
 
-## 5. Five Golden Scene Recipes (Copy-Paste Ready)
+## 5. Golden Recipes (v3.4.0 — CI Verified)
 
-Keep **max 3–4 visual components per scene** so reflow between `16:9`, `9:16`, and `1:1` stays crisp and collision-free.
+Every `.oui` fenced block below compiles with **0 errors**.
 
-### Recipe 1: Title Slam Opener
+### Recipe 1: `PromptBox:submit` / `:input` + `Callout`
 ```openui
-s1 = Scene(1.6, [
-  Camera("whip-zoom", 0.7, { shakeAt: 0.12, shakeIntensity: 0.65, shakeDuration: 0.22 }),
-  Backdrop("aurora", { patternOpacity: 0.35 }),
-  CenterStack([tag1, slam1, sub1], { gap: "md" })
-], { transition: "flash-slam", transitionDuration: 0.22, sfx: "impact_sub_boom" })
-tag1 = Badge("RELEASE V3", "accent", { enter: "spring-scale", delay: 0.04 })
-slam1 = KineticText("BUILD FASTER", "poster-slam", { enter: "stretch-x", bloom: true, delay: 0.08 })
-sub1 = RichText("Deterministic **OpenUI** motion for *every* screen.", { size: "md", delay: 0.22 })
+root = Video("16:9", "linear-obsidian", [s1], { fps: 30, title: "PromptBox Sub-Targets" })
+s1 = Scene(3.8, [
+  Backdrop("swiss-grid", { vignette: true }),
+  CenterStack([prompt1], { gap: "md" }),
+  inputNote,
+  submitClick
+], { transition: "wipe-up", transitionDuration: 0.35, sfx: "whoosh_crisp_short" })
+prompt1 = PromptBox("Design a crisp launch trailer", {
+  placeholder: "Describe your video...",
+  chips: ["16:9", "60fps", "Keynote"],
+  buttonLabel: "Generate",
+  submitAt: 1.9,
+  delay: 0.1
+})
+inputNote = Callout("prompt1:input", "Live typed prompt", { edge: "top-left", dx: -44, dy: -40, delay: 0.65 })
+submitClick = CursorClick("prompt1:submit", 1.85, "Submit!", { from: "bottom-right", style: "pointer", sfx: "ui_click_crisp" })
 ```
 
-### Recipe 2: Split Code + NodeFlow Pipeline
+### Recipe 2: `SelectionBox` Live `resize` + `hideChromeAt` + `CursorDrag` on `:handle-br`
 ```openui
-s2 = Scene(3.4, [
+root = Video("16:9", "editorial-light", [s1], { fps: 30, title: "Handle Resize Drag" })
+s1 = Scene(3.2, [
+  Camera("push-in", 0.3),
+  Backdrop("paper-grain", { vignette: true }),
+  CenterStack([sel], { gap: "md" }),
+  dragHandle
+], { transition: "fade", transitionDuration: 0.3, sfx: "transition_soft_slide" })
+sel = SelectionBox([KineticText("Resize live.", "title", { enter: "mask-rise", delay: 0.08 })], {
+  label: "Hero Title",
+  showDimensions: true,
+  resize: { from: 0.85, to: 1.15, startAt: 0.8, duration: 1.0 },
+  hideChromeAt: 2.1,
+  delay: 0.05
+})
+dragHandle = CursorDrag("sel:handle-br", {
+  from: "bottom-right",
+  grabAt: 0.8,
+  releaseAt: 1.8,
+  exitTo: "top-right",
+  name: "Director",
+  color: "#FF5C35",
+  style: "pointer"
+})
+```
+
+### Recipe 3: Multi-Cursor Parallel Choreography (`name` + `color`)
+```openui
+root = Video("16:9", "midnight-saas", [s1], { fps: 30, title: "Multiplayer Canvas" })
+s1 = Scene(3.6, [
+  Backdrop("dot-grid"),
+  grid,
+  mayaCur,
+  leoCur,
+  avaCur
+], { transition: "split-curtain", transitionDuration: 0.35, sfx: "ui_pop_button" })
+grid = BentoGrid([c1, c2, c3], 3, { gap: "md", stagger: 0.12 })
+c1 = MetricCounter(41, "Components", { delay: 0.0 })
+c2 = MetricCounter(22, "Transitions", { delay: 0.0 })
+c3 = MetricCounter(14, "Themes", { delay: 0.0 })
+mayaCur = CursorClick("grid:card-0", 1.15, "", { from: "top-left", name: "Maya", color: "#38BDF8" })
+leoCur = CursorClick("grid:card-1", 1.35, "", { from: "bottom-center", name: "Leo", color: "#A78BFA" })
+avaCur = CursorClick("grid:card-2", 1.55, "", { from: "top-right", name: "Ava", color: "#34D399" })
+```
+
+### Recipe 4: Portrait `9:16` Stacked `CommandPill` (Long Install URL)
+```openui
+root = Video("9:16", "linear-obsidian", [s1], { fps: 30, title: "Portrait Install CTA" })
+s1 = Scene(3.5, [
+  Backdrop("radial-spot"),
+  CenterStack([ctaHead, installCmd], { gap: "lg" }),
+  copyPtr
+], { transition: "iris", transitionDuration: 0.35, sfx: "ui_pop_button" })
+ctaHead = KineticText("Install in one line", "title", { enter: "mask-rise", delay: 0.08 })
+installCmd = CommandPill("curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh | sh", {
+  layout: "auto",
+  copyLabel: "Copy command",
+  copiedLabel: "Copied!",
+  copyAt: 1.7,
+  delay: 0.2
+})
+copyPtr = CursorClick("installCmd:copy", 1.65, "Copied!", { from: "bottom-right", style: "pointer", sfx: "ui_click_crisp" })
+```
+
+### Recipe 5: Split `CodeBlock` + `NodeFlow` Sub-Target Highlight
+```openui
+root = Video("16:9", "blueprint-tech", [s1], { fps: 30, title: "Pipeline Sub-Target" })
+s1 = Scene(3.4, [
   Backdrop("swiss-grid", { vignette: true }),
   Split(
-    [CenterStack([pipeBadge, code1], { gap: "sm", align: "start" })],
-    [flow1],
+    [CenterStack([pipeTag, cliCode], { gap: "sm", align: "start" })],
+    [pipeFlow],
     { ratio: "50-50", direction: "auto", gap: "md" }
-  )
-], { transition: "wipe-up", transitionDuration: 0.35, sfx: "whoosh_crisp_short" })
-pipeBadge = Badge("ONE PIPELINE", "neutral", { enter: "spring-scale", delay: 0.05 })
-code1 = CodeBlock("kintax lint demo.oui --strict\nkintax render demo.oui -o out.mp4", "bash", { typing: true, delay: 0.12 })
-flow1 = NodeFlow([
-  { id: "n1", label: "Parse", sublabel: "Rule 5", icon: "code" },
-  { id: "n2", label: "Inspect", sublabel: "DOM", icon: "search" },
-  { id: "n3", label: "Export", sublabel: "MP4", icon: "film" }
-], { direction: "vertical", beamStyle: "pulse", activeIndex: 1, delay: 0.25 })
-```
-
-### Recipe 3: BentoGrid KPI + Chart
-```openui
-s3 = Scene(3.2, [
-  Backdrop("dot-grid"),
-  BentoGrid([kpi1, kpi2, chart1], 2, { gap: "md", stagger: 0.14 })
-], { transition: "split-curtain", transitionDuration: 0.35, sfx: "transition_soft_slide" })
-kpi1 = MetricCounter(60, "Render FPS", { suffix: "fps", trend: "+2x", trendTone: "up" })
-kpi2 = MetricCounter(99.9, "Determinism", { suffix: "%", decimals: 1 })
-chart1 = Chart("bar", [{ label: "16:9", value: 94 }, { label: "9:16", value: 96 }, { label: "1:1", value: 92 }], { title: "Safe Score", showValues: true })
-```
-
-### Recipe 4: DeviceFrame Walkthrough + Callout
-```openui
-s4 = Scene(3.6, [
-  Camera("push-in", 0.3, { follow: "phone1", followZoom: 1.06, followFrom: 0.9, followDuration: 0.9 }),
-  Backdrop("mesh-glow", { patternOpacity: 0.3 }),
-  CenterStack([phone1], { gap: "sm" }),
-  note1
-], { transition: "morph-blur", transitionDuration: 0.35, sfx: "whoosh_fast_air" })
-phone1 = DeviceFrame("phone", [Badge("LIVE PREVIEW", "accent"), MetricCounter(14, "LUFS Target", { prefix: "-" })], { title: "Kintax Studio", theme: "dark" })
-note1 = Callout("phone1", "Auto-ducked audio", { edge: "top-right", dx: 48, dy: -36, delay: 0.45 })
-```
-
-### Recipe 5: CTA CommandPill + CursorClick
-```openui
-s5 = Scene(3.5, [
-  Backdrop("radial-spot"),
-  CenterStack([ctaHeadline, ctaPill], { gap: "lg" }),
-  ctaCursor
-], { transition: "iris", transitionDuration: 0.35, sfx: "ui_pop_button" })
-ctaHeadline = KineticText("Start in seconds", "title", { enter: "mask-rise", delay: 0.08 })
-ctaPill = CommandPill("npx kintax render launch.oui -o out.mp4", { copyLabel: "Copy", copiedLabel: "Copied!", copyAt: 1.6, fit: "shrink", delay: 0.2 })
-ctaCursor = CursorClick("ctaPill:copy", 1.55, "Ready!", { from: "bottom-right", style: "pointer", sfx: "ui_click_crisp" })
+  ),
+  inspectCallout
+], { transition: "page-flip-3d", transitionDuration: 0.38, sfx: "whoosh_crisp_short" })
+pipeTag = Badge("CLOSED LOOP", "accent", { enter: "spring-scale", delay: 0.05 })
+cliCode = CodeBlock("kintax validate demo.oui --json\nkintax inspect demo.oui --at 1.5 --json", "bash", { typing: true, delay: 0.12 })
+pipeFlow = NodeFlow([
+  { label: "Validate", sublabel: "Rule 5", icon: "code" },
+  { label: "Inspect", sublabel: "DOM", icon: "search" },
+  { label: "Render", sublabel: "MP4", icon: "film" }
+], { direction: "vertical", beamStyle: "pulse", activeIndex: 1, delay: 0.2 })
+inspectCallout = Callout("pipeFlow:node-1", "Reads subTargets", { edge: "top-right", dx: 42, dy: -32, delay: 0.8 })
 ```
 
 ---
 
 ## 6. Pacing, Safe Area & Verified Audio IDs
 
-- **Zero Dead Air on Frame 1:** Always stage an anchor element (`Badge`, `KineticText`, `RichText`, `Ticker`, or `Backdrop` + `GlowOrb`) with `delay <= 0.25`.
-- **Density Cap & Layout Variety:** Use **at most 3–4 visual components per scene**, and avoid repeating the same layout container or transition twice in a row.
-- **Word Budget & Legibility:**
-  - `KineticText("...", "poster-slam")`: **2 to 8 words max** so headlines never wrap off-canvas on `9:16`.
-  - `KineticText("...", "title")`: **3 to 6 words**; `"subtitle"`: **6 to 12 words max**.
-  - Keep main content `60-80%` width inside a `6%` safe area, reserve the bottom `14%` strictly for `SubtitleTrack` when active, and keep body/label/code text `>= 2.6cqmin`.
-- **Verified Manifest SFX & BGM IDs:** Run `kintax assets search --kind sfx|bgm` or use real manifest IDs:
+- **Zero Dead Air on Frame 1:** Stage an anchor visual with `delay <= 0.25`.
+- **Density Cap:** Keep **at most 3–4 visual components per scene**; avoid repeating the same layout container or transition twice in a row.
+- **Word Budget & Legibility:** `poster-slam` 2–8 words max; `title` 3–6 words; `subtitle` 6–12 words max. Keep main content `60-80%` width inside a `6%` safe area, reserve the bottom `14%` strictly for `SubtitleTrack` when active, and keep body/label/code text `>= 2.6cqmin`.
+- **Verified Manifest SFX & BGM IDs:**
   - **SFX:** `whoosh_fast_air`, `whoosh_crisp_short`, `whoosh_quick`, `transition_soft_slide`, `ui_pop_button`, `ui_click_crisp`, `ui_toggle_on`, `impact_hit_punch`, `impact_sub_boom`, `impact_cinematic`, `riser_phaser_up`, `riser_short_2s`, `notif_bell_ding`, `glitch_short`, or procedural DSP recipes (`dsp_bubble_pop`, `dsp_air_whoosh`, `dsp_sub_boom`, `dsp_radar_ping`, `dsp_success_chord`).
   - **BGM:** `digital_lemonade`, `inspired`, `wallpaper`, `tech_live`, `voxel_revolution`, `neon_laser_horizon`, `3_am_west_end`, `study_and_relax`.
+
+---
+
+## 7. v3.4 Phase B: Lifecycle, Glass Surfaces, Idle Motion, Ramps & Self-Check
+
+- **Universal Exit Lifecycle (`opts` on any ContentNode):** `exitAt` (seconds), `exit` (`"fade" | "scale-out" | "slide-down" | "blur-out"`, default `"fade"`), `exitDuration` (default `0.3`). Computed deterministically as `f(t)`.
+- **Frosted Glass Surfaces (`surface` prop):** Supported on `BentoGrid`, `PromptBox`, `CommandPill`, `DeviceFrame`, `CodeBlock`, and `ChatBubble` via `surface: "solid" | "glass" | "outline"`. Use `surface: "glass"` instead of a separate card wrapper.
+- **Living `idle` Motion:** `idle: "none" | "float" | "pulse" | "breathe"` applies deterministic `Math.sin(t * ...)` micro-motion **after** entrance finishes without breaking `SelectionBox` or `CursorDrag` tracking.
+- **11 Pro Scene Effects + `effectRamp`:** Added `"chromatic-aberration"`, `"light-leak"`, `"crt-scanlines"`, and `"vignette-pulse"`. Use `effectRamp: "none" | "in" | "out"` on `Scene` opts or `postFx` to intensify (`0 -> 1`) or decay (`1 -> 0`) smoothly across the duration.
+- **Visual Debug Overlay (`kintax still --annotate`):** Pass `--annotate` to `kintax still` to draw translucent bounding boxes with `id` and `id:part` labels so agents can self-correct layouts visually in one turn. Strictly off by default.
+
+### Recipe 6: Glass Surface + `idle` + `exitAt` + `effectRamp`
+```openui
+root = Video("16:9", "linear-obsidian", [s1], { fps: 60, title: "Glass Ramp" })
+s1 = Scene(3.8, [
+  Backdrop("mesh-glow"),
+  CenterStack([tag, box], { gap: "md" })
+], { transition: "cut", effects: ["light-leak", "crt-scanlines"], effectRamp: "in" })
+tag = Badge("LIVE GLASS", "accent", { enter: "spring-scale", idle: "pulse", exitAt: 3.1, exit: "blur-out", delay: 0.05 })
+box = PromptBox("Generate a 15s product teaser", { surface: "glass", idle: "float", submitAt: 2.0, exitAt: 3.2, exit: "scale-out", delay: 0.12 })
+```
+

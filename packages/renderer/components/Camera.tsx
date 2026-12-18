@@ -12,6 +12,7 @@ import {
 } from "../core/physics";
 import type { RectLike } from "./CursorClick";
 import { useSceneTime } from "./context";
+import { resolveTarget } from "./targets";
 
 export interface CameraRigProps {
   node: CameraNode;
@@ -234,13 +235,7 @@ export const CameraRig: React.FC<CameraRigProps> = ({ node, children }) => {
     const prevTransform = rigEl.style.transform;
     rigEl.style.transform = "none";
     try {
-      const safeId =
-        typeof CSS !== "undefined" && typeof CSS.escape === "function"
-          ? CSS.escape(node.follow)
-          : node.follow.replace(/"/g, '\\"');
-      const targetEl = sceneEl.querySelector(
-        `[data-kintax-id="${safeId}"]`
-      ) as HTMLElement | null;
+      const targetEl = resolveTarget(sceneEl, node.follow);
       if (!targetEl) {
         setFollowGeom((prev) => (prev === null ? prev : null));
         return;

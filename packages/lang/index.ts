@@ -26,6 +26,20 @@ export {
   type OpenUIPromptOptions,
   type OpenUISchemaCatalog,
 } from "./prompt";
+export {
+  PART_MAP,
+  computeGridItemTiming,
+  formatInvalidPartError,
+  getSubTargetIdsForNode,
+  getValidPartsForNode,
+  parseTargetRef,
+  partId,
+  resolveTargetRef,
+  type GridItemTiming,
+  type PartMapEntry,
+  type TargetValidationResult,
+  type TargetableNodeLike,
+} from "./targets";
 
 /**
  * Verification Sample 1: Complete 9:16 multi-scene OpenUI Lang script

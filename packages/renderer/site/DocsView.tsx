@@ -93,7 +93,7 @@ const COMPONENT_REF = [
   {
     name: "Scene",
     props: "Scene(duration, children, opts?)",
-    role: "Time-bounded scene block supporting 22 deterministic transitions (cut, fade, wipe-up/left, iris, blinds, zoom-punch/in/out, crash-zoom-blur, morph-blur, whip-left/right/up/down, flash-slam, split-curtain, shutter-slice, diagonal-slash, rgb-glitch-cut, page-flip-3d, card-push) + 7 Pro effects.",
+    role: "Time-bounded scene block supporting 22 deterministic transitions (cut, fade, wipe-up/left, iris, blinds, zoom-punch/in/out, crash-zoom-blur, morph-blur, whip-left/right/up/down, flash-slam, split-curtain, shutter-slice, diagonal-slash, rgb-glitch-cut, page-flip-3d, card-push) + 11 Pro effects with effectRamp.",
   },
   {
     name: "Camera / Backdrop / MediaBg",
@@ -198,7 +198,7 @@ irm https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.ps1 | iex
 kintax doctor --json
 kintax setup monid`;
 
-  const skillLoadSnippet = `# Load SKILL.md v3.0 + compact OpenUI v3.0 prompt into any agent session:
+  const skillLoadSnippet = `# Load SKILL.md v3.4 + compact OpenUI v3.4 prompt into any agent session:
 kintax schema --json
 
 # Programmatic streaming parse & compile via @openuidev/lang-core:
@@ -215,7 +215,7 @@ const timeline = compileAst(adaptCoreParseResult(partialScript, coreResult, true
 
   const openuiExampleSnippet = `root = Video("16:9", "linear-obsidian", [s1, s2], {
   fps: 30,
-  title: "v3.0 Agent Workflow",
+  title: "v3.4 Agent Workflow",
   postFx: { bloom: 0.22, vignette: 0.25 },
   subtitles: subs
 })
@@ -331,7 +331,7 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
             {/* Header */}
             <div className="border-b border-[#141413]/10 pb-8">
               <span className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#D97757]">
-                Kintax v3.0.0 Documentation
+                Kintax v3.4.0 Documentation
               </span>
               <h1
                 className="mt-2 text-4xl sm:text-5xl tracking-[-0.025em] text-[#141413]"
@@ -461,16 +461,16 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
                 className="text-3xl tracking-[-0.02em] text-[#141413]"
                 style={{ fontFamily: '"Instrument Serif", Georgia, serif' }}
               >
-                3. OpenUI Lang v3.0 Reference
+                3. OpenUI Lang v3.4 Reference
               </h2>
               <p className="text-sm leading-relaxed text-[#6B6860]">
-                OpenUI Lang v3.0 uses official{" "}
+                OpenUI Lang v3.4 uses official{" "}
                 <code className="font-mono text-xs text-[#141413]">
                   @openuidev/lang-core
                 </code>{" "}
                 positional signatures (<code className="font-mono text-xs text-[#141413]">Component(pos1, pos2, {"{ ...opts }"})</code>)
                 with <strong className="text-[#141413]">zero pixel coordinates on flow layouts</strong>.
-                All 40 components, 14 themes, 22 transitions, 18 enter animations, and 7 Pro scene effects
+                All 41 components, 14 themes, 22 transitions, 18 enter animations, and 11 Pro scene effects
                 resolve via CSS Container Queries (<code className="font-mono text-xs text-[#141413]">cqw</code> /{" "}
                 <code className="font-mono text-xs text-[#141413]">cqmin</code>) so
                 one script works across{" "}
@@ -483,7 +483,7 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
               <div className="overflow-hidden rounded-2xl border border-[#141413]/15 bg-[#141413] text-[#F7F5F0]">
                 <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
                   <span className="font-mono text-xs text-[#D97757]">
-                    workflow.oui · v3.0 positional syntax
+                    workflow.oui · v3.4 positional syntax
                   </span>
                   <CopyButton text={openuiExampleSnippet} tone="dark" />
                 </div>

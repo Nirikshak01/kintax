@@ -1,4 +1,4 @@
-# Kintax v2 — CLI & MCP Bridge Contract (`CLI_MCP_CONTRACT.md`)
+# Kintax v3.4.0 — CLI & MCP Bridge Contract (`CLI_MCP_CONTRACT.md`)
 
 Technical specification and reference worker contract for Phase 2 CLI (`kintax render`, `kintax inspect`, `kintax mcp`) and MCP tool integrations.
 
@@ -7,7 +7,7 @@ Technical specification and reference worker contract for Phase 2 CLI (`kintax r
 ## 1. End-to-End Pipeline Architecture
 
 ```text
-  [.oui script] ──► compileOpenUI() ──► Resolve imageAssets (Unsplash / local)
+  [.oui script] ──► compileOpenUI() ──► Resolve imageAssets (Monid asset:// / local)
                                     └──► Resolve audioCues + bgm (Audio JSON Manifest)
         │
         ▼

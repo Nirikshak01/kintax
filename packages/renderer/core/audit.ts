@@ -252,7 +252,7 @@ export function collectDomElementsForCollision(
 
   for (const kintaxEl of kintaxNodes) {
     const id = kintaxEl.getAttribute("data-kintax-id")?.trim();
-    if (!id) continue;
+    if (!id || id.includes(":")) continue;
     if (hasIgnoredAncestorWithin(kintaxEl, activeLayer)) continue;
     if (isIgnoredElement(kintaxEl)) continue;
 

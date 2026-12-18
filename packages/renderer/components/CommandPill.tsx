@@ -4,6 +4,8 @@ import { Check, Copy, Terminal } from "lucide-react";
 import type { CommandPillNode } from "../../lang/types";
 import { clamp, enterStyleToCss, getEnterStyle, spring } from "../core/physics";
 import { useClickTargets, useSceneTime } from "./context";
+import { getSurfaceStyle } from "./surface";
+import { partId } from "./targets";
 
 export interface CommandPillState {
   isCopied: boolean;
@@ -67,11 +69,21 @@ export function computeCommandPillFontCqmin(
   return 2.6;
 }
 
+export function resolveCommandPillLayout(
+  layout: CommandPillNode["layout"] | undefined,
+  isPortrait: boolean
+): "inline" | "stacked" {
+  if (layout === "inline" || layout === "stacked") return layout;
+  return isPortrait ? "stacked" : "inline";
+}
+
 export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
   node,
 }) => {
   const { localT, parentDelay, themeTokens, inGrid, aspect } = useSceneTime();
   const isPortrait = aspect === "9:16";
+  const resolvedLayout = resolveCommandPillLayout(node.layout, isPortrait);
+  const isStacked = resolvedLayout === "stacked";
   const fitMode = node.fit ?? "shrink";
   const isLongShrink = fitMode === "shrink" && node.command.length > 55;
   const cmdFontCqmin = computeCommandPillFontCqmin(node.command, isPortrait, fitMode);
@@ -84,7 +96,7 @@ export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
   );
 
   const matchingClick = clickTargets.find(
-    (t) => t.targetId === node.id || t.targetId === `${node.id}:copy`
+    (t) => t.targetId === node.id || t.targetId === partId(node.id, "copy")
   );
   const state = computeCommandPillState(node, localT, matchingClick?.clickAt);
 
@@ -98,52 +110,88 @@ export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
     ? "rgba(247, 245, 240, 0.16)"
     : "rgba(20, 20, 19, 0.14)";
   const accent = useDark ? "#D97757" : "var(--kx-accent)";
-  const btnBg = state.isCopied
-    ? "rgba(16, 185, 129, 0.18)"
-    : useDark
-      ? "rgba(255, 255, 255, 0.09)"
-      : "rgba(20, 20, 19, 0.06)";
+  const btnBg = isStacked
+    ? state.isCopied
+      ? "rgba(16, 185, 129, 0.22)"
+      : accent
+    : state.isCopied
+      ? "rgba(16, 185, 129, 0.18)"
+      : useDark
+        ? "rgba(255, 255, 255, 0.09)"
+        : "rgba(20, 20, 19, 0.06)";
   const btnBorder = state.isCopied
     ? "rgba(16, 185, 129, 0.45)"
-    : useDark
-      ? "rgba(255, 255, 255, 0.14)"
-      : "rgba(20, 20, 19, 0.12)";
-  const btnColor = state.isCopied ? "#10B981" : fg;
+    : isStacked
+      ? "transparent"
+      : useDark
+        ? "rgba(255, 255, 255, 0.14)"
+        : "rgba(20, 20, 19, 0.12)";
+  const btnColor = state.isCopied
+    ? "#10B981"
+    : isStacked
+      ? "#FFFFFF"
+      : fg;
 
-  const pillCss: CSSProperties = {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: isLongShrink ? "clamp(6px, 1.4cqmin, 20px)" : "clamp(8px, 2.2cqmin, 28px)",
-    padding: isLongShrink
-      ? "clamp(5px, 1.15cqmin, 15px) clamp(8px, 1.5cqmin, 20px)"
-      : "clamp(6px, 1.35cqmin, 18px) clamp(8px, 1.8cqmin, 24px)",
-    borderRadius: "1.6cqmin",
-    backgroundColor: bg,
-    color: fg,
-    border: `1px solid ${border}`,
-    boxShadow: "var(--kx-shadow-elevated)",
-    maxWidth: "min(88cqw, 100%)",
-    width: "fit-content",
-    margin: "0 auto",
-    fontSize: cmdFontSize,
-    ...enterCss,
-  };
+  const surfaceCss = getSurfaceStyle(node.surface, useDark);
+  const pillCss: CSSProperties = isStacked
+    ? {
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "stretch",
+        gap: "clamp(10px, 1.8cqmin, 24px)",
+        padding: "clamp(12px, 2.2cqmin, 28px)",
+        borderRadius: "1.8cqmin",
+        backgroundColor: bg,
+        color: fg,
+        border: `1px solid ${border}`,
+        boxShadow: "var(--kx-shadow-elevated)",
+        width: "min(86cqw, 100%)",
+        maxWidth: "min(86cqw, 100%)",
+        boxSizing: "border-box",
+        margin: "0 auto",
+        fontSize: cmdFontSize,
+        ...surfaceCss,
+        ...enterCss,
+      }
+    : {
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: isLongShrink ? "clamp(6px, 1.4cqmin, 20px)" : "clamp(8px, 2.2cqmin, 28px)",
+        padding: isLongShrink
+          ? "clamp(5px, 1.15cqmin, 15px) clamp(8px, 1.5cqmin, 20px)"
+          : "clamp(6px, 1.35cqmin, 18px) clamp(8px, 1.8cqmin, 24px)",
+        borderRadius: "1.6cqmin",
+        backgroundColor: bg,
+        color: fg,
+        border: `1px solid ${border}`,
+        boxShadow: "var(--kx-shadow-elevated)",
+        maxWidth: "min(88cqw, 100%)",
+        width: "fit-content",
+        boxSizing: "border-box",
+        margin: "0 auto",
+        fontSize: cmdFontSize,
+        ...surfaceCss,
+        ...enterCss,
+      };
 
   return (
     <div
       data-component="CommandPill"
+      data-surface={node.surface ?? "solid"}
       data-copied={state.isCopied ? "true" : "false"}
       data-pill-theme={useDark ? "dark" : "light"}
       data-fit={fitMode}
+      data-layout={resolvedLayout}
       style={pillCss}
     >
       <div
         style={{
           display: "flex",
-          alignItems: "center",
+          alignItems: isStacked ? "flex-start" : "center",
           gap: "clamp(6px, 1.1cqmin, 16px)",
           minWidth: 0,
+          flex: isStacked ? undefined : "1 1 auto",
         }}
       >
         {node.prefix === "$" ? (
@@ -154,6 +202,7 @@ export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
               height: "clamp(14px, 2.4cqmin, 30px)",
               color: accent,
               flexShrink: 0,
+              marginTop: isStacked ? "0.18em" : undefined,
             }}
           />
         ) : (
@@ -180,7 +229,9 @@ export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
             whiteSpace: "normal",
             overflowWrap: "anywhere",
             wordBreak: "break-word",
-            lineHeight: 1.25,
+            minWidth: 0,
+            flex: "1 1 auto",
+            lineHeight: 1.32,
           }}
         >
           {node.command}
@@ -188,14 +239,19 @@ export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
       </div>
 
       <div
-        data-kintax-id={`${node.id}:copy`}
+        data-kintax-id={partId(node.id, "copy")}
         data-command-copy-button="true"
         data-copied={state.isCopied ? "true" : "false"}
         style={{
-          display: "inline-flex",
+          display: isStacked ? "flex" : "inline-flex",
           alignItems: "center",
+          justifyContent: "center",
+          width: isStacked ? "100%" : undefined,
+          boxSizing: "border-box",
           gap: "0.7cqmin",
-          padding: "clamp(4px, 0.85cqmin, 12px) clamp(8px, 1.4cqmin, 18px)",
+          padding: isStacked
+            ? "clamp(10px, 1.5cqmin, 18px) clamp(12px, 2cqmin, 24px)"
+            : "clamp(4px, 0.85cqmin, 12px) clamp(8px, 1.4cqmin, 18px)",
           borderRadius: "1.05cqmin",
           backgroundColor: btnBg,
           border: `1px solid ${btnBorder}`,

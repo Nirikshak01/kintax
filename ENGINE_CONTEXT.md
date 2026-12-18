@@ -1,4 +1,4 @@
-# Kintax v2.5 — Ground-Truth Engine Context (`ENGINE_CONTEXT.md`)
+# Kintax v3.4.0 — Ground-Truth Engine Context (`ENGINE_CONTEXT.md`)
 
 Authoritative technical blueprint derived directly from the repository source files for Go CLI + MCP Server integration (`kintax mcp`, `kintax render`, `kintax inspect`) and `go:embed` bundling.
 
@@ -57,12 +57,14 @@ Authoritative technical blueprint derived directly from the repository source fi
 - `/src/assets/images/` — Bundled showcase images (`editorial_cutout_studio_1797432696738.jpg`, `koto_hardware_device_1797432696458.jpg`, `koto_poster_detail_1797432696352.jpg`).
 
 ### Language Package (`packages/lang/`)
-- `/packages/lang/types.ts` — Exports all AST node types (`AstValue`, `ParsedProgram`), 27 `ComponentTypeName` / `SUPPORTED_COMPONENTS`, `VALID_ASPECT_RATIOS` (3), `VALID_THEMES` (7), `VALID_TRANSITIONS` (14: `cut` + 13 animated), `VALID_ENTER_ANIMS` (14), `VALID_SEMANTIC_POINTS` (9), `FORBIDDEN_COORDINATE_PROPS`, 25 leaf `ComponentNode` interfaces, `PostFxConfig`, `CompiledScene`, `AudioCue`, `ImageAssetRef`, `CompilerDiagnostic`, and `CompiledTimeline`.
+- `/packages/lang/types.ts` — Exports all AST node types (`AstValue`, `ParsedProgram`), **41** `ComponentTypeName` / `SUPPORTED_COMPONENTS`, `VALID_ASPECT_RATIOS` (**3**), `VALID_THEMES` (**14**), `VALID_TRANSITIONS` (**22**), `VALID_ENTER_ANIMS` (**18**), `VALID_SCENE_EFFECTS` (**7**), `VALID_SEMANTIC_POINTS` (**9**), `FORBIDDEN_COORDINATE_PROPS`, all component node interfaces (incl. `CursorDragNode`, `SelectionBoxResize`), `PostFxConfig`, `CompiledScene`, `AudioCue`, `ImageAssetRef`, `CompilerDiagnostic`, and `CompiledTimeline`.
+- `/packages/lang/targets.ts` — Shared pure module exporting `computeGridItemTiming`, `PART_MAP`, `partId`, `parseTargetRef`, `getValidPartsForNode`, `getSubTargetIdsForNode`, `formatInvalidPartError`, and `resolveTargetRef`.
+- `/packages/lang/library.ts` — Official `@openuidev/lang-core` positional Zod definitions for all 41 components (`kintaxLibrary`).
 - `/packages/lang/parser.ts` — Exports `tokenize`, `parseOpenUI`, and `Token`; deterministic, non-throwing streaming parser that auto-recovers broken lines and ignores incomplete trailing statements (`isStreamingPartial`).
-- `/packages/lang/compiler.ts` — Exports `compileAst` and `compileOpenUI`; resolves identifier references, detects circular refs and forbidden coordinate props (`left`/`right` permitted on `Split` and `CompareSplit`), raises positive scene durations `< 0.35s` to `0.35s`, parses `postFx` and `flashColor`, clamps transition overlaps to `<= 50%` of adjacent scenes, and collects sorted `audioCues` and `imageAssets`.
-- `/packages/lang/prompt.ts` — Exports `getOpenUISystemPrompt` and `OpenUIPromptOptions`; compact (~750–950 token) v2.5 specification covering all 27 components, 7 themes, 14 transitions, 14 enters, `PostFX`, `Camera` shake props, both pacing profiles, and a valid compilable 2-scene example.
-- `/packages/lang/index.ts` — Barrel re-exporting `./types`, `./parser`, `./compiler`, `./prompt`, plus `SAMPLE_COMPLETE_OUI`, `SAMPLE_BROKEN_OUI`, and `SAMPLE_STREAMING_PARTIAL_OUI`.
-- `/packages/lang/lang.test.ts` — Node `test` suite verifying v2/v2.5 compilation, error recovery, streaming safety, circular refs, and `getOpenUISystemPrompt`.
+- `/packages/lang/compiler.ts` — Exports `compileAst` and `compileOpenUI`; resolves identifier references, validates semantic sub-targets (`INVALID_TARGET_PART`), unifies grid timing via `computeGridItemTiming`, detects circular refs and forbidden coordinate props, clamps transition overlaps to `<= 50%`, and collects sorted `audioCues` and `imageAssets`.
+- `/packages/lang/prompt.ts` — Exports `getOpenUISystemPrompt` and `getOpenUISchemaCatalog` (`schemaVersion: "3.4.0"`), library-generated directly from `kintaxLibrary`.
+- `/packages/lang/index.ts` — Barrel re-exporting `./types`, `./parser`, `./compiler`, `./prompt`, `./library`, `./targets`, and sample programs.
+- `/packages/lang/lang.test.ts` — Node `test` suite verifying v3.4.0 compilation, sub-target validation, `SKILL.md` Golden Recipes, error recovery, and `getOpenUISystemPrompt`.
 
 ### Renderer Core (`packages/renderer/core/`)
 - `/packages/renderer/core/physics.ts` — Exports analytical damped harmonic `spring()` (`SPRING_PRESETS`: `snappy`, `bouncy`, `editorial`, `heavy`), easings (`linear`, `easeOutCubic`, `easeOutExpo`, `easeInOutQuint`, `easeOutBack`), `clamp`, `lerp`, `remap`, `stagger`, `seededRandom` / `deterministicUnit`, `getEnterStyle` / `enterStyleToCss` (all 14 enters incl. `stretch-x`, `slam-blur`, `flip-3d`, `glitch-cut`), `getImpactShake` (`ImpactShakeResult`), `getVelocityBlur`, `getTypewriterText`, and `getScrambleText`.
@@ -113,39 +115,36 @@ Authoritative technical blueprint derived directly from the repository source fi
 
 ---
 
-## 3. OpenUI Lang v2.5 Specification (Exact Truth)
+## 3. OpenUI Lang v3.4.0 Specification (Exact Truth)
 
 ### Grammar & Streaming Rules (`packages/lang/parser.ts` & `compiler.ts`)
 - **Statements:** Declarations `ident = Expr(...)` and expressions. Root composition defines `root = Video(..., scenes=[s1, s2, ...])`.
-- **Literals:** Strings (`"..."`, `'...'`, `` `...` ``), numbers, booleans, durations (`<num>s`, `<num>ms`), arrays `[...]`, objects `{ key: value }`, identifier refs, calls `Component(...)`, comments (`#`, `//`, `/* */`).
-- **Forbidden Props (`FORBIDDEN_COORDINATE_PROPS`):** `x`, `y`, `width`, `height`, `left`, `top`, `right`, `bottom` emit `FORBIDDEN_COORDINATE_PROP` — **except** `left` and `right` on `Split(...)` and `CompareSplit(...)`.
+- **Literals:** Strings (`"..."`, `'...'`, `` `...` ``), numbers, booleans, arrays `[...]`, objects `{ key: value }`, identifier refs, calls `Component(...)`, comments (`#`, `//`, `/* */`).
+- **Forbidden Props (`FORBIDDEN_COORDINATE_PROPS`):** `x`, `y`, `width`, `height`, `left`, `top`, `right`, `bottom` emit `FORBIDDEN_COORDINATE_PROP` — **except** `left` and `right` on `Split` and `CompareSplit`.
 - **Minimum Scene Duration:** Non-positive `<= 0` clamps to `0.5s` (`INVALID_SCENE_DURATION` error); positive `< 0.35s` clamps up to `0.35s` (`INVALID_SCENE_DURATION` warning).
 - **Transition Overlap Clamping:** Adjacent scene `i > 0` starts at `prevEnd - overlap`, where `overlap = Math.min(transitionDuration, prev.duration * 0.5, curr.duration * 0.5)`. Exceeding `50%` emits `TRANSITION_DURATION_CLAMPED` warning.
 
 ### Enum Values (`packages/lang/types.ts`)
 - **`AspectRatio` (`VALID_ASPECT_RATIOS`, 3):** `"16:9" | "9:16" | "1:1"`
-- **`ThemeName` (`VALID_THEMES`, 7):** `"editorial-light" | "nothing-mono" | "midnight-saas" | "poster-pop" | "katana-crimson" | "apple-keynote" | "cyber-terminal"`
-- **`TransitionType` (`VALID_TRANSITIONS`, 14 = `cut` + 13 animated):** `"cut" | "fade" | "wipe-up" | "wipe-left" | "iris" | "blinds" | "zoom-punch" | "morph-blur" | "whip-left" | "whip-right" | "whip-up" | "flash-slam" | "split-curtain" | "shutter-slice"`
-- **`EnterAnim` (`VALID_ENTER_ANIMS`, 14):** `"none" | "spring-up" | "spring-scale" | "fade-blur" | "mask-rise" | "slide-left" | "slide-right" | "pop-tilt" | "typewriter" | "scramble" | "stretch-x" | "slam-blur" | "flip-3d" | "glitch-cut"`
+- **`ThemeName` (`VALID_THEMES`, 14):** `"editorial-light" | "nothing-mono" | "midnight-saas" | "poster-pop" | "katana-crimson" | "apple-keynote" | "cyber-terminal" | "linear-obsidian" | "swiss-minimal" | "editorial-serif" | "bold-ad-pop" | "luxury-gold" | "blueprint-tech" | "retro-synth"`
+- **`TransitionType` (`VALID_TRANSITIONS`, 22):** `"cut" | "fade" | "wipe-up" | "wipe-left" | "iris" | "blinds" | "zoom-punch" | "morph-blur" | "whip-left" | "whip-right" | "whip-up" | "whip-down" | "flash-slam" | "split-curtain" | "shutter-slice" | "zoom-punch-in" | "zoom-punch-out" | "crash-zoom-blur" | "diagonal-slash" | "rgb-glitch-cut" | "page-flip-3d" | "card-push"`
+- **`EnterAnim` (`VALID_ENTER_ANIMS`, 18):** `"none" | "spring-up" | "spring-scale" | "fade-blur" | "mask-rise" | "slide-left" | "slide-right" | "pop-tilt" | "typewriter" | "scramble" | "stretch-x" | "slam-blur" | "flip-3d" | "glitch-cut" | "word-stagger-pop" | "letter-stretch" | "ink-wipe" | "bounce-snap"`
+- **`SceneEffect` (`VALID_SCENE_EFFECTS`, 7):** `"halftone-dots" | "duotone-grade" | "rgb-glitch-burst" | "laser-sweep" | "depth-of-field-blur" | "diagonal-wipe-mask" | "circle-iris-mask"`
+- **`BackdropVariant` (19):** `"solid" | "grid" | "swiss-grid" | "dots" | "dot-grid" | "gradient" | "halftone" | "noise" | "paper-grain" | "aurora" | "mesh-glow" | "radial-spot" | "scanlines" | "paper" | "image" | "perspective-grid" | "bokeh-particles" | "spotlight-sweep" | "flash-strobe"`
 - **`SemanticPoint` (`VALID_SEMANTIC_POINTS`, 9):** `"top-left" | "top-center" | "top-right" | "center-left" | "center" | "center-right" | "bottom-left" | "bottom-center" | "bottom-right"`
 - **`SpacingToken`:** `"none" | "xs" | "sm" | "md" | "lg" | "xl"`
 
-### `CompiledTimeline` & `CompiledScene` (`packages/lang/types.ts`)
-- `CompiledTimeline`: `{ duration, fps, aspect, theme, title?, bgm?, bgmVolume, postFx?: PostFxConfig, scenes, subtitles?, audioCues, imageAssets, warnings, errors, isStreamingPartial }`
-- `PostFxConfig`: `{ bloom?: number; chromatic?: number; grain?: number; vignette?: number; letterbox?: boolean }`
-- `CompiledScene`: `{ id, index, duration, startTime, endTime, transition, transitionDuration, padding, flashColor?, camera?, backdrop?, sfx?, sfxVolume?, subtitles?, children }`
+### Sub-Target Registry (`PART_MAP` in `packages/lang/targets.ts`)
+- `CommandPill`: `:copy`
+- `PromptBox`: `:input`, `:submit`, `:chips`
+- `SelectionBox`: `:box`, `:handle-tl`, `:handle-tr`, `:handle-bl`, `:handle-br`
+- `NodeFlow`: `:node-0..node-N` (up to 5)
+- `BentoGrid`: `:card-0..card-N`
 
-### Complete 27-Component Summary (`SUPPORTED_COMPONENTS`)
-1–20 (v2 Core): `Video`, `Scene`, `Camera` (`+whip-zoom`, `shakeAt`, `shakeIntensity`, `shakeDuration`), `Backdrop` (`+perspective-grid`, `bokeh-particles`, `spotlight-sweep`, `flash-strobe`), `CenterStack`, `Split`, `BentoGrid`, `PosterGrid`, `KineticText` (`+poster-slam`, `outline-stroke`, `viewfinder`, `bloom`), `Badge`, `Ticker`, `SubtitleTrack`, `MediaCutout`, `MetricCounter`, `Chart`, `DeviceFrame`, `CodeBlock`, `SketchAnnotate`, `GlowOrb`, `VideoClip`.
-
-21–27 (v2.5 Studio Motion Components):
-- `CursorClick(target?: string, clickAt?: number, label?: string, opts?: { from?: SemanticPoint, to?: SemanticPoint, style?: "pointer"|"crosshair"|"dot", rippleColor?, ... })`
-- `NodeFlow(nodes: [{id?, label, sublabel?, icon?, tone?}], direction: "horizontal"|"vertical", beamStyle: "solid"|"dashed"|"pulse", activeIndex: number)`
-- `TimelineUI(tracks: [{label, start, end, color?, keyframes}], playheadSpeed: number, title?)`
-- `VectorStage(preset: "starburst"|"radar"|"bezier-editor"|"wireframe-cube"|"orbit-rings"|"wave-ribbon", color?, secondaryColor?, speed, label?, intensity)`
-- `AudioWave(style: "bars"|"oscilloscope"|"radial", bars, intensity, color?, label?)`
-- `ChatBubble(prompt, reply?, sender?, assistant?, typing, bubbleTheme: "dark"|"light")`
-- `CompareSplit(leftLabel?, rightLabel?, sweepFrom, sweepTo, left: ComponentNode[], right: ComponentNode[])`
+### Complete 41-Component Summary (`SUPPORTED_COMPONENTS`)
+- **Core & PostFX (8):** `Video`, `Scene`, `Camera`, `Backdrop`, `MediaBg`, `GlowOrb`, `AudioCue`, `SubtitleTrack`
+- **Layouts & Precision (11):** `CenterStack`, `Split`, `BentoGrid`, `PosterGrid`, `CompareSplit`, `Overlay`, `Pin`, `SafeZone`, `DeviceFrame`, `SketchAnnotate`, `SelectionBox` (`resize`, `hideChromeAt`)
+- **Typography, Media & Motion Modules (22):** `KineticText`, `RichText`, `DepthStack`, `Badge`, `Icon`, `LogoRow`, `CommandPill` (`layout`), `PromptBox`, `Callout`, `Ticker`, `MediaCutout`, `VideoClip`, `MetricCounter`, `Chart`, `CodeBlock`, `CursorClick` (`name`, `color`), `CursorDrag`, `NodeFlow`, `TimelineUI`, `VectorStage`, `AudioWave`, `ChatBubble`
 
 ---
 
@@ -164,11 +163,12 @@ window.__KINTAX_SEEK__(timeInSeconds: number): Promise<number>
 window.__KINTAX_META__(): KintaxStageMeta
 
 window.__KINTAX_AUDIT__(): KintaxAuditResult
+window.__KINTAX_INSPECT__(): KintaxInspectResult // includes elements[].subTargets & elements[].timing
 ```
 
 - `getAspectDimensions`: `"16:9"` → `1920×1080`, `"9:16"` → `1080×1920`, `"1:1"` → `1080×1080`.
 - `window.__KINTAX_SEEK__` calls React `flushSync`, updates `VideoClip` frames synchronously via `useLayoutEffect`, and awaits `waitForStageMediaReady(2500)` (`document.fonts.ready` + `<img>` decode + `<video>` readyState) plus post-layout `requestAnimationFrame` frames.
-- `window.__KINTAX_AUDIT__()` inspects the active `sole` scene for text clipping, safe-area violations (`6%`), pairwise text overlaps, and bottom `14%` caption-zone overlaps (ignoring parent/child pairs, `data-audit-ignore="true"` elements, cursors, SketchAnnotate strokes, decorative layers, and active transition frames).
+- `window.__KINTAX_AUDIT__()` inspects the active `sole` scene for text clipping, safe-area violations (`6%`), `TEXT_TOO_SMALL`, pairwise text overlaps, and bottom `14%` caption-zone overlaps (ignoring sub-part `id:part` nodes, parent/child pairs, `data-audit-ignore="true"` elements, cursors, SketchAnnotate strokes, decorative layers, and active transition frames).
 
 ---
 

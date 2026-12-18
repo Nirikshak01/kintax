@@ -61,10 +61,26 @@ export {
   computeCursorClickState,
   computeTargetAnchorPct,
   computeTargetClickPressScale,
+  renderCursorGlyph,
+  renderCursorNameTag,
   type CursorClickState,
   type RectLike,
   type StagePointPct,
 } from "./CursorClick";
+export {
+  CursorDragView,
+  computeCursorDragState,
+  type CursorDragPhase,
+  type CursorDragState,
+} from "./CursorDrag";
+export {
+  resolveTarget,
+  partId,
+  PART_MAP,
+  parseTargetRef,
+  getValidPartsForNode,
+  getSubTargetIdsForNode,
+} from "./targets";
 export {
   NodeFlowView,
   computeNodeFlowState,
@@ -92,6 +108,7 @@ export { LogoRowView } from "./LogoRow";
 export {
   CommandPillView,
   computeCommandPillState,
+  resolveCommandPillLayout,
   type CommandPillState,
 } from "./CommandPill";
 export {
@@ -105,7 +122,11 @@ export {
   computePromptBoxState,
   type PromptBoxState,
 } from "./PromptBox";
-export { SelectionBoxView } from "./SelectionBox";
+export {
+  SelectionBoxView,
+  computeSelectionBoxResizeScale,
+  computeSelectionBoxChromeOpacity,
+} from "./SelectionBox";
 export {
   DepthStackView,
   computeDepthStackLayers,

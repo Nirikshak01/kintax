@@ -5,8 +5,8 @@ import { resolve } from "node:path";
 import { compileAst, isRule5Valid, parseOpenUIWithCore } from "../lang";
 import { PRESETS } from "./presets";
 
-test("all 7 showcase presets pass Rule 5 and compile with zero errors and zero warnings", () => {
-  assert.equal(PRESETS.length, 7);
+test("all 8 showcase presets pass Rule 5 and compile with zero errors and zero warnings", () => {
+  assert.equal(PRESETS.length, 8);
 
   const examplePath = resolve(process.cwd(), "examples/agent-live-workflow.oui");
   const exampleSource = readFileSync(examplePath, "utf8").trim();
@@ -21,6 +21,13 @@ test("all 7 showcase presets pass Rule 5 and compile with zero errors and zero w
   assert.equal(seventh.id, "v3-showcase");
   assert.equal(seventh.name, "Kintax v3.0 Showcase");
   assert.equal(seventh.source.trim(), v3ExampleSource);
+
+  const v34ExamplePath = resolve(process.cwd(), "examples/v34-motion-reel.oui");
+  const v34ExampleSource = readFileSync(v34ExamplePath, "utf8").trim();
+  const eighth = PRESETS[7];
+  assert.equal(eighth.id, "v34-motion-reel");
+  assert.equal(eighth.name, "v3.4 Motion Reel");
+  assert.equal(eighth.source.trim(), v34ExampleSource);
 
   for (const preset of PRESETS) {
     const { coreResult, program } = parseOpenUIWithCore(preset.source);

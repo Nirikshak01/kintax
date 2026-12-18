@@ -21,6 +21,7 @@ import {
 } from "../lang";
 import type { AspectRatio, CompiledTimeline } from "../lang/types";
 import { Stage } from "./components/Stage";
+import { ScaledStageFrame } from "./components/ScaledStageFrame";
 import { StageClockProvider } from "./core/clock";
 import { PRESET_ASSET_MAP, PRESETS, type PresetDefinition } from "./presets";
 import { DocsView } from "./site/DocsView";
@@ -740,15 +741,13 @@ const StudioPlayground: React.FC<StudioPlaygroundProps> = ({
                       flexShrink: 0,
                     }}
                   >
-                    <StageClockProvider
+                    <ScaledStageFrame
                       timeline={timeline}
                       t={clampedT}
-                      aspectOverride={aspect}
+                      aspect={aspect}
                       assets={PRESET_ASSET_MAP}
                       registerCdpBridge={true}
-                    >
-                      <Stage />
-                    </StageClockProvider>
+                    />
                   </div>
                 </div>
 
@@ -926,15 +925,13 @@ const StudioPlayground: React.FC<StudioPlaygroundProps> = ({
                               borderRadius: "6px",
                             }}
                           >
-                            <StageClockProvider
+                            <ScaledStageFrame
                               timeline={timeline}
                               t={frame.t}
-                              aspectOverride={aspect}
+                              aspect={aspect}
                               assets={PRESET_ASSET_MAP}
                               registerCdpBridge={false}
-                            >
-                              <Stage />
-                            </StageClockProvider>
+                            />
                           </div>
                         </div>
 

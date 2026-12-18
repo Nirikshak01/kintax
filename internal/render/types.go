@@ -108,24 +108,41 @@ type InspectStage struct {
 	Aspect string `json:"aspect"`
 }
 
+// InspectSubTarget mirrors KintaxInspectSubTarget from packages/renderer/core/inspect.ts.
+type InspectSubTarget struct {
+	ID     string  `json:"id"`
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	Width  float64 `json:"width"`
+	Height float64 `json:"height"`
+}
+
+// InspectTiming mirrors KintaxInspectTiming from packages/renderer/core/inspect.ts.
+type InspectTiming struct {
+	EnterStart float64 `json:"enterStart"`
+	EnterEnd   float64 `json:"enterEnd"`
+}
+
 // InspectElement mirrors KintaxInspectElement from packages/renderer/core/inspect.ts.
 type InspectElement struct {
-	ID             string  `json:"id"`
-	Component      string  `json:"component"`
-	X              float64 `json:"x"`
-	Y              float64 `json:"y"`
-	Width          float64 `json:"width"`
-	Height         float64 `json:"height"`
-	ZIndex         int     `json:"zIndex"`
-	Opacity        float64 `json:"opacity"`
-	FontFamily     string  `json:"fontFamily"`
-	FontSize       float64 `json:"fontSize"`
-	FontPx         float64 `json:"fontPx"`
-	LineHeight     float64 `json:"lineHeight"`
-	TextOverflow   bool    `json:"textOverflow"`
-	ClippedByStage bool    `json:"clippedByStage"`
-	InSafeArea     bool    `json:"inSafeArea"`
-	InCaptionZone  bool    `json:"inCaptionZone"`
+	ID             string             `json:"id"`
+	Component      string             `json:"component"`
+	X              float64            `json:"x"`
+	Y              float64            `json:"y"`
+	Width          float64            `json:"width"`
+	Height         float64            `json:"height"`
+	ZIndex         int                `json:"zIndex"`
+	Opacity        float64            `json:"opacity"`
+	FontFamily     string             `json:"fontFamily"`
+	FontSize       float64            `json:"fontSize"`
+	FontPx         float64            `json:"fontPx"`
+	LineHeight     float64            `json:"lineHeight"`
+	TextOverflow   bool               `json:"textOverflow"`
+	ClippedByStage bool               `json:"clippedByStage"`
+	InSafeArea     bool               `json:"inSafeArea"`
+	InCaptionZone  bool               `json:"inCaptionZone"`
+	SubTargets     []InspectSubTarget `json:"subTargets,omitempty"`
+	Timing         *InspectTiming     `json:"timing,omitempty"`
 }
 
 // InspectCursor mirrors KintaxInspectCursor from packages/renderer/core/inspect.ts.

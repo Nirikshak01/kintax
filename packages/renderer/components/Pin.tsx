@@ -5,6 +5,7 @@ import { enterStyleToCss, getEnterStyle } from "../core/physics";
 import { ComponentListRenderer } from "./ComponentRenderer";
 import { SceneContext, useSceneTime } from "./context";
 import type { RectLike } from "./CursorClick";
+import { resolveTarget } from "./targets";
 
 export interface PinBoxSize {
   width: number;
@@ -162,13 +163,7 @@ export const PinView: React.FC<{ node: PinNode }> = ({ node }) => {
     }
 
     try {
-      const safeId =
-        typeof CSS !== "undefined" && typeof CSS.escape === "function"
-          ? CSS.escape(node.target)
-          : node.target.replace(/"/g, '\\"');
-      const targetEl = sceneEl.querySelector(
-        `[data-kintax-id="${safeId}"]`
-      ) as HTMLElement | null;
+      const targetEl = resolveTarget(sceneEl, node.target);
 
       if (!targetEl) {
         if (warnedRef.current !== `${sceneId}:${node.target}`) {

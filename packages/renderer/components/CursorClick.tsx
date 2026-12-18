@@ -9,6 +9,7 @@ import {
   lerp,
 } from "../core/physics";
 import { useSceneTime } from "./context";
+import { resolveTarget } from "./targets";
 
 export const SEMANTIC_POINT_COORDS: Record<SemanticPoint, { x: number; y: number }> = {
   "top-left": { x: 18, y: 22 },
@@ -197,6 +198,126 @@ export function shouldSuppressCursorLabel(opts: {
   return false;
 }
 
+/**
+ * Shared cursor glyph renderer for CursorClick and CursorDrag.
+ * When `color` is provided, tints pointer fill (with white stroke), crosshair, or dot.
+ */
+export function renderCursorGlyph(
+  style: "pointer" | "crosshair" | "dot",
+  color?: string
+): React.ReactNode {
+  const accent = color || "var(--kx-accent)";
+  if (style === "crosshair") {
+    return (
+      <svg
+        viewBox="0 0 36 36"
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 0,
+          width: "3.4cqmin",
+          height: "3.4cqmin",
+          transform: "translate(-50%, -50%)",
+          display: "block",
+          filter: "drop-shadow(0 0.4cqmin 0.8cqmin rgba(0,0,0,0.45))",
+        }}
+      >
+        <circle
+          cx="18"
+          cy="18"
+          r="11"
+          fill="none"
+          stroke={color || "var(--kx-ink)"}
+          strokeWidth="2"
+        />
+        <line x1="18" y1="2" x2="18" y2="10" stroke={accent} strokeWidth="2.2" />
+        <line x1="18" y1="26" x2="18" y2="34" stroke={accent} strokeWidth="2.2" />
+        <line x1="2" y1="18" x2="10" y2="18" stroke={accent} strokeWidth="2.2" />
+        <line x1="26" y1="18" x2="34" y2="18" stroke={accent} strokeWidth="2.2" />
+        <circle cx="18" cy="18" r="2.6" fill={accent} />
+      </svg>
+    );
+  }
+  if (style === "dot") {
+    return (
+      <div
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 0,
+          width: "2.4cqmin",
+          height: "2.4cqmin",
+          transform: "translate(-50%, -50%)",
+          borderRadius: "999px",
+          backgroundColor: accent,
+          border: "max(1.5px, 0.25cqmin) solid #FFFFFF",
+          boxShadow:
+            "0 0 1.4cqmin var(--kx-bloom, var(--kx-highlight)), 0 0.4cqmin 1cqmin rgba(0,0,0,0.35)",
+        }}
+      />
+    );
+  }
+  return (
+    <svg
+      viewBox="0 0 28 32"
+      style={{
+        position: "absolute",
+        left: 0,
+        top: 0,
+        width: "3.2cqmin",
+        height: "3.6cqmin",
+        // Tip vertex is at (3, 2) inside 28x32 viewBox -> shift (-3/28, -2/32)
+        transform: "translate(-10.714%, -6.25%)",
+        display: "block",
+        filter: "drop-shadow(0 0.45cqmin 0.9cqmin rgba(0,0,0,0.42))",
+      }}
+    >
+      <path
+        d="M3 2 L24 14.5 L14.5 17.2 L10.2 27.5 Z"
+        fill={color || "#FFFFFF"}
+        stroke={color ? "#FFFFFF" : "#0A0A0A"}
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Persistent Figma-style multiplayer cursor name pill attached near the cursor tip.
+ */
+export function renderCursorNameTag(
+  name: string,
+  color?: string,
+  offsetTop = "2.6cqmin"
+): React.ReactNode {
+  const bg = color || "var(--kx-accent)";
+  return (
+    <div
+      data-cursor-name-tag="true"
+      style={{
+        position: "absolute",
+        left: "1.9cqmin",
+        top: offsetTop,
+        whiteSpace: "nowrap",
+        padding: "0.3cqmin 0.9cqmin",
+        borderRadius: "999px",
+        backgroundColor: bg,
+        color: "#0A0A0A",
+        border: "1.5px solid rgba(255,255,255,0.88)",
+        boxShadow: "0 0.4cqmin 1cqmin rgba(0,0,0,0.35)",
+        fontFamily: "var(--kx-font-sans)",
+        fontSize: "max(13px, 1.55cqmin)",
+        fontWeight: 700,
+        lineHeight: 1.15,
+        letterSpacing: "0.01em",
+      }}
+    >
+      {name}
+    </div>
+  );
+}
+
 export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
   node,
 }) => {
@@ -219,13 +340,7 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
     const sceneEl = rootEl.closest("[data-scene-id]") as HTMLElement | null;
     if (!stageEl || !sceneEl) return;
 
-    const safeId =
-      typeof CSS !== "undefined" && typeof CSS.escape === "function"
-        ? CSS.escape(node.target)
-        : node.target.replace(/"/g, '\\"');
-    const targetEl = sceneEl.querySelector(
-      `[data-kintax-id="${safeId}"]`
-    ) as HTMLElement | null;
+    const targetEl = resolveTarget(sceneEl, node.target);
     if (!targetEl) {
       setMeasuredEnd((prev) => (prev === null ? prev : null));
       setTargetHandlesLabel((prev) => (prev ? false : prev));
@@ -253,11 +368,8 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
     );
     setTargetHandlesLabel((prev) => (prev === badgeClicked ? prev : badgeClicked));
 
-    // If CursorClick targets a CommandPill statementId, auto-target its inner copy button
-    const copyBtnEl = targetEl.matches('[data-command-copy-button="true"]')
-      ? targetEl
-      : (targetEl.querySelector('[data-command-copy-button="true"]') as HTMLElement | null);
-    const rectEl = copyBtnEl ?? targetEl;
+    // If CursorClick targets a CommandPill statementId (no explicit :part), auto-target its inner copy button
+    const rectEl = resolveTarget(sceneEl, node.target, { preferCopyButton: true }) ?? targetEl;
 
     const next = computeTargetAnchorPct(
       rectEl.getBoundingClientRect(),
@@ -297,7 +409,7 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
     parentDelay,
     node.target ? (measuredEnd ?? undefined) : undefined
   );
-  const rippleColor = node.rippleColor ?? "var(--kx-accent)";
+  const rippleColor = node.rippleColor ?? node.color ?? "var(--kx-accent)";
 
   const wrapStyle: CSSProperties = {
     position: "absolute",
@@ -313,6 +425,7 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
         ref={rootRef}
         data-component="CursorClick"
         data-cursor-target={node.target ?? undefined}
+        data-cursor-name={node.name ?? undefined}
         data-audit-ignore="true"
         style={wrapStyle}
       />
@@ -325,6 +438,7 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
       data-component="CursorClick"
       data-cursor-target={node.target ?? undefined}
       data-cursor-style={node.style}
+      data-cursor-name={node.name ?? undefined}
       data-clicked={state.clicked ? "true" : "false"}
       data-audit-ignore="true"
       style={wrapStyle}
@@ -388,74 +502,10 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
         )}
 
         {/* Cursor Glyph positioned so its exact tip/center sits on (0, 0) */}
-        {node.style === "crosshair" ? (
-          <svg
-            viewBox="0 0 36 36"
-            style={{
-              position: "absolute",
-              left: 0,
-              top: 0,
-              width: "3.4cqmin",
-              height: "3.4cqmin",
-              transform: "translate(-50%, -50%)",
-              display: "block",
-              filter: "drop-shadow(0 0.4cqmin 0.8cqmin rgba(0,0,0,0.45))",
-            }}
-          >
-            <circle
-              cx="18"
-              cy="18"
-              r="11"
-              fill="none"
-              stroke="var(--kx-ink)"
-              strokeWidth="2"
-            />
-            <line x1="18" y1="2" x2="18" y2="10" stroke="var(--kx-accent)" strokeWidth="2.2" />
-            <line x1="18" y1="26" x2="18" y2="34" stroke="var(--kx-accent)" strokeWidth="2.2" />
-            <line x1="2" y1="18" x2="10" y2="18" stroke="var(--kx-accent)" strokeWidth="2.2" />
-            <line x1="26" y1="18" x2="34" y2="18" stroke="var(--kx-accent)" strokeWidth="2.2" />
-            <circle cx="18" cy="18" r="2.6" fill="var(--kx-accent)" />
-          </svg>
-        ) : node.style === "dot" ? (
-          <div
-            style={{
-              position: "absolute",
-              left: 0,
-              top: 0,
-              width: "2.4cqmin",
-              height: "2.4cqmin",
-              transform: "translate(-50%, -50%)",
-              borderRadius: "999px",
-              backgroundColor: "var(--kx-accent)",
-              border: "max(1.5px, 0.25cqmin) solid #FFFFFF",
-              boxShadow:
-                "0 0 1.4cqmin var(--kx-bloom, var(--kx-highlight)), 0 0.4cqmin 1cqmin rgba(0,0,0,0.35)",
-            }}
-          />
-        ) : (
-          <svg
-            viewBox="0 0 28 32"
-            style={{
-              position: "absolute",
-              left: 0,
-              top: 0,
-              width: "3.2cqmin",
-              height: "3.6cqmin",
-              // Tip vertex is at (3, 2) inside 28x32 viewBox -> shift (-3/28, -2/32)
-              transform: "translate(-10.714%, -6.25%)",
-              display: "block",
-              filter: "drop-shadow(0 0.45cqmin 0.9cqmin rgba(0,0,0,0.42))",
-            }}
-          >
-            <path
-              d="M3 2 L24 14.5 L14.5 17.2 L10.2 27.5 Z"
-              fill="#FFFFFF"
-              stroke="#0A0A0A"
-              strokeWidth="2.2"
-              strokeLinejoin="round"
-            />
-          </svg>
-        )}
+        {renderCursorGlyph(node.style, node.color)}
+
+        {/* Persistent Figma-style multiplayer name tag */}
+        {node.name && renderCursorNameTag(node.name, node.color, "2.5cqmin")}
 
         {/* Tooltip Label Badge: strictly invisible before clickAt or if target Badge/CommandPill handles it */}
         {state.labelVisible &&
@@ -470,7 +520,7 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
             style={{
               position: "absolute",
               left: "2.1cqmin",
-              top: "2.0cqmin",
+              top: node.name ? "5.6cqmin" : "2.0cqmin",
               whiteSpace: "nowrap",
               padding: "0.45cqmin 1.1cqmin",
               borderRadius: "var(--kx-radius-pill)",

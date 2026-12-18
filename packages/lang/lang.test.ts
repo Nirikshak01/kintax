@@ -243,9 +243,9 @@ test("All library components compile cleanly and extract subtitles & videoClips"
     ]
   );
 
-  // Verify SUPPORTED_COMPONENTS registry length (40 semantic components)
-  assert.equal(SUPPORTED_COMPONENTS.length, 40);
-  assert.equal(Object.keys(kintaxLibrary.components).length, 40);
+  // Verify SUPPORTED_COMPONENTS registry length (41 semantic components)
+  assert.equal(SUPPORTED_COMPONENTS.length, 41);
+  assert.equal(Object.keys(kintaxLibrary.components).length, 41);
 });
 
 test("Circular references are caught safely without infinite recursion", () => {
@@ -261,7 +261,7 @@ test("Circular references are caught safely without infinite recursion", () => {
   assert.equal(tl.scenes.length, 1);
 });
 
-test("getOpenUISystemPrompt uses kintaxLibrary.prompt(), covers all 40 components, and passes Rule 5 on its canonical example", () => {
+test("getOpenUISystemPrompt uses kintaxLibrary.prompt(), covers all 41 components, and passes Rule 5 on its canonical example", () => {
   const prompt = getOpenUISystemPrompt("whoosh-fast, pop-ui, sub-slam");
 
   assert.ok(prompt.includes("whoosh-fast, pop-ui, sub-slam"));
