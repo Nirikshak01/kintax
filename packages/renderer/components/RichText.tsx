@@ -1,7 +1,13 @@
 import React, { useRef } from "react";
 import type { CSSProperties } from "react";
 import type { RichTextNode } from "../../lang/types";
-import { clamp, easeOutExpo, enterStyleToCss, getEnterStyle } from "../core/physics";
+import {
+  clamp,
+  computeBeatPulse,
+  easeOutExpo,
+  enterStyleToCss,
+  getEnterStyle,
+} from "../core/physics";
 import { useAutoFitText, useSceneTime } from "./context";
 
 export type RichTokenKind =
@@ -85,7 +91,7 @@ function getRichTextFontSize(
 }
 
 export const RichTextView: React.FC<{ node: RichTextNode }> = ({ node }) => {
-  const { localT, parentDelay, aspect, inGrid } = useSceneTime();
+  const { localT, parentDelay, aspect, inGrid, bpm } = useSceneTime();
   const textRef = useRef<HTMLDivElement>(null);
   useAutoFitText(textRef, [node.text, node.size, aspect, inGrid]);
 
@@ -93,6 +99,10 @@ export const RichTextView: React.FC<{ node: RichTextNode }> = ({ node }) => {
   const effectiveEnter = inGrid ? "none" : node.enter;
   const isPortrait = aspect === "9:16";
   const tokens = parseRichTextTokens(node.text);
+  const beatPulse =
+    effectiveEnter === "beat-pulse" && localT >= effectiveDelay
+      ? computeBeatPulse(localT, bpm)
+      : null;
 
   const containerStyle: CSSProperties = {
     fontFamily: "var(--kx-font-body)",
@@ -112,6 +122,15 @@ export const RichTextView: React.FC<{ node: RichTextNode }> = ({ node }) => {
           : 0,
     textWrap: "balance",
     overflowWrap: "break-word",
+    ...(beatPulse
+      ? {
+          transform: `scale(${beatPulse.scale})`,
+          textShadow:
+            beatPulse.pulseStrength > 0.25
+              ? "0 0 1.2cqmin var(--kx-bloom, var(--kx-highlight))"
+              : undefined,
+        }
+      : {}),
   };
 
   let wordIdx = 0;
@@ -128,12 +147,15 @@ export const RichTextView: React.FC<{ node: RichTextNode }> = ({ node }) => {
       }
       const myDelay = effectiveDelay + wordIdx * node.wordStagger;
       wordIdx += 1;
+      const unitAnim =
+        effectiveEnter === "beat-pulse" ? "spring-up" : effectiveEnter;
       const unitCss = enterStyleToCss(
         getEnterStyle(
-          effectiveEnter,
+          unitAnim,
           localT,
           myDelay,
-          Math.min(node.duration, 0.48)
+          Math.min(node.duration, 0.48),
+          bpm
         )
       );
 

@@ -51,6 +51,7 @@ export interface KintaxLoadResult extends KintaxStageMeta {
 export interface ClockContextValue {
   t: number;
   fps: number;
+  bpm: number;
   duration: number;
   aspect: AspectRatio;
   theme: ThemeName;
@@ -107,6 +108,7 @@ const DEFAULT_THEME_TOKENS = getTheme("editorial-light");
 const ClockContext = createContext<ClockContextValue>({
   t: 0,
   fps: 30,
+  bpm: 120,
   duration: 0,
   aspect: "16:9",
   theme: "editorial-light",
@@ -253,6 +255,7 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
   const activeTimeline = bridgeTimeline ?? compiledFromSource;
   const duration = activeTimeline?.duration ?? 0;
   const fps = activeTimeline?.fps ?? 30;
+  const bpm = activeTimeline?.bpm ?? 120;
   const aspect: AspectRatio = aspectOverride ?? activeTimeline?.aspect ?? "16:9";
   const theme: ThemeName =
     themeOverride ?? activeTimeline?.theme ?? "editorial-light";
@@ -441,6 +444,7 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
     () => ({
       t: currentT,
       fps,
+      bpm,
       duration,
       aspect,
       theme,
@@ -454,6 +458,7 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
     [
       currentT,
       fps,
+      bpm,
       duration,
       aspect,
       theme,

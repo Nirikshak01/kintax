@@ -47,16 +47,22 @@ test("resolveActiveScenes renders both outgoing and incoming during transition a
   assert.equal(at65[0].role, "sole");
 });
 
-test("getTransitionStyles covers all 14 transitions with zero ghosting at p=0 and p=1", () => {
+test("getTransitionStyles covers all 22 transitions with zero ghosting at p=0 and p=1 and zero near-blank frames", () => {
   for (const transition of VALID_TRANSITIONS) {
     const startOut = getTransitionStyles(transition, 0, "outgoing");
     assert.equal(startOut.filter, "none");
 
-    const midIn = getTransitionStyles(transition, 0.5, "incoming");
-    assert.ok(midIn.opacity >= 0 && midIn.opacity <= 1);
-
-    const midOut = getTransitionStyles(transition, 0.5, "outgoing");
-    assert.ok(midOut.opacity >= 0 && midOut.opacity <= 1);
+    for (const p of [0.05, 0.2, 0.5, 0.8]) {
+      const midIn = getTransitionStyles(transition, p, "incoming");
+      const midOut = getTransitionStyles(transition, p, "outgoing");
+      assert.ok(midIn.opacity >= 0 && midIn.opacity <= 1);
+      assert.ok(midOut.opacity >= 0 && midOut.opacity <= 1);
+      const combinedAlpha = 1 - (1 - midOut.opacity) * (1 - midIn.opacity);
+      assert.ok(
+        combinedAlpha >= 0.8,
+        `Near-blank frame for ${transition} at p=${p}: combinedAlpha=${combinedAlpha}`
+      );
+    }
 
     const doneIn = getTransitionStyles(transition, 1, "incoming");
     assert.equal(doneIn.opacity, 1);
@@ -77,11 +83,13 @@ test("getTransitionStyles covers all 14 transitions with zero ghosting at p=0 an
   const blindsMid = getTransitionStyles("blinds", 0.5, "incoming");
   assert.ok(blindsMid.maskImage.startsWith("linear-gradient(to bottom,"));
 
-  // Verify v2.5 directional velocity SVG filter bindings & angled shutter-slice / split-curtain
+  // Verify directional velocity SVG filter bindings & angled shutter-slice / split-curtain / diagonal-slash
   assert.equal(getTransitionStyles("whip-left", 0.5, "incoming").filter, "url(#kx-blur-x)");
   assert.equal(getTransitionStyles("whip-right", 0.5, "outgoing").filter, "url(#kx-blur-x)");
   assert.equal(getTransitionStyles("whip-up", 0.5, "incoming").filter, "url(#kx-blur-y)");
+  assert.equal(getTransitionStyles("whip-down", 0.5, "incoming").filter, "url(#kx-blur-y)");
   assert.ok(getTransitionStyles("split-curtain", 0.5, "incoming").clipPath.startsWith("inset(0 "));
+  assert.ok(getTransitionStyles("diagonal-slash", 0.5, "incoming").clipPath.startsWith("polygon("));
   assert.ok(getTransitionStyles("shutter-slice", 0.5, "incoming").maskImage.startsWith("linear-gradient(112deg,"));
 });
 

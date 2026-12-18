@@ -119,6 +119,11 @@ export {
   type CalloutProgress,
 } from "./Callout";
 export { MediaBgView, computeMediaBgTransform } from "./MediaBg";
+export {
+  ProEffectsLayer,
+  computeGlitchBurstChromaticPx,
+  computeProEffectWrapperStyle,
+} from "./ProEffectsLayer";
 export { RendererRegistry, RendererRegistryList } from "./RendererRegistry";
 export {
   ComponentNodeRenderer,

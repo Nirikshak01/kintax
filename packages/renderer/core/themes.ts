@@ -407,6 +407,332 @@ const CYBER_TERMINAL_BASE: Omit<ThemeTokens, "cssVars"> = {
   grainOpacity: 0.035,
 };
 
+const LINEAR_OBSIDIAN_BASE: Omit<ThemeTokens, "cssVars"> = {
+  name: "linear-obsidian",
+  label: "Linear Obsidian",
+  isDark: true,
+  colors: {
+    bg: "#0B0B0D",
+    bgElevated: "#131318",
+    surface: "rgba(255, 255, 255, 0.04)",
+    surfaceBorder: "rgba(255, 255, 255, 0.11)",
+    ink: "#F4F4F6",
+    muted: "#A1A1AA",
+    accent: "#A78BFA",
+    accentInk: "#0B0B0D",
+    secondary: "#E4E4E7",
+    highlight: "rgba(167, 139, 250, 0.22)",
+    pattern: "rgba(255, 255, 255, 0.06)",
+    codeBg: "#111115",
+    codeInk: "#E4E4E7",
+    bloom: "rgba(167, 139, 250, 0.42)",
+  },
+  fonts: {
+    display: "'Plus Jakarta Sans', 'Inter', sans-serif",
+    body: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+    mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace",
+    googleFontsUrl:
+      "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap",
+  },
+  typography: {
+    displayWeight: 600,
+    bodyWeight: 400,
+    displayTracking: "-0.03em",
+    bodyTracking: "-0.01em",
+    displayLineHeight: 1.03,
+  },
+  radii: {
+    card: "1.4cqmin",
+    pill: "999px",
+    media: "1.4cqmin",
+  },
+  shadows: {
+    card: "0 0 0 1px rgba(255, 255, 255, 0.08), 0 1.4cqmin 3.8cqmin rgba(0, 0, 0, 0.55)",
+    elevated: "0 2.4cqmin 6cqmin rgba(0, 0, 0, 0.72)",
+    cutout: "0 2cqmin 5cqmin rgba(0, 0, 0, 0.68)",
+  },
+  grainOpacity: 0.025,
+};
+
+const SWISS_MINIMAL_BASE: Omit<ThemeTokens, "cssVars"> = {
+  name: "swiss-minimal",
+  label: "Swiss Minimal",
+  isDark: false,
+  colors: {
+    bg: "#F7F7F5",
+    bgElevated: "#FFFFFF",
+    surface: "#EFEFED",
+    surfaceBorder: "rgba(0, 0, 0, 0.14)",
+    ink: "#000000",
+    muted: "#52524E",
+    accent: "#DC2626",
+    accentInk: "#FFFFFF",
+    secondary: "#141413",
+    highlight: "rgba(220, 38, 38, 0.16)",
+    pattern: "rgba(0, 0, 0, 0.12)",
+    codeBg: "#111111",
+    codeInk: "#F7F7F5",
+  },
+  fonts: {
+    display: "'Space Grotesk', 'Inter', sans-serif",
+    body: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+    mono: "'Space Mono', ui-monospace, SFMono-Regular, monospace",
+    googleFontsUrl:
+      "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap",
+  },
+  typography: {
+    displayWeight: 700,
+    bodyWeight: 500,
+    displayTracking: "-0.035em",
+    bodyTracking: "-0.01em",
+    displayLineHeight: 0.98,
+  },
+  radii: {
+    card: "0.4cqmin",
+    pill: "999px",
+    media: "0.4cqmin",
+  },
+  shadows: {
+    card: "0 0 0 1px rgba(0, 0, 0, 0.14)",
+    elevated: "0 1.2cqmin 2.8cqmin rgba(0, 0, 0, 0.10)",
+    cutout: "0 1.4cqmin 3.2cqmin rgba(0, 0, 0, 0.14)",
+  },
+  grainOpacity: 0.02,
+};
+
+const EDITORIAL_SERIF_BASE: Omit<ThemeTokens, "cssVars"> = {
+  name: "editorial-serif",
+  label: "Editorial Serif",
+  isDark: false,
+  colors: {
+    bg: "#FAF8F4",
+    bgElevated: "#FFFFFF",
+    surface: "rgba(255, 255, 255, 0.90)",
+    surfaceBorder: "rgba(24, 22, 18, 0.12)",
+    ink: "#181612",
+    muted: "#645E55",
+    accent: "#B45309",
+    accentInk: "#FFFFFF",
+    secondary: "#1E3A2F",
+    highlight: "rgba(180, 83, 9, 0.18)",
+    pattern: "rgba(24, 22, 18, 0.08)",
+    codeBg: "#1E1B16",
+    codeInk: "#FAF8F4",
+  },
+  fonts: {
+    display: "'Instrument Serif', 'Playfair Display', Georgia, serif",
+    body: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif",
+    mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace",
+    googleFontsUrl:
+      "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Playfair+Display:ital,wght@0,600;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap",
+  },
+  typography: {
+    displayWeight: 500,
+    bodyWeight: 500,
+    displayTracking: "-0.02em",
+    bodyTracking: "-0.008em",
+    displayLineHeight: 1.0,
+  },
+  radii: {
+    card: "1.4cqmin",
+    pill: "999px",
+    media: "1.4cqmin",
+  },
+  shadows: {
+    card: "0 1cqmin 3cqmin rgba(24, 22, 18, 0.06)",
+    elevated: "0 2.2cqmin 5.4cqmin rgba(24, 22, 18, 0.11)",
+    cutout: "0 2cqmin 4.4cqmin rgba(24, 22, 18, 0.15)",
+  },
+  grainOpacity: 0.04,
+};
+
+const BOLD_AD_POP_BASE: Omit<ThemeTokens, "cssVars"> = {
+  name: "bold-ad-pop",
+  label: "Bold Ad Pop",
+  isDark: false,
+  colors: {
+    bg: "#FDE047",
+    bgElevated: "#FFFFFF",
+    surface: "#FFFFFF",
+    surfaceBorder: "#09090B",
+    ink: "#09090B",
+    muted: "#3F3F46",
+    accent: "#BE123C",
+    accentInk: "#FFFFFF",
+    secondary: "#09090B",
+    highlight: "#FFFFFF",
+    pattern: "rgba(9, 9, 11, 0.14)",
+    codeBg: "#09090B",
+    codeInk: "#FDE047",
+  },
+  fonts: {
+    display: "'Anton', 'Syne', sans-serif",
+    body: "'Plus Jakarta Sans', 'Inter', sans-serif",
+    mono: "'Space Mono', ui-monospace, SFMono-Regular, monospace",
+    googleFontsUrl:
+      "https://fonts.googleapis.com/css2?family=Anton&family=Syne:wght@700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Mono:wght@400;700&display=swap",
+  },
+  typography: {
+    displayWeight: 800,
+    bodyWeight: 700,
+    displayTracking: "-0.025em",
+    bodyTracking: "-0.01em",
+    displayLineHeight: 0.94,
+  },
+  radii: {
+    card: "1.1cqmin",
+    pill: "999px",
+    media: "1.1cqmin",
+  },
+  shadows: {
+    card: "0.7cqmin 0.7cqmin 0 #09090B",
+    elevated: "1.1cqmin 1.1cqmin 0 #BE123C",
+    cutout: "0.9cqmin 0.9cqmin 0 #09090B",
+  },
+  grainOpacity: 0.025,
+};
+
+const LUXURY_GOLD_BASE: Omit<ThemeTokens, "cssVars"> = {
+  name: "luxury-gold",
+  label: "Luxury Gold",
+  isDark: true,
+  colors: {
+    bg: "#09090B",
+    bgElevated: "#141210",
+    surface: "rgba(212, 175, 55, 0.07)",
+    surfaceBorder: "rgba(212, 175, 55, 0.28)",
+    ink: "#FAF6EE",
+    muted: "#C8BEA6",
+    accent: "#D4AF37",
+    accentInk: "#09090B",
+    secondary: "#F3E5AB",
+    highlight: "rgba(212, 175, 55, 0.22)",
+    pattern: "rgba(212, 175, 55, 0.12)",
+    codeBg: "#11100E",
+    codeInk: "#F3E5AB",
+    bloom: "rgba(212, 175, 55, 0.45)",
+  },
+  fonts: {
+    display: "'Playfair Display', 'Instrument Serif', Georgia, serif",
+    body: "'Plus Jakarta Sans', 'Inter', sans-serif",
+    mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace",
+    googleFontsUrl:
+      "https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+  },
+  typography: {
+    displayWeight: 600,
+    bodyWeight: 400,
+    displayTracking: "-0.015em",
+    bodyTracking: "0.005em",
+    displayLineHeight: 1.04,
+  },
+  radii: {
+    card: "1.2cqmin",
+    pill: "999px",
+    media: "1.2cqmin",
+  },
+  shadows: {
+    card: "0 0 0 1px rgba(212, 175, 55, 0.18), 0 1.6cqmin 4.4cqmin rgba(0, 0, 0, 0.65)",
+    elevated: "0 2.6cqmin 6.4cqmin rgba(0, 0, 0, 0.78)",
+    cutout: "0 2cqmin 5.2cqmin rgba(0, 0, 0, 0.72)",
+  },
+  grainOpacity: 0.03,
+};
+
+const BLUEPRINT_TECH_BASE: Omit<ThemeTokens, "cssVars"> = {
+  name: "blueprint-tech",
+  label: "Blueprint Tech",
+  isDark: true,
+  colors: {
+    bg: "#0A1628",
+    bgElevated: "#0F203A",
+    surface: "rgba(56, 189, 248, 0.08)",
+    surfaceBorder: "rgba(56, 189, 248, 0.28)",
+    ink: "#F0F9FF",
+    muted: "#93C5FD",
+    accent: "#38BDF8",
+    accentInk: "#061322",
+    secondary: "#A5F3FC",
+    highlight: "rgba(56, 189, 248, 0.22)",
+    pattern: "rgba(56, 189, 248, 0.16)",
+    codeBg: "#06101E",
+    codeInk: "#BAE6FD",
+    bloom: "rgba(56, 189, 248, 0.45)",
+  },
+  fonts: {
+    display: "'Space Grotesk', 'JetBrains Mono', sans-serif",
+    body: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+    mono: "'JetBrains Mono', 'Space Mono', ui-monospace, monospace",
+    googleFontsUrl:
+      "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap",
+  },
+  typography: {
+    displayWeight: 700,
+    bodyWeight: 500,
+    displayTracking: "-0.025em",
+    bodyTracking: "0em",
+    displayLineHeight: 1.03,
+  },
+  radii: {
+    card: "0.8cqmin",
+    pill: "999px",
+    media: "0.8cqmin",
+  },
+  shadows: {
+    card: "0 0 0 1px rgba(56, 189, 248, 0.22), 0 1.2cqmin 3.2cqmin rgba(2, 6, 23, 0.6)",
+    elevated: "0 2.2cqmin 5.4cqmin rgba(2, 6, 23, 0.72)",
+    cutout: "0 1.8cqmin 4.4cqmin rgba(2, 6, 23, 0.68)",
+  },
+  grainOpacity: 0.03,
+};
+
+const RETRO_SYNTH_BASE: Omit<ThemeTokens, "cssVars"> = {
+  name: "retro-synth",
+  label: "Retro Synth",
+  isDark: true,
+  colors: {
+    bg: "#120B16",
+    bgElevated: "#1B1022",
+    surface: "rgba(245, 158, 11, 0.07)",
+    surfaceBorder: "rgba(245, 158, 11, 0.26)",
+    ink: "#FEF3C7",
+    muted: "#E2B78A",
+    accent: "#F59E0B",
+    accentInk: "#120B16",
+    secondary: "#2DD4BF",
+    highlight: "rgba(245, 158, 11, 0.24)",
+    pattern: "rgba(45, 212, 191, 0.14)",
+    codeBg: "#0D0711",
+    codeInk: "#FDE68A",
+    bloom: "rgba(245, 158, 11, 0.50)",
+  },
+  fonts: {
+    display: "'Syne', 'Space Grotesk', sans-serif",
+    body: "'Space Mono', 'JetBrains Mono', monospace",
+    mono: "'Space Mono', 'JetBrains Mono', ui-monospace, monospace",
+    googleFontsUrl:
+      "https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Space+Grotesk:wght@600;700&family=Space+Mono:wght@400;700&family=JetBrains+Mono:wght@400;500&display=swap",
+  },
+  typography: {
+    displayWeight: 800,
+    bodyWeight: 500,
+    displayTracking: "-0.025em",
+    bodyTracking: "0.005em",
+    displayLineHeight: 1.0,
+  },
+  radii: {
+    card: "0.9cqmin",
+    pill: "999px",
+    media: "0.9cqmin",
+  },
+  shadows: {
+    card: "0 0 0 1px rgba(245, 158, 11, 0.24), 0 1.4cqmin 3.6cqmin rgba(0, 0, 0, 0.65)",
+    elevated: "0 0 2.8cqmin rgba(245, 158, 11, 0.20), 0 2.2cqmin 5.4cqmin rgba(0, 0, 0, 0.78)",
+    cutout: "0 1.8cqmin 4.6cqmin rgba(0, 0, 0, 0.72)",
+  },
+  grainOpacity: 0.045,
+};
+
 export const THEMES: Record<ThemeName, ThemeTokens> = {
   "editorial-light": {
     ...EDITORIAL_LIGHT_BASE,
@@ -436,7 +762,72 @@ export const THEMES: Record<ThemeName, ThemeTokens> = {
     ...CYBER_TERMINAL_BASE,
     cssVars: buildCssVars(CYBER_TERMINAL_BASE),
   },
+  "linear-obsidian": {
+    ...LINEAR_OBSIDIAN_BASE,
+    cssVars: buildCssVars(LINEAR_OBSIDIAN_BASE),
+  },
+  "swiss-minimal": {
+    ...SWISS_MINIMAL_BASE,
+    cssVars: buildCssVars(SWISS_MINIMAL_BASE),
+  },
+  "editorial-serif": {
+    ...EDITORIAL_SERIF_BASE,
+    cssVars: buildCssVars(EDITORIAL_SERIF_BASE),
+  },
+  "bold-ad-pop": {
+    ...BOLD_AD_POP_BASE,
+    cssVars: buildCssVars(BOLD_AD_POP_BASE),
+  },
+  "luxury-gold": {
+    ...LUXURY_GOLD_BASE,
+    cssVars: buildCssVars(LUXURY_GOLD_BASE),
+  },
+  "blueprint-tech": {
+    ...BLUEPRINT_TECH_BASE,
+    cssVars: buildCssVars(BLUEPRINT_TECH_BASE),
+  },
+  "retro-synth": {
+    ...RETRO_SYNTH_BASE,
+    cssVars: buildCssVars(RETRO_SYNTH_BASE),
+  },
 };
+
+export function parseHexRgb(hex: string): [number, number, number] | null {
+  const clean = hex.trim().replace(/^#/, "");
+  if (/^[0-9a-fA-F]{3}$/.test(clean)) {
+    return [
+      parseInt(clean[0] + clean[0], 16),
+      parseInt(clean[1] + clean[1], 16),
+      parseInt(clean[2] + clean[2], 16),
+    ];
+  }
+  if (/^[0-9a-fA-F]{6}$/.test(clean)) {
+    return [
+      parseInt(clean.slice(0, 2), 16),
+      parseInt(clean.slice(2, 4), 16),
+      parseInt(clean.slice(4, 6), 16),
+    ];
+  }
+  return null;
+}
+
+export function computeContrastRatio(hexA: string, hexB: string): number {
+  const rgbA = parseHexRgb(hexA);
+  const rgbB = parseHexRgb(hexB);
+  if (!rgbA || !rgbB) return 0;
+  const lum = (rgb: [number, number, number]) => {
+    const ch = rgb.map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  };
+  const l1 = lum(rgbA);
+  const l2 = lum(rgbB);
+  const bright = Math.max(l1, l2);
+  const dark = Math.min(l1, l2);
+  return Number(((bright + 0.05) / (dark + 0.05)).toFixed(2));
+}
 
 export function getTheme(name: ThemeName): ThemeTokens {
   return THEMES[name] ?? THEMES["editorial-light"];

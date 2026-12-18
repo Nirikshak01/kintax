@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { VALID_ENTER_ANIMS, VALID_THEMES } from "../../lang/types";
 import {
   clamp,
+  computeBeatPulse,
   easeInOutQuint,
   easeOutBack,
   easeOutCubic,
@@ -19,7 +20,7 @@ import {
   spring,
   stagger,
 } from "./physics";
-import { getTheme } from "./themes";
+import { computeContrastRatio, getTheme } from "./themes";
 import { getAspectDimensions } from "./clock";
 
 test("spring solver starts at 0 before delay, moves smoothly, and settles to 1", () => {
@@ -95,14 +96,48 @@ test("typewriter and scramble text helpers are pure functions of t", () => {
   assert.equal(getScrambleText("KINTAX", 1.2, 0.2, 0.6, "seed-1"), "KINTAX");
 });
 
-test("all 7 curated themes and aspect dimensions resolve cleanly", () => {
-  assert.equal(VALID_THEMES.length, 7);
+test("all 14 curated themes have complete tokens, valid contrast ratios, and aspect dimensions resolve cleanly", () => {
+  assert.equal(VALID_THEMES.length, 14);
+  const newPhase4Themes = new Set([
+    "linear-obsidian",
+    "swiss-minimal",
+    "editorial-serif",
+    "bold-ad-pop",
+    "luxury-gold",
+    "blueprint-tech",
+    "retro-synth",
+  ]);
   for (const name of VALID_THEMES) {
     const t = getTheme(name);
     assert.equal(t.name, name);
     assert.ok(t.colors.bg.length > 0);
+    assert.ok(t.colors.bgElevated.length > 0);
+    assert.ok(t.colors.ink.length > 0);
+    assert.ok(t.colors.accent.length > 0);
+    assert.ok(t.colors.accentInk.length > 0);
+    assert.ok(t.colors.secondary.length > 0);
+    assert.ok(t.cssVars && typeof t.cssVars === "object");
     assert.ok(t.fonts.googleFontsUrl.startsWith("https://"));
+
+    const inkBgContrast = computeContrastRatio(t.colors.ink, t.colors.bg);
+    assert.ok(
+      inkBgContrast >= 4.5,
+      `Theme ${name} ink/bg contrast ${inkBgContrast} < 4.5`
+    );
+    const accentContrast = computeContrastRatio(t.colors.accentInk, t.colors.accent);
+    const minAccent = newPhase4Themes.has(name) ? 4.5 : 3.0;
+    assert.ok(
+      accentContrast >= minAccent,
+      `Theme ${name} accentInk/accent contrast ${accentContrast} < ${minAccent}`
+    );
   }
+
+  const bp0 = computeBeatPulse(0, 120);
+  const bpMid = computeBeatPulse(0.25, 120);
+  const bpNext = computeBeatPulse(0.5, 120);
+  assert.equal(bp0.pulseStrength, 1);
+  assert.equal(bpNext.pulseStrength, 1);
+  assert.ok(bpMid.pulseStrength < bp0.pulseStrength);
 
   assert.deepEqual(getAspectDimensions("16:9"), { width: 1920, height: 1080 });
   assert.deepEqual(getAspectDimensions("9:16"), { width: 1080, height: 1920 });

@@ -4,6 +4,11 @@ import { clamp, getVelocityBlur } from "../core/physics";
 import { getAspectClassName, useClock } from "../core/clock";
 import { SceneView, type SceneRole } from "./Scene";
 import { SubtitleTrackView } from "./SubtitleTrack";
+import {
+  ProEffectsLayer,
+  computeGlitchBurstChromaticPx,
+  computeProEffectWrapperStyle,
+} from "./ProEffectsLayer";
 
 export interface ActiveSceneEntry {
   scene: CompiledScene;
@@ -125,6 +130,7 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
   let blurX = 0;
   let blurY = 0;
   let flashPeak = 0;
+  let glitchTransPx = 0;
 
   for (const entry of activeEntries) {
     if (entry.role === "incoming" && entry.transitionProgress < 1) {
@@ -134,7 +140,10 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
         entry.transitionType === "whip-right"
       ) {
         blurX = Math.max(blurX, getVelocityBlur(p));
-      } else if (entry.transitionType === "whip-up") {
+      } else if (
+        entry.transitionType === "whip-up" ||
+        entry.transitionType === "whip-down"
+      ) {
         blurY = Math.max(blurY, getVelocityBlur(p));
       } else if (
         entry.transitionType === "flash-slam" &&
@@ -145,13 +154,31 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
           flashPeak,
           Math.sin(((p - 0.35) / 0.3) * Math.PI)
         );
+      } else if (entry.transitionType === "rgb-glitch-cut") {
+        glitchTransPx = Math.max(
+          glitchTransPx,
+          Math.sin(Math.PI * p) * 5.2
+        );
       }
     }
   }
 
+  const burstPx = Math.max(
+    computeGlitchBurstChromaticPx(postFx?.effects, t),
+    ...activeEntries.map((e) =>
+      computeGlitchBurstChromaticPx(e.scene.effects, t - e.scene.startTime)
+    )
+  );
   const baseChromatic = clamp(postFx?.chromatic ?? 0, 0, 1);
-  const chromaticPx = Number((baseChromatic * 3.5 + flashPeak * 4.5).toFixed(2));
+  const chromaticPx = Number(
+    (baseChromatic * 3.5 + flashPeak * 4.5 + glitchTransPx + burstPx).toFixed(2)
+  );
   const chromaticActive = chromaticPx > 0.05;
+  const globalWrapperEffect = computeProEffectWrapperStyle(
+    postFx?.effects,
+    t,
+    timeline?.duration ?? 4
+  );
 
   const bloomIntensity = clamp(postFx?.bloom ?? 0, 0, 1);
   const vignetteOpacity = postFx?.vignette !== undefined ? clamp(postFx.vignette, 0, 1) : 0;
@@ -231,7 +258,14 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
         style={{
           position: "absolute",
           inset: 0,
-          filter: chromaticActive ? "url(#kx-chromatic)" : undefined,
+          filter:
+            [
+              chromaticActive ? "url(#kx-chromatic)" : "",
+              globalWrapperEffect.filter ? String(globalWrapperEffect.filter) : "",
+            ]
+              .filter(Boolean)
+              .join(" ") || undefined,
+          clipPath: globalWrapperEffect.clipPath,
         }}
       >
         {activeEntries.length === 0 ? (
@@ -266,7 +300,14 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
         <SubtitleTrackView node={timeline.subtitles} useGlobalClock={true} />
       )}
 
-      {/* Global PostFX Layers (all pointer-events: none) */}
+      {/* Global PostFX & Pro Effects Layers (all pointer-events: none) */}
+      <ProEffectsLayer
+        effects={postFx?.effects}
+        t={t}
+        duration={timeline?.duration ?? 4}
+        zIndexBase={37}
+        scope="stage"
+      />
       {bloomIntensity > 0 && (
         <div
           data-postfx-bloom="true"

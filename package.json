@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "tsx --test packages/lang/lang.test.ts packages/renderer/core/core.test.ts packages/renderer/components/batch1.test.ts packages/renderer/components/batch2.test.ts packages/renderer/components/w3.test.ts packages/renderer/components/v3.test.ts packages/renderer/presets.test.ts packages/renderer/site/w4.test.ts"
+    "test": "tsx --test packages/lang/lang.test.ts packages/renderer/core/core.test.ts packages/renderer/components/batch1.test.ts packages/renderer/components/batch2.test.ts packages/renderer/components/w3.test.ts packages/renderer/components/v3.test.ts packages/renderer/components/phase4.test.ts packages/renderer/presets.test.ts packages/renderer/site/w4.test.ts"
   },
   "dependencies": {
     "@openuidev/lang-core": "^1.3.0",

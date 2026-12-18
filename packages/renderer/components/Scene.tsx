@@ -13,12 +13,14 @@ import type {
 } from "../../lang/types";
 import {
   clamp,
+  deterministicUnit,
   easeInOutQuint,
   easeOutCubic,
   easeOutExpo,
   getVelocityBlur,
   lerp,
 } from "../core/physics";
+import { useClock } from "../core/clock";
 import { BackdropRenderer } from "./Backdrop";
 import { CalloutView } from "./Callout";
 import { CameraRig } from "./Camera";
@@ -33,6 +35,10 @@ import { MediaBgView } from "./MediaBg";
 import { MediaCutoutView } from "./MediaCutout";
 import { OverlayView } from "./Overlay";
 import { PinView } from "./Pin";
+import {
+  ProEffectsLayer,
+  computeProEffectWrapperStyle,
+} from "./ProEffectsLayer";
 import { SubtitleTrackView } from "./SubtitleTrack";
 import { VideoClipView } from "./VideoClip";
 
@@ -170,6 +176,88 @@ export function getTransitionStyles(
           WebkitMaskImage: "none",
         };
       }
+      case "whip-down": {
+        const e = easeInOutQuint(clampedP);
+        const blur = getVelocityBlur(clampedP);
+        return {
+          opacity: 1,
+          transform: `translate3d(0, ${lerp(0, 100, e).toFixed(2)}%, 0)`,
+          filter: blur > 0.05 ? "url(#kx-blur-y)" : "none",
+          clipPath: "none",
+          maskImage: "none",
+          WebkitMaskImage: "none",
+        };
+      }
+      case "card-push": {
+        const e = easeInOutQuint(clampedP);
+        return {
+          opacity: 1,
+          transform: `translate3d(${lerp(0, -100, e).toFixed(2)}%, 0, 0) scale(${lerp(1, 0.94, e).toFixed(4)})`,
+          filter: "none",
+          clipPath: "none",
+          maskImage: "none",
+          WebkitMaskImage: "none",
+        };
+      }
+      case "zoom-punch-in": {
+        const e = easeOutCubic(clampedP);
+        const blur = lerp(0, 14, clampedP);
+        return {
+          opacity: Number(lerp(1, 0.85, e).toFixed(4)),
+          transform: `scale(${lerp(1, 1.35, e).toFixed(4)})`,
+          filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+          clipPath: "none",
+          maskImage: "none",
+          WebkitMaskImage: "none",
+        };
+      }
+      case "zoom-punch-out": {
+        const e = easeOutCubic(clampedP);
+        const blur = lerp(0, 12, clampedP);
+        return {
+          opacity: Number(lerp(1, 0.85, e).toFixed(4)),
+          transform: `scale(${lerp(1, 0.72, e).toFixed(4)})`,
+          filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+          clipPath: "none",
+          maskImage: "none",
+          WebkitMaskImage: "none",
+        };
+      }
+      case "crash-zoom-blur": {
+        const e = easeInOutQuint(clampedP);
+        const blur = lerp(0, 24, e);
+        return {
+          opacity: Number(lerp(1, 0.82, e).toFixed(4)),
+          transform: `scale(${lerp(1, 1.55, e).toFixed(4)})`,
+          filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+          clipPath: "none",
+          maskImage: "none",
+          WebkitMaskImage: "none",
+        };
+      }
+      case "page-flip-3d": {
+        const e = easeInOutQuint(clampedP);
+        return {
+          opacity: Number(lerp(1, 0.85, e).toFixed(4)),
+          transform: `perspective(1200px) rotateY(${lerp(0, -88, e).toFixed(2)}deg)`,
+          filter: "none",
+          clipPath: "none",
+          maskImage: "none",
+          WebkitMaskImage: "none",
+        };
+      }
+      case "rgb-glitch-cut": {
+        const step = Math.floor(clampedP * 18);
+        const dx = (deterministicUnit("rgb-out-x", step) - 0.5) * 4;
+        return {
+          opacity: Number(lerp(1, 0.86, clampedP).toFixed(4)),
+          transform: `translate3d(${dx.toFixed(2)}%, 0, 0)`,
+          filter: "none",
+          clipPath: "none",
+          maskImage: "none",
+          WebkitMaskImage: "none",
+        };
+      }
       case "flash-slam": {
         const e = easeOutExpo(clampedP);
         return {
@@ -181,6 +269,7 @@ export function getTransitionStyles(
           WebkitMaskImage: "none",
         };
       }
+      case "diagonal-slash":
       case "split-curtain":
       case "shutter-slice":
       case "wipe-up":
@@ -371,6 +460,117 @@ export function getTransitionStyles(
         WebkitMaskImage: mask,
       };
     }
+
+    case "whip-down": {
+      const e = easeInOutQuint(clampedP);
+      const blur = getVelocityBlur(clampedP);
+      return {
+        opacity: 1,
+        transform: `translate3d(0, ${lerp(-100, 0, e).toFixed(2)}%, 0)`,
+        filter: blur > 0.05 ? "url(#kx-blur-y)" : "none",
+        clipPath: "none",
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
+
+    case "card-push": {
+      const e = easeInOutQuint(clampedP);
+      return {
+        opacity: 1,
+        transform: `translate3d(${lerp(100, 0, e).toFixed(2)}%, 0, 0)`,
+        filter: "none",
+        clipPath: "none",
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
+
+    case "zoom-punch-in": {
+      const e = easeOutExpo(clampedP);
+      const blur = lerp(10, 0, e);
+      return {
+        opacity: Number(clamp(0.2 + clampedP * 2.8, 0, 1).toFixed(4)),
+        transform: `scale(${lerp(0.78, 1, e).toFixed(4)})`,
+        filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+        clipPath: "none",
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
+
+    case "zoom-punch-out": {
+      const e = easeOutExpo(clampedP);
+      const blur = lerp(10, 0, e);
+      return {
+        opacity: Number(clamp(0.2 + clampedP * 2.8, 0, 1).toFixed(4)),
+        transform: `scale(${lerp(1.35, 1, e).toFixed(4)})`,
+        filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+        clipPath: "none",
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
+
+    case "crash-zoom-blur": {
+      const e = easeOutExpo(clampedP);
+      const blur = lerp(22, 0, e);
+      return {
+        opacity: Number(clamp(0.25 + clampedP * 2.6, 0, 1).toFixed(4)),
+        transform: `scale(${lerp(1.45, 1, e).toFixed(4)})`,
+        filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+        clipPath: "none",
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
+
+    case "diagonal-slash": {
+      const e = easeOutExpo(clampedP);
+      const topX = lerp(0, 145, e);
+      const botX = lerp(-45, 100, e);
+      return {
+        opacity: 1,
+        transform: `scale(${lerp(1.04, 1, e).toFixed(4)})`,
+        filter: "none",
+        clipPath:
+          e >= 0.995
+            ? "none"
+            : `polygon(0% 0%, ${topX.toFixed(1)}% 0%, ${botX.toFixed(1)}% 100%, 0% 100%)`,
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
+
+    case "rgb-glitch-cut": {
+      const step = Math.floor(clampedP * 18);
+      const dx = (deterministicUnit("rgb-in-x", step) - 0.5) * 6;
+      const sliceTop = Math.round(deterministicUnit("rgb-in-t", step) * 14);
+      const sliceBot = Math.round(deterministicUnit("rgb-in-b", step) * 12);
+      return {
+        opacity: Number(clamp(0.45 + clampedP * 2.2, 0, 1).toFixed(4)),
+        transform: `translate3d(${dx.toFixed(2)}%, 0, 0)`,
+        filter: "contrast(1.18) saturate(1.25)",
+        clipPath:
+          sliceTop > 0 || sliceBot > 0
+            ? `inset(${sliceTop}% 0 ${sliceBot}% 0)`
+            : "none",
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
+
+    case "page-flip-3d": {
+      const e = easeInOutQuint(clampedP);
+      return {
+        opacity: Number(clamp(0.25 + clampedP * 3.0, 0, 1).toFixed(4)),
+        transform: `perspective(1200px) rotateY(${lerp(88, 0, e).toFixed(2)}deg)`,
+        filter: "none",
+        clipPath: "none",
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
   }
 }
 
@@ -393,6 +593,8 @@ export const SceneView: React.FC<SceneViewProps> = ({
   hasLetterbox = false,
   zIndex = 1,
 }) => {
+  const { t } = useClock();
+  const localT = t - scene.startTime;
   const hasSubtitles =
     hasGlobalSubtitles || Boolean(scene.subtitles && scene.subtitles.cues.length > 0);
 
@@ -413,15 +615,41 @@ export const SceneView: React.FC<SceneViewProps> = ({
       )
     : 0;
 
+  const effectWrapStyle = computeProEffectWrapperStyle(
+    scene.effects,
+    localT,
+    scene.duration
+  );
+
+  const accentOverrideVars: Record<string, string> = {};
+  if (scene.accent) {
+    accentOverrideVars["--kx-accent"] = scene.accent;
+    if (/^#([0-9a-fA-F]{6})$/.test(scene.accent.trim())) {
+      accentOverrideVars["--kx-highlight"] = `${scene.accent.trim()}33`;
+      accentOverrideVars["--kx-bloom"] = `${scene.accent.trim()}66`;
+    }
+  }
+
+  const combinedLayerFilter = [
+    transStyle.filter !== "none" ? transStyle.filter : "",
+    effectWrapStyle.filter ? String(effectWrapStyle.filter) : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   const layerStyle: CSSProperties = {
     zIndex,
     backgroundColor: "var(--kx-bg)",
     opacity: transStyle.opacity,
     transform: transStyle.transform,
-    filter: transStyle.filter,
-    clipPath: transStyle.clipPath,
+    filter: combinedLayerFilter || "none",
+    clipPath:
+      transStyle.clipPath !== "none"
+        ? transStyle.clipPath
+        : effectWrapStyle.clipPath ?? "none",
     maskImage: transStyle.maskImage,
     WebkitMaskImage: transStyle.WebkitMaskImage,
+    ...(accentOverrideVars as CSSProperties),
   };
 
   const basePadY =
@@ -599,11 +827,49 @@ export const SceneView: React.FC<SceneViewProps> = ({
           style={layerStyle}
         >
           <BackdropRenderer node={scene.backdrop} />
+          {scene.bgAsset && (
+            <div
+              data-scene-bg-asset="true"
+              data-audit-ignore="true"
+              style={{
+                position: "absolute",
+                inset: 0,
+                pointerEvents: "none",
+                zIndex: 1,
+              }}
+            >
+              <MediaBgView
+                node={{
+                  id: `${scene.id}_bgAsset`,
+                  kind: "MediaBg",
+                  src: scene.bgAsset,
+                  assetId: scene.bgAssetId,
+                  opacity: 1,
+                  blur: 0,
+                  fit: "cover",
+                  kenBurns: "none",
+                  trimStart: 0,
+                  muted: true,
+                  isVideo: /\.(mp4|webm|mov|m4v|ogv)(\?.*)?$/i.test(scene.bgAsset),
+                  delay: 0,
+                  duration: scene.duration,
+                  enter: "none",
+                }}
+              />
+            </div>
+          )}
           {scene.camera ? (
             <CameraRig node={scene.camera}>{innerContent}</CameraRig>
           ) : (
             innerContent
           )}
+          <ProEffectsLayer
+            effects={scene.effects}
+            t={localT}
+            duration={scene.duration}
+            zIndexBase={37}
+            scope="scene"
+          />
           {screenOverlays.map((ov) => (
             <OverlayView key={ov.id} node={ov} />
           ))}

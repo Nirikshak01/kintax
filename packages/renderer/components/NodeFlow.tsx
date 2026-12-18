@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import type { NodeFlowNode } from "../../lang/types";
 import {
   clamp,
+  easeOutExpo,
   enterStyleToCss,
   getEnterStyle,
 } from "../core/physics";
@@ -134,6 +135,10 @@ export const NodeFlowView: React.FC<{ node: NodeFlowNode }> = ({ node }) => {
         );
         const isActive = idx === state.activeIdx;
         const dotPos = clamp(state.beamProgress * 100, 0, 100);
+        const connDraw =
+          node.enter === "svg-draw-on"
+            ? easeOutExpo(clamp((localT - (cardDelay + 0.05)) / 0.35, 0, 1))
+            : 1;
 
         return (
           <React.Fragment key={item.id ?? `${item.label}-${idx}`}>
@@ -245,9 +250,19 @@ export const NodeFlowView: React.FC<{ node: NodeFlowNode }> = ({ node }) => {
                       y2="32"
                       stroke="var(--kx-accent)"
                       strokeWidth="2.4"
-                      strokeDasharray={node.beamStyle === "solid" ? undefined : "5 5"}
+                      strokeDasharray={
+                        node.enter === "svg-draw-on"
+                          ? "30"
+                          : node.beamStyle === "solid"
+                            ? undefined
+                            : "5 5"
+                      }
                       strokeDashoffset={
-                        node.beamStyle === "solid" ? undefined : -state.pulseOffset
+                        node.enter === "svg-draw-on"
+                          ? Number(((1 - connDraw) * 30).toFixed(2))
+                          : node.beamStyle === "solid"
+                            ? undefined
+                            : -state.pulseOffset
                       }
                       strokeOpacity={0.9}
                     />
@@ -282,9 +297,19 @@ export const NodeFlowView: React.FC<{ node: NodeFlowNode }> = ({ node }) => {
                       y2="12"
                       stroke="var(--kx-accent)"
                       strokeWidth="2.4"
-                      strokeDasharray={node.beamStyle === "solid" ? undefined : "6 5"}
+                      strokeDasharray={
+                        node.enter === "svg-draw-on"
+                          ? "49"
+                          : node.beamStyle === "solid"
+                            ? undefined
+                            : "6 5"
+                      }
                       strokeDashoffset={
-                        node.beamStyle === "solid" ? undefined : -state.pulseOffset
+                        node.enter === "svg-draw-on"
+                          ? Number(((1 - connDraw) * 49).toFixed(2))
+                          : node.beamStyle === "solid"
+                            ? undefined
+                            : -state.pulseOffset
                       }
                       strokeOpacity={0.9}
                     />

@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import type { KineticTextNode, KineticTextVariant } from "../../lang/types";
 import {
   clamp,
+  computeBeatPulse,
   easeOutExpo,
   enterStyleToCss,
   getEnterStyle,
@@ -271,7 +272,7 @@ function renderHighlightWrapper(
 export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
   node,
 }) => {
-  const { localT, parentDelay, aspect, inGrid } = useSceneTime();
+  const { localT, parentDelay, aspect, inGrid, bpm } = useSceneTime();
   const textRef = useRef<HTMLDivElement>(null);
   useAutoFitText(textRef, [node.text, node.variant, aspect, inGrid]);
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
@@ -289,12 +290,18 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
       }
     : {};
 
-  const bloomCss: CSSProperties = node.bloom
-    ? {
-        textShadow:
-          "0 0 1.2cqmin var(--kx-bloom, var(--kx-highlight)), 0 0 3.2cqmin var(--kx-bloom, var(--kx-highlight))",
-      }
-    : {};
+  const beatPulse =
+    effectiveEnter === "beat-pulse" && localT >= effectiveDelay
+      ? computeBeatPulse(localT, bpm)
+      : null;
+
+  const bloomCss: CSSProperties =
+    node.bloom || (beatPulse && beatPulse.pulseStrength > 0.25)
+      ? {
+          textShadow:
+            "0 0 1.2cqmin var(--kx-bloom, var(--kx-highlight)), 0 0 3.2cqmin var(--kx-bloom, var(--kx-highlight))",
+        }
+      : {};
 
   const containerStyle: CSSProperties = {
     fontSize: typo.fontSize,
@@ -452,10 +459,14 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
     );
   }
 
-  // Block-level entrance (no stagger)
-  if (node.stagger === "none" || effectiveEnter === "none") {
+  // Block-level entrance (no stagger, or continuous beat-pulse)
+  if (
+    node.stagger === "none" ||
+    effectiveEnter === "none" ||
+    effectiveEnter === "beat-pulse"
+  ) {
     const enterCss = enterStyleToCss(
-      getEnterStyle(effectiveEnter, localT, effectiveDelay, node.duration)
+      getEnterStyle(effectiveEnter, localT, effectiveDelay, node.duration, bpm)
     );
     const segments = splitTextByHighlight(node.text, node.highlight);
     return wrapWithViewfinder(
@@ -518,7 +529,13 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
           const myDelay = effectiveDelay + tokenCounter * unitStep;
           tokenCounter += 1;
           const unitCss = enterStyleToCss(
-            getEnterStyle(node.enter, localT, myDelay, Math.min(node.duration, 0.5))
+            getEnterStyle(
+              node.enter,
+              localT,
+              myDelay,
+              Math.min(node.duration, 0.5),
+              bpm
+            )
           );
 
           if (node.enter === "mask-rise") {

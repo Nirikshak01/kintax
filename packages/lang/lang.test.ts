@@ -545,3 +545,72 @@ test("Phase 3 (v3.0) 10 universal components pass official @openuidev/lang-core 
   assert.ok(unknownIconTl.warnings.some((w) => w.code === "UNKNOWN_ICON"));
 });
 
+test("Phase 4 themes, per-scene bgAsset/accent, transitions, Pro effects, bpm, and kinetic motion presets compile via @openuidev/lang-core", () => {
+  const newThemes = [
+    "linear-obsidian",
+    "swiss-minimal",
+    "editorial-serif",
+    "bold-ad-pop",
+    "luxury-gold",
+    "blueprint-tech",
+    "retro-synth",
+  ] as const;
+
+  for (const t of newThemes) {
+    const { coreResult, program } = parseOpenUIWithCore(`
+      root = Video("16:9", "${t}", [s1], { bpm: 128 })
+      s1 = Scene(2.0, [KineticText("Theme Check", "hero", { enter: "letter-stretch" })])
+    `);
+    assert.equal(isRule5Valid(coreResult), true, `Theme ${t} failed Rule 5`);
+    const tl = compileAst(program);
+    assert.equal(tl.valid, true);
+    assert.equal(tl.theme, t);
+    assert.equal(tl.bpm, 128);
+  }
+
+  const proScript = `
+    root = Video("16:9", "linear-obsidian", [s1, s2, s3, s4, s5, s6, s7, s8, s9], {
+      fps: 30,
+      bpm: 132,
+      postFx: { bloom: 0.3, effects: ["halftone-dots", "laser-sweep"] }
+    })
+    s1 = Scene(2.0, [
+      CenterStack([
+        KineticText("STRETCH", "hero", { enter: "letter-stretch" }),
+        RichText("Word **Pop** {{Sync}}", { enter: "word-stagger-pop" })
+      ])
+    ], {
+      bgAsset: "asset://bg/grid-dark",
+      accent: "#F43F5E",
+      effects: ["duotone-grade", "depth-of-field-blur"]
+    })
+    s2 = Scene(2.0, [
+      CenterStack([
+        flowA,
+        KineticText("BEAT", "poster-slam", { enter: "beat-pulse" })
+      ])
+    ], { transition: "zoom-punch-in", transitionDuration: 0.35, effects: ["rgb-glitch-burst"] })
+    flowA = NodeFlow([{ label: "In" }, { label: "Out" }], { enter: "svg-draw-on" })
+    s3 = Scene(2.0, [Badge("OUT")], { transition: "zoom-punch-out", transitionDuration: 0.35, effects: ["diagonal-wipe-mask"] })
+    s4 = Scene(2.0, [Badge("CRASH")], { transition: "crash-zoom-blur", transitionDuration: 0.35, effects: ["circle-iris-mask"] })
+    s5 = Scene(2.0, [Badge("SLASH")], { transition: "diagonal-slash", transitionDuration: 0.35 })
+    s6 = Scene(2.0, [Badge("GLITCH")], { transition: "rgb-glitch-cut", transitionDuration: 0.3 })
+    s7 = Scene(2.0, [Badge("FLIP")], { transition: "page-flip-3d", transitionDuration: 0.4 })
+    s8 = Scene(2.0, [Badge("PUSH")], { transition: "card-push", transitionDuration: 0.35 })
+    s9 = Scene(2.0, [Badge("DOWN")], { transition: "whip-down", transitionDuration: 0.3 })
+  `;
+
+  const { coreResult, program } = parseOpenUIWithCore(proScript);
+  assert.equal(isRule5Valid(coreResult), true);
+  const tl = compileAst(program);
+  assert.equal(tl.valid, true);
+  assert.equal(tl.errors.length, 0);
+  assert.equal(tl.warnings.length, 0);
+  assert.equal(tl.bpm, 132);
+  assert.deepEqual(tl.postFx?.effects, ["halftone-dots", "laser-sweep"]);
+  assert.equal(tl.scenes[0].bgAsset, "asset://bg/grid-dark");
+  assert.equal(tl.scenes[0].accent, "#F43F5E");
+  assert.deepEqual(tl.scenes[0].effects, ["duotone-grade", "depth-of-field-blur"]);
+  assert.ok(tl.imageAssets.some((a) => a.src === "asset://bg/grid-dark"));
+});
+

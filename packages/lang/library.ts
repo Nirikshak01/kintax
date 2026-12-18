@@ -10,6 +10,7 @@ import {
   SUPPORTED_COMPONENTS,
   VALID_ASPECT_RATIOS,
   VALID_ENTER_ANIMS,
+  VALID_SCENE_EFFECTS,
   VALID_SEMANTIC_POINTS,
   VALID_THEMES,
   VALID_TRANSITIONS,
@@ -86,12 +87,18 @@ export const KineticVariantSchema = z.enum([
 ]);
 tagSchemaId(KineticVariantSchema, "KineticVariant");
 
+export const SceneEffectSchema = z.enum(
+  VALID_SCENE_EFFECTS as unknown as [string, ...string[]]
+);
+tagSchemaId(SceneEffectSchema, "SceneEffect");
+
 export const PostFxSchema = z.object({
   bloom: z.number().optional(),
   chromatic: z.number().optional(),
   grain: z.number().optional(),
   vignette: z.number().optional(),
   letterbox: z.boolean().optional(),
+  effects: z.array(SceneEffectSchema).optional(),
 });
 tagSchemaId(PostFxSchema, "PostFxConfig");
 
@@ -1064,6 +1071,9 @@ export const SceneDef = defineComponent({
         transitionDuration: z.number().optional(),
         padding: z.enum(["none", "sm", "md", "lg"]).optional(),
         flashColor: z.string().optional(),
+        bgAsset: z.string().optional(),
+        accent: z.string().optional(),
+        effects: z.array(SceneEffectSchema).optional(),
         sfx: z.string().optional(),
         sfxVolume: z.number().optional(),
         sfxDelay: z.number().optional(),
@@ -1085,6 +1095,7 @@ export const VideoDef = defineComponent({
     opts: z
       .object({
         fps: z.number().optional(),
+        bpm: z.number().optional(),
         title: z.string().optional(),
         bgm: z.string().optional(),
         bgmVolume: z.number().optional(),
@@ -1105,7 +1116,8 @@ const COMPONENT_GROUPS: ComponentGroup[] = [
       `ThemeName: ${VALID_THEMES.join(" | ")}`,
       `TransitionType: ${VALID_TRANSITIONS.join(" | ")}`,
       `EnterAnim (opts.enter): ${VALID_ENTER_ANIMS.join(" | ")}`,
-      `PostFxConfig: { bloom?, chromatic?, grain?, vignette?, letterbox? }`,
+      `SceneEffect: ${VALID_SCENE_EFFECTS.join(" | ")}`,
+      `PostFxConfig: { bloom?, chromatic?, grain?, vignette?, letterbox?, effects?: SceneEffect[] }`,
       `SubtitleCue: { text, start?, end?, highlight? }`,
     ],
   },

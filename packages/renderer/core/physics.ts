@@ -200,7 +200,8 @@ export function getEnterStyle(
   anim: EnterAnim,
   localT: number,
   delay = 0,
-  duration = 0.6
+  duration = 0.6,
+  bpm = 120
 ): EnterStyleResult {
   const safeDuration = Math.max(0.05, duration);
   const elapsed = localT - delay;
@@ -299,6 +300,34 @@ export function getEnterStyle(
         return {
           opacity: 0,
           transform: "none",
+          filter: "none",
+          clipPath: "none",
+        };
+      case "letter-stretch":
+        return {
+          opacity: 0,
+          transform: "scaleX(2.15) scaleY(0.76)",
+          filter: "none",
+          clipPath: "none",
+        };
+      case "word-stagger-pop":
+        return {
+          opacity: 0,
+          transform: "translate3d(0, 2.4cqh, 0) scale(0.68)",
+          filter: "none",
+          clipPath: "none",
+        };
+      case "svg-draw-on":
+        return {
+          opacity: 0,
+          transform: "none",
+          filter: "none",
+          clipPath: "inset(0 100% 0 0)",
+        };
+      case "beat-pulse":
+        return {
+          opacity: 0,
+          transform: "scale(0.92)",
           filter: "none",
           clipPath: "none",
         };
@@ -482,7 +511,83 @@ export function getEnterStyle(
             : "none",
       };
     }
+
+    case "letter-stretch": {
+      const s = spring(localT, { preset: "bouncy", delay });
+      const opacity = clamp(remap(elapsed, 0, 0.14, 0, 1, easeOutCubic), 0, 1);
+      const sx = lerp(2.15, 1, s);
+      const sy = lerp(0.76, 1, s);
+      const settled = Math.abs(sx - 1) < 0.0005 && Math.abs(sy - 1) < 0.0005;
+      return {
+        opacity,
+        transform: settled
+          ? "none"
+          : `scaleX(${sx.toFixed(4)}) scaleY(${sy.toFixed(4)})`,
+        filter: "none",
+        clipPath: "none",
+      };
+    }
+
+    case "word-stagger-pop": {
+      const s = spring(localT, { preset: "bouncy", delay });
+      const opacity = clamp(remap(elapsed, 0, 0.15, 0, 1, easeOutCubic), 0, 1);
+      const scale = lerp(0.68, 1, s);
+      const y = lerp(2.4, 0, s);
+      const settled = Math.abs(scale - 1) < 0.0005 && Math.abs(y) < 0.002;
+      return {
+        opacity,
+        transform: settled
+          ? "none"
+          : `translate3d(0, ${y.toFixed(3)}cqh, 0) scale(${scale.toFixed(4)})`,
+        filter: "none",
+        clipPath: "none",
+      };
+    }
+
+    case "svg-draw-on": {
+      const e = easeOutExpo(p);
+      const rightInset = lerp(100, 0, e);
+      const opacity = clamp(remap(p, 0, 0.12, 0, 1, easeOutCubic), 0, 1);
+      return {
+        opacity,
+        transform: "none",
+        filter: "none",
+        clipPath:
+          rightInset <= 0.1 ? "none" : `inset(0 ${rightInset.toFixed(2)}% 0 0)`,
+      };
+    }
+
+    case "beat-pulse": {
+      const enterE = easeOutCubic(clamp(elapsed / 0.24, 0, 1));
+      const pulse = computeBeatPulse(localT, bpm);
+      const scale = lerp(0.92, pulse.scale, enterE);
+      return {
+        opacity: Number(enterE.toFixed(4)),
+        transform: `scale(${scale.toFixed(4)})`,
+        filter: "none",
+        clipPath: "none",
+      };
+    }
   }
+}
+
+export interface BeatPulseResult {
+  beatPhase: number;
+  pulseStrength: number;
+  scale: number;
+}
+
+/**
+ * Deterministic BPM-synced beat pulse helper purely from time `t` and `bpm`.
+ */
+export function computeBeatPulse(t: number, bpm = 120): BeatPulseResult {
+  const safeBpm = Number.isFinite(bpm) && bpm > 0 ? clamp(bpm, 30, 300) : 120;
+  const beatsPerSec = safeBpm / 60;
+  const beatPhase = (((Math.max(0, t) * beatsPerSec) % 1) + 1) % 1;
+  // Sharp attack on downbeat (beatPhase near 0), smooth exponential decay
+  const pulseStrength = Number(Math.exp(-5.5 * beatPhase).toFixed(4));
+  const scale = Number((1 + 0.045 * pulseStrength).toFixed(4));
+  return { beatPhase: Number(beatPhase.toFixed(4)), pulseStrength, scale };
 }
 
 export interface ImpactShakeResult {

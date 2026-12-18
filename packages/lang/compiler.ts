@@ -52,6 +52,7 @@ import {
   PromptBoxNode,
   RichTextNode,
   SafeZoneNode,
+  SceneEffect,
   SelectionBoxNode,
   SketchAnnotateNode,
   SpacingToken,
@@ -65,6 +66,7 @@ import {
   TransitionType,
   VALID_ASPECT_RATIOS,
   VALID_ENTER_ANIMS,
+  VALID_SCENE_EFFECTS,
   VALID_SEMANTIC_POINTS,
   VALID_THEMES,
   VALID_TRANSITIONS,
@@ -2779,6 +2781,35 @@ function compileSceneCall(
   const flashColor = asString(
     getArg(ctx, call, "flashColor", undefined, visited)
   );
+  const bgAsset = asString(getArg(ctx, call, "bgAsset", undefined, visited));
+  const accent = asString(getArg(ctx, call, "accent", undefined, visited));
+  const effectsArg = getArg(ctx, call, "effects", undefined, visited);
+  let effects: SceneEffect[] | undefined;
+  if (effectsArg?.kind === "array") {
+    const parsedEffects: SceneEffect[] = [];
+    for (const el of effectsArg.elements) {
+      const resolved = resolveRef(ctx, el, visited);
+      if (!resolved) continue;
+      const eff = asEnum(
+        ctx,
+        resolved,
+        VALID_SCENE_EFFECTS,
+        "laser-sweep",
+        "effects"
+      );
+      if (!parsedEffects.includes(eff)) parsedEffects.push(eff);
+    }
+    if (parsedEffects.length > 0) effects = parsedEffects;
+  }
+
+  let bgAssetId: string | undefined;
+  const bgAssetIsVideo = Boolean(
+    bgAsset && /\.(mp4|webm|mov|m4v|ogv)(\?.*)?$/i.test(bgAsset)
+  );
+  if (bgAsset && !bgAssetIsVideo) {
+    bgAssetId = nextAssetId(ctx, id);
+    ctx.imageAssets.push({ id: bgAssetId, src: bgAsset, sceneId: id });
+  }
 
   const sfx = asString(getArg(ctx, call, "sfx", undefined, visited));
   const sfxVolumeRaw = asNumber(getArg(ctx, call, "sfxVolume", undefined, visited));
@@ -2917,6 +2948,10 @@ function compileSceneCall(
     transitionDuration,
     padding,
     flashColor,
+    bgAsset,
+    bgAssetId,
+    accent,
+    effects,
     camera,
     backdrop,
     sfx,
@@ -3009,6 +3044,7 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
   let aspect: AspectRatio = "16:9";
   let theme: ThemeName = "editorial-light";
   let fps = 30;
+  let bpm: number | undefined;
   let title: string | undefined;
   let bgm: string | undefined;
   let bgmVolume = 0.35;
@@ -3068,6 +3104,11 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
       fps = Math.max(1, Math.min(120, Math.round(fpsRaw)));
     }
 
+    const bpmRaw = asNumber(getArg(ctx, videoCall, "bpm"));
+    if (bpmRaw !== undefined && bpmRaw > 0) {
+      bpm = Math.max(30, Math.min(300, bpmRaw));
+    }
+
     title = asString(getArg(ctx, videoCall, "title"));
     bgm = asString(getArg(ctx, videoCall, "bgm"));
     const bgmVolRaw = asNumber(getArg(ctx, videoCall, "bgmVolume"));
@@ -3090,6 +3131,24 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
       const letterbox = asBoolean(
         resolveRef(ctx, pMap.get("letterbox"), new Set())
       );
+      const effectsVal = resolveRef(ctx, pMap.get("effects"), new Set());
+      let effects: SceneEffect[] | undefined;
+      if (effectsVal?.kind === "array") {
+        const parsedEffects: SceneEffect[] = [];
+        for (const el of effectsVal.elements) {
+          const resolved = resolveRef(ctx, el, new Set());
+          if (!resolved) continue;
+          const eff = asEnum(
+            ctx,
+            resolved,
+            VALID_SCENE_EFFECTS,
+            "laser-sweep",
+            "postFx.effects"
+          );
+          if (!parsedEffects.includes(eff)) parsedEffects.push(eff);
+        }
+        if (parsedEffects.length > 0) effects = parsedEffects;
+      }
       postFx = {
         bloom: bloom !== undefined ? Math.max(0, Math.min(1, bloom)) : undefined,
         chromatic:
@@ -3100,6 +3159,7 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
         vignette:
           vignette !== undefined ? Math.max(0, Math.min(1, vignette)) : undefined,
         letterbox,
+        ...(effects ? { effects } : {}),
       };
     }
 
@@ -3243,6 +3303,26 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
     scenes.push(compiledScene);
     prevEnd = endTime;
 
+    // Collect Scene-level bgAsset video if video URL/asset
+    if (
+      compiledScene.bgAsset &&
+      /\.(mp4|webm|mov|m4v|ogv)(\?.*)?$/i.test(compiledScene.bgAsset)
+    ) {
+      ctx.videoClips.push({
+        id: `${compiledScene.id}_bgAsset`,
+        src: compiledScene.bgAsset,
+        trimStart: 0,
+        muted: true,
+        fit: "cover",
+        blur: 0,
+        dim: 0,
+        rounded: false,
+        sceneId: compiledScene.id,
+        startTime,
+        duration: compiledScene.duration,
+      });
+    }
+
     // Collect Scene-level SFX
     if (compiledScene.sfx) {
       ctx.audioCues.push({
@@ -3290,6 +3370,7 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
   return {
     duration,
     fps,
+    bpm,
     aspect,
     theme,
     title,

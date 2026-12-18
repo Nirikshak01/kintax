@@ -15,7 +15,14 @@ export type ThemeName =
   | "poster-pop"
   | "katana-crimson"
   | "apple-keynote"
-  | "cyber-terminal";
+  | "cyber-terminal"
+  | "linear-obsidian"
+  | "swiss-minimal"
+  | "editorial-serif"
+  | "bold-ad-pop"
+  | "luxury-gold"
+  | "blueprint-tech"
+  | "retro-synth";
 
 export type TransitionType =
   | "cut"
@@ -29,9 +36,17 @@ export type TransitionType =
   | "whip-left"
   | "whip-right"
   | "whip-up"
+  | "whip-down"
   | "flash-slam"
   | "split-curtain"
-  | "shutter-slice";
+  | "shutter-slice"
+  | "zoom-punch-in"
+  | "zoom-punch-out"
+  | "crash-zoom-blur"
+  | "diagonal-slash"
+  | "rgb-glitch-cut"
+  | "page-flip-3d"
+  | "card-push";
 
 export type EnterAnim =
   | "none"
@@ -47,7 +62,20 @@ export type EnterAnim =
   | "stretch-x"
   | "slam-blur"
   | "flip-3d"
-  | "glitch-cut";
+  | "glitch-cut"
+  | "letter-stretch"
+  | "word-stagger-pop"
+  | "svg-draw-on"
+  | "beat-pulse";
+
+export type SceneEffect =
+  | "laser-sweep"
+  | "halftone-dots"
+  | "duotone-grade"
+  | "rgb-glitch-burst"
+  | "depth-of-field-blur"
+  | "diagonal-wipe-mask"
+  | "circle-iris-mask";
 
 export type SemanticPoint =
   | "top-left"
@@ -159,6 +187,13 @@ export const VALID_THEMES: readonly ThemeName[] = [
   "katana-crimson",
   "apple-keynote",
   "cyber-terminal",
+  "linear-obsidian",
+  "swiss-minimal",
+  "editorial-serif",
+  "bold-ad-pop",
+  "luxury-gold",
+  "blueprint-tech",
+  "retro-synth",
 ] as const;
 
 export const VALID_TRANSITIONS: readonly TransitionType[] = [
@@ -173,9 +208,17 @@ export const VALID_TRANSITIONS: readonly TransitionType[] = [
   "whip-left",
   "whip-right",
   "whip-up",
+  "whip-down",
   "flash-slam",
   "split-curtain",
   "shutter-slice",
+  "zoom-punch-in",
+  "zoom-punch-out",
+  "crash-zoom-blur",
+  "diagonal-slash",
+  "rgb-glitch-cut",
+  "page-flip-3d",
+  "card-push",
 ] as const;
 
 export const VALID_ENTER_ANIMS: readonly EnterAnim[] = [
@@ -193,6 +236,20 @@ export const VALID_ENTER_ANIMS: readonly EnterAnim[] = [
   "slam-blur",
   "flip-3d",
   "glitch-cut",
+  "letter-stretch",
+  "word-stagger-pop",
+  "svg-draw-on",
+  "beat-pulse",
+] as const;
+
+export const VALID_SCENE_EFFECTS: readonly SceneEffect[] = [
+  "laser-sweep",
+  "halftone-dots",
+  "duotone-grade",
+  "rgb-glitch-burst",
+  "depth-of-field-blur",
+  "diagonal-wipe-mask",
+  "circle-iris-mask",
 ] as const;
 
 export const VALID_SEMANTIC_POINTS: readonly SemanticPoint[] = [
@@ -947,6 +1004,7 @@ export interface PostFxConfig {
   grain?: number;
   vignette?: number;
   letterbox?: boolean;
+  effects?: SceneEffect[];
 }
 
 export interface CompiledScene {
@@ -959,6 +1017,10 @@ export interface CompiledScene {
   transitionDuration: number;
   padding: "none" | "sm" | "md" | "lg";
   flashColor?: string;
+  bgAsset?: string;
+  bgAssetId?: string;
+  accent?: string;
+  effects?: SceneEffect[];
   camera?: CameraNode;
   backdrop?: BackdropNode;
   sfx?: string;
@@ -1010,6 +1072,7 @@ export interface CompilerDiagnostic {
 export interface CompiledTimeline {
   duration: number;
   fps: number;
+  bpm?: number;
   aspect: AspectRatio;
   theme: ThemeName;
   title?: string;
