@@ -65,7 +65,7 @@ func TestMCPStdioInitializeToolsSchemaAndAssets(t *testing.T) {
 		}
 	}
 
-	// Verify kintax://skill contains Kintax v2.5.1 content
+	// Verify kintax://skill contains Kintax v3.4 content
 	var resRead struct {
 		Result struct {
 			Contents []struct {
@@ -187,7 +187,7 @@ func TestMCPDoctorAndSchemaVersionCheck(t *testing.T) {
 		t.Fatalf("unmarshal schema json response: %v", err)
 	}
 	if len(schemaResp.Result.Content) == 0 || !strings.Contains(schemaResp.Result.Content[0].Text, `"componentCount": 41`) {
-		t.Fatalf("expected 40-component JSON catalog in kintax_schema: %s", lines[1])
+		t.Fatalf("expected 41-component JSON catalog in kintax_schema: %s", lines[1])
 	}
 	if !strings.Contains(lines[2], `"isError":true`) || !strings.Contains(lines[2], "upgrade") {
 		t.Fatalf("expected stale kintax_version error: %s", lines[2])

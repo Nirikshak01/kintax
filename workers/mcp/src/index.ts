@@ -1,8 +1,14 @@
-let _app: typeof import("./app") | null = null;
-export default {
-  async fetch(request: Request, env: unknown, ctx: unknown): Promise<Response> {
-    if (!_app) _app = await import("./app");
-    const target = (_app.default ?? _app) as any;
-    return target.fetch(request, env, ctx);
-  },
-};
+export {
+  GOLDEN_RECIPES,
+  KINTAX_ICON_SVG,
+  MCP_TOOLS,
+  QUICK_START_TEMPLATES,
+  SERVER_NAME,
+  SERVER_VERSION,
+  executeToolCall,
+  handleJsonRpc,
+  handleWorkerRequest,
+  default,
+  type JsonRpcRequest,
+  type JsonRpcResponse,
+} from "./app";

@@ -331,7 +331,7 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
             {/* Header */}
             <div className="border-b border-[#141413]/10 pb-8">
               <span className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#D97757]">
-                Kintax v3.4.0 Documentation
+                Kintax v3.4.2 Documentation
               </span>
               <h1
                 className="mt-2 text-4xl sm:text-5xl tracking-[-0.025em] text-[#141413]"

@@ -63,7 +63,7 @@ test("Preset 6 (Live Agent Workflow) uses dark theme, 4 scenes (~12s), required 
   assert.ok(htmlAfter.includes('data-clicked="true"'));
 });
 
-test("LandingView and DocsView render v3.4 copy, OS installer tabs, v3.4 highlights, Replay stream, 8 presets with NEW IN v3.4, and positional Docs syntax", () => {
+test("LandingView and DocsView render v3.4 copy, OS installer tabs, v3.4 highlights, Replay stream, 9 presets with NEW IN v3.4.2, and positional Docs syntax", () => {
   const noop = () => {};
   const landingHtml = renderToStaticMarkup(
     React.createElement(LandingView, { onNavigate: noop })
@@ -72,7 +72,9 @@ test("LandingView and DocsView render v3.4 copy, OS installer tabs, v3.4 highlig
   assert.ok(landingHtml.includes("OFFICIAL @openuidev/lang-core • v3.4 • MONID-POWERED"));
   assert.ok(landingHtml.includes("Replay stream"));
   assert.ok(landingHtml.includes("NEW IN v3.4"));
+  assert.ok(landingHtml.includes("NEW IN v3.4.2"));
   assert.ok(landingHtml.includes("v3.4 Motion Reel"));
+  assert.ok(landingHtml.includes("v3.4.2 Director Cut"));
   assert.ok(landingHtml.includes("Linux / macOS"));
   assert.ok(landingHtml.includes("Windows (PowerShell)"));
   assert.ok(
@@ -85,7 +87,7 @@ test("LandingView and DocsView render v3.4 copy, OS installer tabs, v3.4 highlig
   const docsHtml = renderToStaticMarkup(
     React.createElement(DocsView, { onNavigate: noop })
   );
-  assert.ok(docsHtml.includes("Kintax v3.4.0 Documentation"));
+  assert.ok(docsHtml.includes("Kintax v3.4.2 Documentation"));
   assert.ok(docsHtml.includes("OpenUI Lang v3.4 Reference"));
   assert.ok(docsHtml.includes("createStreamingParser"));
   assert.ok(docsHtml.includes("SubtitleTrack([...]"));

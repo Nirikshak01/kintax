@@ -1,4 +1,4 @@
-# Kintax v3.4.0 — Ground-Truth Engine Context (`ENGINE_CONTEXT.md`)
+# Kintax v3.4.2 — Ground-Truth Engine Context (`ENGINE_CONTEXT.md`)
 
 Authoritative technical blueprint derived directly from the repository source files for Go CLI + MCP Server integration (`kintax mcp`, `kintax render`, `kintax inspect`) and `go:embed` bundling.
 
@@ -24,13 +24,13 @@ Authoritative technical blueprint derived directly from the repository source fi
 `KintaxApp` reads `window.location.search` and `window.location.pathname`:
 
 1. **Headless Capture Mode (`?headless=1`):**
-   - Optional `?preset=<preset-id>` query param preloads any of the 5 presets (`editorial-cutout`, `midnight-saas-launch`, `koto-01-spec`, `katana-kinetic-hype`, `ai-product-keynote`); omitting `preset` mounts an empty `<Stage />` waiting for `window.__KINTAX_LOAD__`.
+   - Optional `?preset=<preset-id>` query param preloads any of the 9 presets (`editorial-cutout`, `midnight-saas-launch`, `koto-01-spec`, `katana-kinetic-hype`, `ai-product-keynote`, `live-agent-workflow`, `canvas-resize-demo`, `v34-motion-reel`, `v342-director-cut`); omitting `preset` mounts an empty `<Stage />` waiting for `window.__KINTAX_LOAD__`.
    - Renders `HeadlessApp`: a chromeless `100vw × 100vh` (`backgroundColor: "#000000"`, `overflow: "hidden"`) flex container wrapping `<StageClockProvider assets={PRESET_ASSET_MAP} registerCdpBridge={true}><Stage /></StageClockProvider>`.
    - Stage root DOM element selector: `[data-kintax-stage]` (with `data-theme="<ThemeName>"`, `data-aspect="<AspectRatio>"`, `data-letterbox="true|false"`, `.kintax-stage`, and `.aspect-16-9` | `.aspect-9-16` | `.aspect-1-1`).
    - Scene layer attributes: `.kx-scene-layer[data-scene-id="<id>"][data-scene-role="sole|incoming|outgoing"]`.
 2. **Standard Web App Mode (No `headless=1`):**
    - `/` (default): `LandingView` — editorial product website with live auto-playing `<Stage />`, aspect switcher, 3-step architecture, 6-tool MCP grid, and preset cards.
-   - `/studio` (or `/?preset=<id>`): `StudioPlayground` — `← Back` + `Docs` navigation, `script.oui` live editor + diagnostics drawer, 5 preset tabs (`lg`/`xl` sub-strip `< 2xl`, inline `>= 2xl`), `16:9` | `9:16` | `1:1` aspect switcher, `Stage` / `Inspect Sheet` (8-frame `F1..F8` contact sheet), `Simulate AI Streaming`, and timeline scrubber with scene + SFX cue markers.
+   - `/studio` (or `/?preset=<id>`): `StudioPlayground` — `← Back` + `Docs` navigation, `script.oui` live editor + diagnostics drawer, 9 preset tabs (`lg`/`xl` sub-strip `< 2xl`, inline `>= 2xl`), `16:9` | `9:16` | `1:1` aspect switcher, `Stage` / `Inspect Sheet` (8-frame `F1..F8` contact sheet), `Simulate AI Streaming`, and timeline scrubber with scene + SFX cue markers.
    - `/docs`: `DocsView` — Quick Install, interactive MCP Agent Config tabs (`Antigravity (AGY)`, `Claude Code`, `Codex`, `OpenCode`, `Hermes`), OpenUI Lang reference, and Zero-Disk Render & Audio Pipeline guide.
 
 ---
@@ -44,11 +44,12 @@ Authoritative technical blueprint derived directly from the repository source fi
 - `/index.html` — HTML entry point with Google Fonts preload and `/src/main.tsx` script tag.
 - `/metadata.json` — Application metadata and capability declarations.
 - `/public/_redirects` — Preserved SPA rewrite rule (`/* /index.html 200`).
-- `/SKILL.md` — Kintax v2.5 Agentic Motion Director guide (self-verification loop, Profile A Editorial/Keynote & Profile B Hyper-Kinetic Hype, 7 themes, 14 transitions, SFX/asset pairing).
+- `/SKILL.md` — Kintax v3.4.2 Agentic Motion Director guide (closed-loop verify workflow, 41 components, 14 themes, 22 transitions, 18 enters, 11 effects, 19 backdrops, verified SFX/BGM IDs, VO/BGM loudness rule, and 6 CI-verified Golden Recipes).
 - `/CLI_MCP_CONTRACT.md` — Reference worker architecture (Chromium flags, `Page.captureScreenshot` → FFmpeg `image2pipe`, `adelay` + `amix` audio filter graph, CLI/MCP schemas).
 - `/ENGINE_CONTEXT.md` — Ground-truth architecture and Go handoff specification.
-- `/V2_5_UPGRADE_MANIFEST.md` — Exact merge blueprint separating created/modified v2.5 files from untouched protected paths (`packages/renderer/site/`, `public/`).
-- `/README.md` — Repository overview highlighting Kintax v2.5 capabilities and commands.
+- `/V2_5_UPGRADE_MANIFEST.md` — Archived v2.5 merge log (superseded by `README.md` and `ENGINE_CONTEXT.md`).
+- `/MERGE_NOTES.md` — Archived v3.0.0/v3.0.1 bugfix log (superseded by `README.md` and `ENGINE_CONTEXT.md`).
+- `/README.md` — Repository overview highlighting Kintax v3.4.2 capabilities and commands.
 
 ### App Entry (`src/`)
 - `/src/main.tsx` — Mounts React `createRoot` on `#root` and imports `./index.css`.
@@ -57,26 +58,26 @@ Authoritative technical blueprint derived directly from the repository source fi
 - `/src/assets/images/` — Bundled showcase images (`editorial_cutout_studio_1797432696738.jpg`, `koto_hardware_device_1797432696458.jpg`, `koto_poster_detail_1797432696352.jpg`).
 
 ### Language Package (`packages/lang/`)
-- `/packages/lang/types.ts` — Exports all AST node types (`AstValue`, `ParsedProgram`), **41** `ComponentTypeName` / `SUPPORTED_COMPONENTS`, `VALID_ASPECT_RATIOS` (**3**), `VALID_THEMES` (**14**), `VALID_TRANSITIONS` (**22**), `VALID_ENTER_ANIMS` (**18**), `VALID_SCENE_EFFECTS` (**7**), `VALID_SEMANTIC_POINTS` (**9**), `FORBIDDEN_COORDINATE_PROPS`, all component node interfaces (incl. `CursorDragNode`, `SelectionBoxResize`), `PostFxConfig`, `CompiledScene`, `AudioCue`, `ImageAssetRef`, `CompilerDiagnostic`, and `CompiledTimeline`.
+- `/packages/lang/types.ts` — Exports all AST node types (`AstValue`, `ParsedProgram`), **41** `ComponentTypeName` / `SUPPORTED_COMPONENTS`, `VALID_ASPECT_RATIOS` (**3**), `VALID_THEMES` (**14**), `VALID_TRANSITIONS` (**22**), `VALID_ENTER_ANIMS` (**18**), `VALID_EXIT_ANIMS` (**4**), `VALID_SURFACE_STYLES` (**3**), `VALID_IDLE_ANIMS` (**4**), `VALID_SCENE_EFFECTS` (**11**), `VALID_EFFECT_RAMPS` (**3**), `VALID_SEMANTIC_POINTS` (**9**), `FORBIDDEN_COORDINATE_PROPS`, all component node interfaces (incl. `CursorDragNode`, `SelectionBoxResize`), `PostFxConfig`, `CompiledScene`, `AudioCue`, `ImageAssetRef`, `CompilerDiagnostic`, and `CompiledTimeline`.
 - `/packages/lang/targets.ts` — Shared pure module exporting `computeGridItemTiming`, `PART_MAP`, `partId`, `parseTargetRef`, `getValidPartsForNode`, `getSubTargetIdsForNode`, `formatInvalidPartError`, and `resolveTargetRef`.
 - `/packages/lang/library.ts` — Official `@openuidev/lang-core` positional Zod definitions for all 41 components (`kintaxLibrary`).
 - `/packages/lang/parser.ts` — Exports `tokenize`, `parseOpenUI`, and `Token`; deterministic, non-throwing streaming parser that auto-recovers broken lines and ignores incomplete trailing statements (`isStreamingPartial`).
 - `/packages/lang/compiler.ts` — Exports `compileAst` and `compileOpenUI`; resolves identifier references, validates semantic sub-targets (`INVALID_TARGET_PART`), unifies grid timing via `computeGridItemTiming`, detects circular refs and forbidden coordinate props, clamps transition overlaps to `<= 50%`, and collects sorted `audioCues` and `imageAssets`.
-- `/packages/lang/prompt.ts` — Exports `getOpenUISystemPrompt` and `getOpenUISchemaCatalog` (`schemaVersion: "3.4.0"`), library-generated directly from `kintaxLibrary`.
+- `/packages/lang/prompt.ts` — Exports `getOpenUISystemPrompt` and `getOpenUISchemaCatalog` (`schemaVersion: "3.4.2"`), library-generated directly from `kintaxLibrary`.
 - `/packages/lang/index.ts` — Barrel re-exporting `./types`, `./parser`, `./compiler`, `./prompt`, `./library`, `./targets`, and sample programs.
-- `/packages/lang/lang.test.ts` — Node `test` suite verifying v3.4.0 compilation, sub-target validation, `SKILL.md` Golden Recipes, error recovery, and `getOpenUISystemPrompt`.
+- `/packages/lang/lang.test.ts` — Node `test` suite verifying v3.4.2 compilation, sub-target validation, `SKILL.md` Golden Recipes, error recovery, and `getOpenUISystemPrompt`.
 
 ### Renderer Core (`packages/renderer/core/`)
 - `/packages/renderer/core/physics.ts` — Exports analytical damped harmonic `spring()` (`SPRING_PRESETS`: `snappy`, `bouncy`, `editorial`, `heavy`), easings (`linear`, `easeOutCubic`, `easeOutExpo`, `easeInOutQuint`, `easeOutBack`), `clamp`, `lerp`, `remap`, `stagger`, `seededRandom` / `deterministicUnit`, `getEnterStyle` / `enterStyleToCss` (all 14 enters incl. `stretch-x`, `slam-blur`, `flip-3d`, `glitch-cut`), `getImpactShake` (`ImpactShakeResult`), `getVelocityBlur`, `getTypewriterText`, and `getScrambleText`.
-- `/packages/renderer/core/themes.ts` — Exports `ThemeTokens`, `THEMES`, `getTheme`, and `ensureThemeFonts` for all 7 themes (`editorial-light`, `nothing-mono`, `midnight-saas`, `poster-pop`, `katana-crimson`, `apple-keynote`, `cyber-terminal`) with `--kx-bloom` support.
+- `/packages/renderer/core/themes.ts` — Exports `ThemeTokens`, `THEMES`, `getTheme`, and `ensureThemeFonts` for all 14 curated themes with `--kx-bloom` support.
 - `/packages/renderer/core/clock.tsx` — Exports `StageClockProvider`, `useClock`, `getAspectDimensions`, `getAspectClassName`, `KintaxStageMeta`, `KintaxLoadResult`, `ClockContextValue`, and attaches `window.__KINTAX_LOAD__`, `window.__KINTAX_SEEK__`, and `window.__KINTAX_META__`.
 - `/packages/renderer/core/stage.css` — Container-query motion CSS (`container-type: size` on `.kintax-stage`, fluid `--kx-text-*`, `--kx-pad-*`, `--kx-gap-*` tokens, `.kx-letterbox-bar`, backdrop pattern classes). Zero `@keyframes` or CSS transitions.
 - `/packages/renderer/core/index.ts` — Barrel re-exporting `./physics`, `./themes`, and `./clock`.
-- `/packages/renderer/core/core.test.ts` — Node `test` suite verifying spring physics, enter styles, impact shake, velocity blur, 7 themes, and aspect dimensions.
+- `/packages/renderer/core/core.test.ts` — Node `test` suite verifying spring physics, enter styles, impact shake, velocity blur, 14 themes, schema catalog (`3.4.2`), and aspect dimensions.
 
 ### Renderer Components (`packages/renderer/components/`)
 - `/packages/renderer/components/Stage.tsx` — Exports `Stage`, `resolveActiveScenes`, `ActiveSceneEntry`. Renders hidden SVG `<defs>` (`#kx-blur-x`, `#kx-blur-y`, `#kx-chromatic`), overlapping active scenes, global `SubtitleTrackView`, and global `PostFX` layers (`bloom`, `vignette`, `grain`, `letterbox`).
-- `/packages/renderer/components/Scene.tsx` — Exports `SceneView`, `getTransitionStyles`, `SceneRole`, `TransitionStyleResult`. Implements all 14 transitions (`cut`, `fade`, `wipe-up`, `wipe-left`, `iris`, `blinds`, `zoom-punch`, `morph-blur`, `whip-left`, `whip-right`, `whip-up`, `flash-slam` with screen flash overlay, `split-curtain`, `shutter-slice`), subtitle safe bottom padding, and lifts top-level `VideoClip` nodes behind foreground overlays.
+- `/packages/renderer/components/Scene.tsx` — Exports `SceneView`, `getTransitionStyles`, `SceneRole`, `TransitionStyleResult`. Implements all 22 deterministic transitions (`cut`, `fade`, `wipe-up`, `wipe-left`, `iris`, `blinds`, `zoom-punch`, `zoom-punch-in`, `zoom-punch-out`, `crash-zoom-blur`, `morph-blur`, `whip-left`, `whip-right`, `whip-up`, `whip-down`, `flash-slam`, `split-curtain`, `shutter-slice`, `diagonal-slash`, `rgb-glitch-cut`, `page-flip-3d`, `card-push`), subtitle safe bottom padding, and lifts top-level `VideoClip` nodes behind foreground overlays.
 - `/packages/renderer/components/context.tsx` — Exports `SceneContext` and `useSceneTime()` (`localT = clock.t - scene.sceneStartTime`).
 - `/packages/renderer/components/Camera.tsx` — Exports `CameraRig`, `CameraRigProps`, and `computeCameraTransform`; supports `whip-zoom`, deterministic `shakeAt` / `shakeIntensity` / `shakeDuration`, Ken Burns, pan/tilt, handheld drift, and rack-focus blur (`rackBlurFrom` → `rackBlurTo`).
 - `/packages/renderer/components/Backdrop.tsx` — Exports `BackdropRenderer` and `BackdropRendererProps`; renders all 19 backdrop variants including `perspective-grid` (3D receding CSS wireframe floor), `bokeh-particles` (18 deterministic blurred orbs), `spotlight-sweep` (conic beam), and `flash-strobe` (rhythmic contrast pulse).
@@ -100,22 +101,22 @@ Authoritative technical blueprint derived directly from the repository source fi
 - `/packages/renderer/components/AudioWave.tsx` — Exports `AudioWaveView`, `computeAudioWaveLevels` (`bars`, `oscilloscope`, `radial`).
 - `/packages/renderer/components/ChatBubble.tsx` — Exports `ChatBubbleView`, `computeChatBubbleState`, `ChatBubbleState`.
 - `/packages/renderer/components/CompareSplit.tsx` — Exports `CompareSplitView`, `computeCompareSplitRatio`.
-- `/packages/renderer/components/RendererRegistry.tsx` — Exports `RendererRegistry` and `RendererRegistryList` exhaustively covering all 25 `ComponentNode` types.
+- `/packages/renderer/components/RendererRegistry.tsx` — Exports `RendererRegistry` and `RendererRegistryList` exhaustively covering all 41 `ComponentNode` types (with universal `exitAt`/`exit`/`exitDuration` and `idle` motion wrappers).
 - `/packages/renderer/components/ComponentRenderer.tsx` — Re-exports `RendererRegistry` as `ComponentNodeRenderer` and `RendererRegistryList` as `ComponentListRenderer`.
 - `/packages/renderer/components/KintaxLogo.tsx` — Exports `KintaxLogo`.
 - `/packages/renderer/components/index.ts` — Barrel exporting all renderer components and deterministic state helpers.
 - `/packages/renderer/components/batch1.test.ts` — Node `test` suite for Stage, Scene transitions, Camera shake, and KineticText variants.
-- `/packages/renderer/components/batch2.test.ts` — Node `test` suite for Rough.js, VideoClip, all 7 v2.5 studio components, and Stage SSR across `16:9` and `9:16`.
+- `/packages/renderer/components/batch2.test.ts` — Node `test` suite for Rough.js, VideoClip, studio components, and Stage SSR across `16:9` and `9:16`.
 
 ### Renderer App, Presets & Protected Site (`packages/renderer/`)
-- `/packages/renderer/presets.ts` — Exports `PRESET_ASSET_MAP`, `PRESETS` (5 presets: `editorial-cutout`, `midnight-saas-launch`, `koto-01-spec`, `katana-kinetic-hype`, `ai-product-keynote`), and `PresetDefinition`.
-- `/packages/renderer/presets.test.ts` — Verifies all 5 showcase presets compile with 0 errors and 0 warnings.
+- `/packages/renderer/presets.ts` — Exports `PRESET_ASSET_MAP`, `PRESETS` (9 showcase presets), and `PresetDefinition`.
+- `/packages/renderer/presets.test.ts` — Verifies all 9 showcase presets compile with 0 errors and 0 warnings.
 - `/packages/renderer/App.tsx` — Exports `KintaxApp` (default export) hosting `HeadlessApp`, `LandingView`, `StudioPlayground`, and `DocsView`.
-- `/packages/renderer/site/*` — Untouched protected product landing/docs site (`AgentLogos.tsx`, `SiteNavbar.tsx`, `SiteFooter.tsx`, `LandingView.tsx`, `DocsView.tsx`).
+- `/packages/renderer/site/*` — Protected product landing/docs site (`AgentLogos.tsx`, `SiteNavbar.tsx`, `SiteFooter.tsx`, `LandingView.tsx`, `DocsView.tsx`).
 
 ---
 
-## 3. OpenUI Lang v3.4.0 Specification (Exact Truth)
+## 3. OpenUI Lang v3.4.2 Specification (Exact Truth)
 
 ### Grammar & Streaming Rules (`packages/lang/parser.ts` & `compiler.ts`)
 - **Statements:** Declarations `ident = Expr(...)` and expressions. Root composition defines `root = Video(..., scenes=[s1, s2, ...])`.

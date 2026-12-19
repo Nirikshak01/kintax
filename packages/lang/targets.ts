@@ -1,5 +1,5 @@
 /**
- * Kintax v3.4.0 — Shared Sub-Target Registry, Timing & Resolution Helpers
+ * Kintax v3.4.2 — Shared Sub-Target Registry, Timing & Resolution Helpers
  *
  * Pure JS/TS module shared across compiler (`packages/lang/compiler.ts`),
  * renderer (`packages/renderer/components/`), and DOM inspector (`packages/renderer/core/inspect.ts`).

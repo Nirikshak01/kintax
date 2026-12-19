@@ -5,7 +5,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { compileOpenUI } from "../../lang";
 import { VALID_SCENE_EFFECTS, VALID_THEMES, VALID_TRANSITIONS } from "../../lang/types";
 import { StageClockProvider } from "../core/clock";
+import { computeCommandPillFontCqmin } from "./CommandPill";
+import { shouldFlipCursorTagLeft } from "./CursorClick";
 import { computeGlitchBurstChromaticPx, computeProEffectWrapperStyle } from "./ProEffectsLayer";
+import { getTransitionStyles } from "./Scene";
 import { Stage } from "./Stage";
 
 function renderStage(source: string, t: number, assets: Record<string, string> = {}): string {
@@ -97,6 +100,7 @@ test("Scene bgAsset, accent override, all 7 Pro effects, and 4 kinetic motion pr
 });
 
 test("All 22 transitions SSR-render mid-transition without errors", () => {
+  assert.equal(VALID_TRANSITIONS.length, 22);
   for (const tr of VALID_TRANSITIONS) {
     const sampleT = tr === "cut" ? 2.0 : 1.8;
     const html = renderStage(
@@ -108,5 +112,90 @@ test("All 22 transitions SSR-render mid-transition without errors", () => {
       sampleT
     );
     assert.ok(html.includes('data-scene-id="s2"'), `Expected s2 at t=${sampleT} for transition=${tr}`);
+
+    for (const role of ["incoming", "outgoing"] as const) {
+      const mid = getTransitionStyles(tr, 0.5, role);
+      assert.ok(Number.isFinite(mid.opacity) && mid.opacity >= 0 && mid.opacity <= 1, `Bad opacity for ${tr}/${role}`);
+      const done = getTransitionStyles(tr, 1, role);
+      assert.equal(done.opacity, 1, `Expected neutral opacity at p=1 for ${tr}/${role}`);
+      assert.equal(done.transform, "none", `Expected neutral transform at p=1 for ${tr}/${role}`);
+      assert.equal(done.filter, "none", `Expected neutral filter at p=1 for ${tr}/${role}`);
+      assert.equal(done.clipPath, "none", `Expected neutral clipPath at p=1 for ${tr}/${role}`);
+      assert.equal(done.maskImage, "none", `Expected neutral maskImage at p=1 for ${tr}/${role}`);
+    }
+    const sole = getTransitionStyles(tr, 0.3, "sole");
+    assert.equal(sole.opacity, 1);
+    assert.equal(sole.transform, "none");
   }
 });
+
+test("9:16 cursor name pill auto-flips to the left when x > 78%", () => {
+  assert.equal(shouldFlipCursorTagLeft(78, "9:16"), false);
+  assert.equal(shouldFlipCursorTagLeft(78.1, "9:16"), true);
+  assert.equal(shouldFlipCursorTagLeft(82, "9:16"), true);
+  assert.equal(shouldFlipCursorTagLeft(90, "16:9"), false);
+  assert.equal(shouldFlipCursorTagLeft(90, "1:1"), false);
+
+  const portraitHtml = renderStage(
+    `
+      root = Video("9:16", "midnight-saas", [s1])
+      s1 = Scene(3.0, [
+        CenterStack([Badge("TARGET")]),
+        CursorClick("center", 2.5, "Tap", { from: "bottom-right", name: "Maya", color: "#22D3EE" })
+      ])
+    `,
+    1.75
+  );
+  assert.ok(portraitHtml.includes('data-cursor-name-tag="true"'));
+  assert.ok(portraitHtml.includes('data-flipped="true"'), "Expected right-edge 9:16 cursor name tag to flip left");
+  assert.ok(portraitHtml.includes("right:1.9cqmin"), "Expected flipped cursor tag to anchor on right:1.9cqmin");
+
+  const landscapeHtml = renderStage(
+    `
+      root = Video("16:9", "midnight-saas", [s1])
+      s1 = Scene(3.0, [
+        CenterStack([Badge("TARGET")]),
+        CursorClick("center", 2.5, "Tap", { from: "bottom-right", name: "Maya", color: "#22D3EE" })
+      ])
+    `,
+    1.75
+  );
+  assert.ok(landscapeHtml.includes('data-cursor-name-tag="true"'));
+  assert.ok(!landscapeHtml.includes('data-flipped="true"'), "Expected 16:9 cursor name tag to stay unflipped");
+});
+
+test("CommandPill auto-shrinks and keeps 61-95 char commands single-line in 16:9", () => {
+  const shortCmd = "npm i kintax";
+  const medLongCmd = "kintax render launch-video.oui --fps 60 --crf 18 -o out/launch.mp4";
+  const longCmd = "curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh | sh";
+
+  assert.ok(computeCommandPillFontCqmin(shortCmd, false, "shrink") > computeCommandPillFontCqmin(medLongCmd, false, "shrink"));
+  assert.ok(computeCommandPillFontCqmin(medLongCmd, false, "shrink") > computeCommandPillFontCqmin(longCmd, false, "shrink"));
+  assert.ok(computeCommandPillFontCqmin(longCmd, false, "shrink") * 10.8 >= 26);
+
+  const html16 = renderStage(
+    `
+      root = Video("16:9", "cyber-terminal", [s1])
+      s1 = Scene(3.0, [
+        CenterStack([CommandPill("${longCmd}", { layout: "auto" })])
+      ])
+    `,
+    1.0
+  );
+  assert.ok(html16.includes('data-long-shrink="true"'));
+  assert.ok(html16.includes("max-width:min(94cqw, 100%)"));
+  assert.ok(html16.includes("white-space:nowrap"));
+
+  const html916 = renderStage(
+    `
+      root = Video("9:16", "cyber-terminal", [s1])
+      s1 = Scene(3.0, [
+        CenterStack([CommandPill("${longCmd}", { layout: "auto" })])
+      ])
+    `,
+    1.0
+  );
+  assert.ok(html916.includes('data-layout="stacked"'));
+  assert.ok(!html916.includes("white-space:nowrap;overflow-wrap:normal"));
+});
+

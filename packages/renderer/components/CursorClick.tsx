@@ -284,20 +284,30 @@ export function renderCursorGlyph(
 }
 
 /**
+ * Auto-flips cursor name tags and tooltips to the left side when near the right
+ * edge of a 9:16 portrait frame so pills never clip off-canvas.
+ */
+export function shouldFlipCursorTagLeft(xPct: number, aspect?: string): boolean {
+  return aspect === "9:16" && xPct > 78;
+}
+
+/**
  * Persistent Figma-style multiplayer cursor name pill attached near the cursor tip.
  */
 export function renderCursorNameTag(
   name: string,
   color?: string,
-  offsetTop = "2.6cqmin"
+  offsetTop = "2.6cqmin",
+  flipLeft = false
 ): React.ReactNode {
   const bg = color || "var(--kx-accent)";
   return (
     <div
       data-cursor-name-tag="true"
+      data-flipped={flipLeft ? "true" : undefined}
       style={{
         position: "absolute",
-        left: "1.9cqmin",
+        ...(flipLeft ? { right: "1.9cqmin" } : { left: "1.9cqmin" }),
         top: offsetTop,
         whiteSpace: "nowrap",
         padding: "0.3cqmin 0.9cqmin",
@@ -410,6 +420,7 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
     node.target ? (measuredEnd ?? undefined) : undefined
   );
   const rippleColor = node.rippleColor ?? node.color ?? "var(--kx-accent)";
+  const flipTagLeft = shouldFlipCursorTagLeft(state.xPct, aspect);
 
   const wrapStyle: CSSProperties = {
     position: "absolute",
@@ -505,7 +516,7 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
         {renderCursorGlyph(node.style, node.color)}
 
         {/* Persistent Figma-style multiplayer name tag */}
-        {node.name && renderCursorNameTag(node.name, node.color, "2.5cqmin")}
+        {node.name && renderCursorNameTag(node.name, node.color, "2.5cqmin", flipTagLeft)}
 
         {/* Tooltip Label Badge: strictly invisible before clickAt or if target Badge/CommandPill handles it */}
         {state.labelVisible &&
@@ -517,9 +528,10 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
           }) && (
           <div
             data-cursor-label="true"
+            data-flipped={flipTagLeft ? "true" : undefined}
             style={{
               position: "absolute",
-              left: "2.1cqmin",
+              ...(flipTagLeft ? { right: "2.1cqmin" } : { left: "2.1cqmin" }),
               top: node.name ? "5.6cqmin" : "2.0cqmin",
               whiteSpace: "nowrap",
               padding: "0.45cqmin 1.1cqmin",

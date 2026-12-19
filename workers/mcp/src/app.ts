@@ -26,9 +26,49 @@ export interface JsonRpcResponse {
   error?: { code: number; message: string; data?: unknown };
 }
 
-const SERVER_NAME = "kintax-remote-mcp";
-const SERVER_VERSION = "3.4.0";
+export const SERVER_NAME = "kintax-remote-mcp";
+export const SERVER_VERSION = "3.4.2";
 const MCP_PROTOCOL_VERSION = "2025-03-26";
+const WEBSITE_URL = "https://kintax.pages.dev";
+const WORKER_ICON_URL = "https://kintax-mcp.kintax-mcp.workers.dev/icon.svg";
+
+/**
+ * Official Kintax brand icon (synced with /public/favicon.svg).
+ */
+export const KINTAX_ICON_SVG = `<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="32" height="32" rx="8" fill="#F7F5F0" />
+  <rect x="2.25" y="2.25" width="27.5" height="27.5" rx="7" stroke="#141413" stroke-width="2.2" />
+  <path
+    d="M10.5 9.5V22.5M10.5 16L18.5 9.5M14.2 13L21.5 22.5"
+    stroke="#141413"
+    stroke-width="2.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="22.5" cy="10.2" r="2.6" fill="#D97757" />
+</svg>`;
+
+const VALID_BACKDROPS = [
+  "solid",
+  "grid",
+  "swiss-grid",
+  "dots",
+  "dot-grid",
+  "gradient",
+  "halftone",
+  "noise",
+  "paper-grain",
+  "aurora",
+  "mesh-glow",
+  "radial-spot",
+  "scanlines",
+  "paper",
+  "image",
+  "perspective-grid",
+  "bokeh-particles",
+  "spotlight-sweep",
+  "flash-strobe",
+] as const;
 
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -37,6 +77,13 @@ const CORS_HEADERS: Record<string, string> = {
     "Content-Type, Accept, Authorization, Mcp-Session-Id, Last-Event-ID",
   "Access-Control-Expose-Headers": "Mcp-Session-Id",
 };
+
+const READ_ONLY_TOOL_ANNOTATIONS = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+} as const;
 
 function escapeHtml(raw: string): string {
   return raw
@@ -47,13 +94,36 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, "&#39;");
 }
 
-const QUICK_START_TEMPLATES = [
+function serializePartMap(): Record<string, string[]> {
+  const sampleNode = {
+    nodes: [0, 1, 2, 3, 4],
+    children: [0, 1, 2, 3, 4, 5],
+  };
+  const serialized: Record<string, string[]> = {};
+  for (const [key, entry] of Object.entries(PART_MAP)) {
+    serialized[key] =
+      typeof entry === "function" ? entry(sampleNode) : [...entry];
+  }
+  return serialized;
+}
+
+function isJsonRpcNotification(req: unknown): boolean {
+  if (!req || typeof req !== "object") return false;
+  const candidate = req as JsonRpcRequest;
+  return (
+    candidate.jsonrpc === "2.0" &&
+    typeof candidate.method === "string" &&
+    !("id" in candidate && candidate.id !== undefined)
+  );
+}
+
+export const QUICK_START_TEMPLATES = [
   {
     id: "saas-launch",
     title: "Midnight SaaS Launch",
     aspect: "16:9",
     theme: "midnight-saas",
-    duration: "10.5s",
+    duration: "6.6s",
     summary: "Frosted glass BentoGrid metrics, area chart, and whip-zoom hero.",
     source: `root = Video("16:9", "midnight-saas", [s1, s2], { fps: 30, title: "SaaS Launch" })
 s1 = Scene(3.5, [
@@ -75,7 +145,7 @@ kpiB = MetricCounter(4.2, "Render Speed", { decimals: 1, suffix: "x", delay: 0.2
     title: "Editorial Portrait Reel",
     aspect: "9:16",
     theme: "editorial-light",
-    duration: "7.0s",
+    duration: "6.7s",
     summary: "Stacked mobile CommandPill, serif RichText, and crisp exitAt.",
     source: `root = Video("9:16", "editorial-light", [s1, s2], { fps: 30, title: "Editorial Reel" })
 s1 = Scene(3.5, [
@@ -147,27 +217,136 @@ note = Badge("AI SELF-CHECK READY", "accent", { idle: "pulse", exitAt: 3.1, exit
 
 const TRANSITION_MOOD_MATRIX = [
   { mood: "Editorial / Calm", transitions: ["fade", "morph-blur", "wipe-up", "split-curtain"] },
-  { mood: "Product Keynote", transitions: ["iris", "zoom-punch", "wipe-left", "push-in"] },
+  { mood: "Product Keynote", transitions: ["iris", "zoom-punch", "wipe-left", "card-push"] },
   { mood: "High-Energy / Hype", transitions: ["flash-slam", "whip-left", "whip-up", "shutter-slice", "rgb-glitch-cut"] },
-  { mood: "Clean Continuity", transitions: ["cut", "dissolve", "zoom-in", "zoom-out"] },
+  { mood: "Clean Continuity", transitions: ["cut", "fade", "zoom-punch-in", "zoom-punch-out"] },
 ];
 
-const GOLDEN_RECIPES = [
+export const GOLDEN_RECIPES = [
   {
     name: "Interactive Copy Click (16:9 or 9:16)",
-    oui: `pill = CommandPill("kintax render app.oui -o out.mp4", { layout: "auto", surface: "glass", delay: 0.1 })
+    oui: `root = Video("16:9", "midnight-saas", [s1], { fps: 30, title: "Copy Click" })
+s1 = Scene(3.2, [
+  Backdrop("dot-grid"),
+  CenterStack([pill], { gap: "md" }),
+  click
+], { transition: "cut" })
+pill = CommandPill("kintax render app.oui -o out.mp4", { layout: "auto", surface: "glass", delay: 0.1 })
 click = CursorClick("pill:copy", 1.6, "Copied!", { name: "Alex", color: "#5E6AD2" })`,
   },
   {
     name: "SelectionBox Live Resize + Chrome Auto-Fade",
-    oui: `box = SelectionBox([hero], { resize: { from: 0.78, to: 1.0, startAt: 1.1, duration: 0.9 }, hideChromeAt: 2.4 })
+    oui: `root = Video("16:9", "linear-obsidian", [s1], { fps: 60, title: "Resize Demo" })
+s1 = Scene(4.0, [
+  Backdrop("swiss-grid"),
+  CenterStack([box], { gap: "md" }),
+  drag
+], { transition: "cut" })
+box = SelectionBox([hero], {
+  label: "Hero",
+  showDimensions: true,
+  resize: { from: 0.78, to: 1.0, startAt: 1.1, duration: 0.9 },
+  hideChromeAt: 2.4
+})
+hero = KineticText("RESIZE", "hero", { enter: "spring-scale" })
 drag = CursorDrag("box:handle-br", { startAt: 1.05, duration: 0.95, dx: 120, dy: 60, name: "Maya", color: "#22D3EE" })`,
   },
   {
     name: "Graceful Exit + Glass Surface + Idle Motion",
-    oui: `card = PromptBox("Generate a 12s keynote", { surface: "glass", idle: "float", exitAt: 3.0, exit: "blur-out", exitDuration: 0.35 })`,
+    oui: `root = Video("16:9", "midnight-saas", [s1], { fps: 30, title: "Glass Prompt" })
+s1 = Scene(3.8, [
+  Backdrop("mesh-glow"),
+  CenterStack([card], { gap: "md" })
+], { transition: "cut" })
+card = PromptBox("Generate a 12s keynote", { surface: "glass", idle: "float", exitAt: 3.0, exit: "blur-out", exitDuration: 0.35 })`,
+  },
+  {
+    name: "BentoGrid Frosted KPIs + MetricCounter",
+    oui: `root = Video("16:9", "midnight-saas", [s1], { fps: 30, title: "KPI Bento" })
+s1 = Scene(3.5, [
+  Backdrop("swiss-grid"),
+  BentoGrid([kpiA, kpiB], 2, { gap: "md", surface: "glass" })
+], { transition: "cut" })
+kpiA = MetricCounter(99.9, "Uptime", { decimals: 1, suffix: "%", delay: 0.1 })
+kpiB = MetricCounter(4.2, "Speedup", { decimals: 1, suffix: "x", delay: 0.25 })`,
+  },
+  {
+    name: "Editorial Kinetic Typography (9:16)",
+    oui: `root = Video("9:16", "editorial-light", [s1], { fps: 30, title: "Editorial Quote" })
+s1 = Scene(3.5, [
+  Backdrop("paper-grain"),
+  CenterStack([kicker, headline], { gap: "md" })
+], { transition: "cut" })
+kicker = Badge("ISSUE 06", "neutral", { enter: "spring-scale" })
+headline = RichText("**Design** motion *deterministically*.", { size: "xl", delay: 0.14 })`,
+  },
+  {
+    name: "NodeFlow Pipeline + Targeted CursorClick",
+    oui: `root = Video("16:9", "cyber-terminal", [s1], { fps: 30, title: "Pipeline Flow" })
+s1 = Scene(4.0, [
+  Backdrop("dot-grid"),
+  CenterStack([flow], { gap: "md" }),
+  click
+], { transition: "cut" })
+flow = NodeFlow(["Prompt", "Compile", "Render"], { delay: 0.1 })
+click = CursorClick("flow:node-1", 1.9, "Validated", { name: "Sam", color: "#22D3EE" })`,
+  },
+  {
+    name: "Pro Effects Stack + Effect Ramp",
+    oui: `root = Video("16:9", "cyber-terminal", [s1], {
+  fps: 30,
+  title: "Pro FX",
+  postFx: { effects: ["crt-scanlines", "vignette-pulse"], vignette: 0.35 }
+})
+s1 = Scene(3.6, [
+  Camera("push-in", 0.35, { shakeAt: 0.6, shakeIntensity: 0.35 }),
+  Backdrop("perspective-grid"),
+  CenterStack([hero, pill], { gap: "md" })
+], { transition: "cut", effects: ["chromatic-aberration", "light-leak"], effectRamp: "in" })
+hero = KineticText("READY TO SHIP", "hero", { enter: "stretch-x", delay: 0.08 })
+pill = Badge("PRO FX STACK", "accent", { idle: "pulse", exitAt: 2.9, exit: "slide-down", delay: 0.25 })`,
   },
 ];
+
+function buildRootLandingHtml(): string {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<link rel="icon" type="image/svg+xml" href="/icon.svg" />
+<title>Kintax Remote MCP v${SERVER_VERSION}</title>
+</head>
+<body style="margin:0;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif;background:#0B0D14;color:#F8FAFC;padding:32px 20px;">
+  <main style="max-width:640px;margin:0 auto;border:1px solid rgba(255,255,255,0.14);border-radius:18px;padding:24px;background:linear-gradient(155deg,rgba(255,255,255,0.07),rgba(255,255,255,0.02));">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        ${KINTAX_ICON_SVG}
+        <span style="font-size:20px;font-weight:700;letter-spacing:-0.02em;">Kintax Remote MCP</span>
+        <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(217,119,87,0.2);color:#FDBA74;border:1px solid rgba(217,119,87,0.4);">v${SERVER_VERSION}</span>
+      </div>
+      <span style="font-size:11px;color:#94A3B8;">Zero Storage</span>
+    </div>
+    <p style="margin:0 0 16px;color:#CBD5E1;font-size:14px;line-height:1.55;">
+      Stateless Streamable HTTP MCP server for compiling, validating, and previewing deterministic OpenUI Lang motion scenes directly in chat.
+    </p>
+    <div style="border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:12px 14px;background:rgba(0,0,0,0.3);margin-bottom:16px;">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:#94A3B8;margin-bottom:6px;">MCP Endpoint</div>
+      <code style="font-size:13px;color:#F8FAFC;">POST /mcp</code>
+      <div style="margin-top:8px;font-size:12px;color:#94A3B8;">
+        Tools: <code>kintax_home</code>, <code>kintax_schema</code>, <code>kintax_compile</code>, <code>kintax_preview</code>
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:12px;">
+      <a href="/health" style="color:#FDBA74;text-decoration:none;">/health</a>
+      <a href="/mcp" style="color:#FDBA74;text-decoration:none;">/mcp (GET metadata)</a>
+      <a href="/icon.svg" style="color:#FDBA74;text-decoration:none;">/icon.svg</a>
+      <a href="${WEBSITE_URL}" style="color:#94A3B8;text-decoration:none;">kintax.pages.dev</a>
+    </div>
+  </main>
+</body>
+</html>`;
+}
 
 function buildHomeHtmlCard(): string {
   const cards = QUICK_START_TEMPLATES.map(
@@ -185,16 +364,14 @@ function buildHomeHtmlCard(): string {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
+<link rel="icon" type="image/svg+xml" href="/icon.svg" />
 <title>Kintax Remote MCP v${SERVER_VERSION}</title>
 </head>
 <body style="margin:0;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif;background:#0B0D14;color:#F8FAFC;padding:20px;">
   <div style="max-width:680px;margin:0 auto;border:1px solid rgba(255,255,255,0.14);border-radius:18px;padding:20px;background:linear-gradient(155deg,rgba(255,255,255,0.07),rgba(255,255,255,0.02));">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
       <div style="display:flex;align-items:center;gap:10px;">
-        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
-          <rect width="28" height="28" rx="8" fill="#D97757"/>
-          <path d="M8 7v14M19 7l-9 7 9 7" stroke="#FFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-        </svg>
+        ${KINTAX_ICON_SVG}
         <span style="font-size:18px;font-weight:700;letter-spacing:-0.02em;">Kintax</span>
         <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(217,119,87,0.2);color:#FDBA74;border:1px solid rgba(217,119,87,0.4);">v${SERVER_VERSION}</span>
       </div>
@@ -224,7 +401,13 @@ function buildHomeHtmlCard(): string {
 </html>`;
 }
 
-function buildPreviewHtml(source: string, title: string, aspect: string, duration: number, sceneCount: number): string {
+function buildPreviewHtml(
+  source: string,
+  title: string,
+  aspect: string,
+  duration: number,
+  sceneCount: number
+): string {
   const safeTitle = escapeHtml(title || "Kintax Preview");
   const safeSource = escapeHtml(source);
   const ratioCss = aspect === "9:16" ? "9 / 16" : aspect === "1:1" ? "1 / 1" : "16 / 9";
@@ -287,7 +470,8 @@ export const MCP_TOOLS = [
   {
     name: "kintax_home",
     description:
-      "Return the Kintax v3.4.0 onboarding home card with 4 quick-start templates and local-only Monid API key guidance (never sent/stored on Cloudflare).",
+      "Return the Kintax v3.4.2 onboarding home card with 4 quick-start templates and local-only Monid API key guidance (never sent/stored on Cloudflare).",
+    annotations: READ_ONLY_TOOL_ANNOTATIONS,
     inputSchema: {
       type: "object",
       properties: {},
@@ -297,7 +481,8 @@ export const MCP_TOOLS = [
   {
     name: "kintax_schema",
     description:
-      "Return the live Kintax v3.4.0 OpenUI Lang schema catalog, PART_MAP sub-targets, effects, exit/idle/surface enums, transition mood matrix, and Golden Recipes.",
+      "Return the live Kintax v3.4.2 OpenUI Lang schema catalog, 5-key PART_MAP sub-targets, 19 backdrops, 11 effects, exit/idle/surface enums, transition mood matrix, and 7 Golden Recipes.",
+    annotations: READ_ONLY_TOOL_ANNOTATIONS,
     inputSchema: {
       type: "object",
       properties: {},
@@ -308,6 +493,7 @@ export const MCP_TOOLS = [
     name: "kintax_compile",
     description:
       "Compile and validate an OpenUI Lang (.oui) script using the real packages/lang compiler. Returns diagnostics, duration, aspect, theme, and scene summaries.",
+    annotations: READ_ONLY_TOOL_ANNOTATIONS,
     inputSchema: {
       type: "object",
       properties: {
@@ -324,6 +510,7 @@ export const MCP_TOOLS = [
     name: "kintax_preview",
     description:
       "Compile an OpenUI Lang (.oui) script and return a self-contained HTML/CSS/JS preview snippet plus the exact 1-line local `kintax render` command.",
+    annotations: READ_ONLY_TOOL_ANNOTATIONS,
     inputSchema: {
       type: "object",
       properties: {
@@ -345,7 +532,11 @@ export const MCP_TOOLS = [
 export function executeToolCall(
   name: string,
   args: Record<string, unknown> | undefined
-): { content: Array<{ type: "text"; text: string }>; structuredContent?: unknown; isError?: boolean } {
+): {
+  content: Array<{ type: "text"; text: string }>;
+  structuredContent?: unknown;
+  isError?: boolean;
+} {
   switch (name) {
     case "kintax_home": {
       const html = buildHomeHtmlCard();
@@ -373,6 +564,7 @@ export function executeToolCall(
         componentCount: catalog.components.length,
         components: catalog.components,
         themes: VALID_THEMES,
+        backdrops: VALID_BACKDROPS,
         transitions: VALID_TRANSITIONS,
         enterAnims: VALID_ENTER_ANIMS,
         exitAnims: VALID_EXIT_ANIMS,
@@ -380,7 +572,7 @@ export function executeToolCall(
         idleAnims: VALID_IDLE_ANIMS,
         sceneEffects: VALID_SCENE_EFFECTS,
         effectRamps: VALID_EFFECT_RAMPS,
-        partMap: PART_MAP,
+        partMap: serializePartMap(),
         transitionMoodMatrix: TRANSITION_MOOD_MATRIX,
         goldenRecipes: GOLDEN_RECIPES,
       };
@@ -479,15 +671,21 @@ export function executeToolCall(
   }
 }
 
-export function handleJsonRpc(req: JsonRpcRequest): JsonRpcResponse {
-  const id = req.id ?? null;
+export function handleJsonRpc(req: JsonRpcRequest): JsonRpcResponse | null {
   if (req.jsonrpc !== "2.0" || typeof req.method !== "string") {
     return {
       jsonrpc: "2.0",
-      id,
+      id: req.id ?? null,
       error: { code: -32600, message: "Invalid JSON-RPC 2.0 request" },
     };
   }
+
+  // JSON-RPC 2.0 notifications omit `id` and expect no response object.
+  if (isJsonRpcNotification(req)) {
+    return null;
+  }
+
+  const id = req.id ?? null;
 
   switch (req.method) {
     case "initialize":
@@ -499,7 +697,16 @@ export function handleJsonRpc(req: JsonRpcRequest): JsonRpcResponse {
           capabilities: { tools: { listChanged: false } },
           serverInfo: {
             name: SERVER_NAME,
+            title: "Kintax",
             version: SERVER_VERSION,
+            websiteUrl: WEBSITE_URL,
+            icons: [
+              {
+                src: WORKER_ICON_URL,
+                mimeType: "image/svg+xml",
+                sizes: ["any"],
+              },
+            ],
           },
         },
       };
@@ -516,8 +723,7 @@ export function handleJsonRpc(req: JsonRpcRequest): JsonRpcResponse {
       };
 
     case "tools/call": {
-      const toolName =
-        typeof req.params?.name === "string" ? req.params.name : "";
+      const toolName = typeof req.params?.name === "string" ? req.params.name : "";
       const toolArgs =
         req.params?.arguments && typeof req.params.arguments === "object"
           ? (req.params.arguments as Record<string, unknown>)
@@ -552,6 +758,27 @@ export async function handleWorkerRequest(request: Request): Promise<Response> {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
   }
 
+  if (request.method === "GET" && (url.pathname === "/icon.svg" || url.pathname === "/favicon.ico")) {
+    return new Response(KINTAX_ICON_SVG, {
+      status: 200,
+      headers: {
+        ...CORS_HEADERS,
+        "Content-Type": "image/svg+xml; charset=utf-8",
+        "Cache-Control": "public, max-age=86400",
+      },
+    });
+  }
+
+  if (request.method === "GET" && url.pathname === "/") {
+    return new Response(buildRootLandingHtml(), {
+      status: 200,
+      headers: {
+        ...CORS_HEADERS,
+        "Content-Type": "text/html; charset=utf-8",
+      },
+    });
+  }
+
   if (url.pathname === "/health") {
     return new Response(
       JSON.stringify({
@@ -572,7 +799,13 @@ export async function handleWorkerRequest(request: Request): Promise<Response> {
       JSON.stringify({
         service: SERVER_NAME,
         version: SERVER_VERSION,
-        endpoints: { mcp: "/mcp", health: "/health" },
+        endpoints: {
+          root: "/",
+          mcp: "/mcp",
+          health: "/health",
+          icon: "/icon.svg",
+          favicon: "/favicon.ico",
+        },
       }),
       {
         status: 404,
@@ -589,7 +822,10 @@ export async function handleWorkerRequest(request: Request): Promise<Response> {
     return new Response(
       JSON.stringify({
         name: SERVER_NAME,
+        title: "Kintax",
         version: SERVER_VERSION,
+        websiteUrl: WEBSITE_URL,
+        icon: WORKER_ICON_URL,
         transport: "streamable-http",
         tools: MCP_TOOLS.map((t) => t.name),
       }),
@@ -601,13 +837,10 @@ export async function handleWorkerRequest(request: Request): Promise<Response> {
   }
 
   if (request.method !== "POST") {
-    return new Response(
-      JSON.stringify({ error: "Method not allowed" }),
-      {
-        status: 405,
-        headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
-      }
-    );
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405,
+      headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+    });
   }
 
   let body: unknown;
@@ -627,11 +860,25 @@ export async function handleWorkerRequest(request: Request): Promise<Response> {
     );
   }
 
-  const responsePayload = Array.isArray(body)
-    ? body.map((item) => handleJsonRpc(item as JsonRpcRequest))
-    : handleJsonRpc(body as JsonRpcRequest);
+  if (Array.isArray(body)) {
+    const responses = body
+      .map((item) => handleJsonRpc(item as JsonRpcRequest))
+      .filter((item): item is JsonRpcResponse => item !== null);
+    if (responses.length === 0) {
+      return new Response(null, { status: 202, headers: CORS_HEADERS });
+    }
+    return new Response(JSON.stringify(responses), {
+      status: 200,
+      headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+    });
+  }
 
-  return new Response(JSON.stringify(responsePayload), {
+  const singleResponse = handleJsonRpc(body as JsonRpcRequest);
+  if (singleResponse === null) {
+    return new Response(null, { status: 202, headers: CORS_HEADERS });
+  }
+
+  return new Response(JSON.stringify(singleResponse), {
     status: 200,
     headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
   });

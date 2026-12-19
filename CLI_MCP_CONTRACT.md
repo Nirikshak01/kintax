@@ -1,4 +1,4 @@
-# Kintax v3.4.0 — CLI & MCP Bridge Contract (`CLI_MCP_CONTRACT.md`)
+# Kintax v3.4.2 — CLI & MCP Bridge Contract (`CLI_MCP_CONTRACT.md`)
 
 Technical specification and reference worker contract for Phase 2 CLI (`kintax render`, `kintax inspect`, `kintax mcp`) and MCP tool integrations.
 

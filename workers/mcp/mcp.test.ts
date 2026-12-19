@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { handleJsonRpc, handleWorkerRequest } from "./src/index";
+import { VALID_TRANSITIONS, compileOpenUI } from "../../packages/lang";
+import { handleJsonRpc, handleWorkerRequest } from "./src/app";
 
 describe("Kintax Cloudflare Workers Remote MCP", () => {
-  it("handles /health and CORS OPTIONS preflight", async () => {
+  it("handles /, /icon.svg, /favicon.ico, /health, and CORS OPTIONS preflight", async () => {
     const optRes = await handleWorkerRequest(
       new Request("https://kintax-mcp.example.workers.dev/mcp", {
         method: "OPTIONS",
@@ -11,6 +12,37 @@ describe("Kintax Cloudflare Workers Remote MCP", () => {
     );
     assert.equal(optRes.status, 204);
     assert.equal(optRes.headers.get("Access-Control-Allow-Origin"), "*");
+
+    const rootRes = await handleWorkerRequest(
+      new Request("https://kintax-mcp.example.workers.dev/", { method: "GET" })
+    );
+    assert.equal(rootRes.status, 200);
+    assert.match(rootRes.headers.get("Content-Type") ?? "", /text\/html/);
+    const rootHtml = await rootRes.text();
+    assert.match(rootHtml, /href="\/icon\.svg"/);
+    assert.match(rootHtml, /\/mcp/);
+
+    const iconRes = await handleWorkerRequest(
+      new Request("https://kintax-mcp.example.workers.dev/icon.svg", {
+        method: "GET",
+      })
+    );
+    assert.equal(iconRes.status, 200);
+    assert.match(iconRes.headers.get("Content-Type") ?? "", /image\/svg\+xml/);
+    assert.equal(iconRes.headers.get("Cache-Control"), "public, max-age=86400");
+    assert.equal(iconRes.headers.get("Access-Control-Allow-Origin"), "*");
+    const iconSvg = await iconRes.text();
+    assert.match(iconSvg, /#F7F5F0/);
+    assert.match(iconSvg, /#D97757/);
+
+    const favRes = await handleWorkerRequest(
+      new Request("https://kintax-mcp.example.workers.dev/favicon.ico", {
+        method: "GET",
+      })
+    );
+    assert.equal(favRes.status, 200);
+    assert.equal(favRes.headers.get("Cache-Control"), "public, max-age=86400");
+    assert.equal(favRes.headers.get("Access-Control-Allow-Origin"), "*");
 
     const healthRes = await handleWorkerRequest(
       new Request("https://kintax-mcp.example.workers.dev/health", {
@@ -20,73 +52,180 @@ describe("Kintax Cloudflare Workers Remote MCP", () => {
     assert.equal(healthRes.status, 200);
     const body = (await healthRes.json()) as Record<string, unknown>;
     assert.equal(body.ok, true);
-    assert.equal(body.version, "3.4.0");
+    assert.equal(body.version, "3.4.2");
     assert.equal(body.storage, "none");
   });
 
-  it("handles initialize and tools/list", () => {
+  it("handles initialize serverInfo metadata, tool annotations, and HTTP 202 notifications", async () => {
     const initRes = handleJsonRpc({
       jsonrpc: "2.0",
       id: 1,
       method: "initialize",
       params: {},
     });
+    assert.ok(initRes);
     assert.equal(initRes.error, undefined);
-    const initResult = initRes.result as { serverInfo: { version: string } };
-    assert.equal(initResult.serverInfo.version, "3.4.0");
+    const initResult = initRes.result as {
+      serverInfo: {
+        version: string;
+        title: string;
+        websiteUrl: string;
+        icons: Array<{ src: string; mimeType: string; sizes: string[] }>;
+      };
+    };
+    assert.equal(initResult.serverInfo.version, "3.4.2");
+    assert.equal(initResult.serverInfo.title, "Kintax");
+    assert.equal(initResult.serverInfo.websiteUrl, "https://kintax.pages.dev");
+    assert.equal(
+      initResult.serverInfo.icons[0].src,
+      "https://kintax-mcp.kintax-mcp.workers.dev/icon.svg"
+    );
+    assert.equal(initResult.serverInfo.icons[0].mimeType, "image/svg+xml");
 
     const listRes = handleJsonRpc({
       jsonrpc: "2.0",
       id: 2,
       method: "tools/list",
     });
-    const tools = (listRes.result as { tools: Array<{ name: string }> }).tools;
+    assert.ok(listRes);
+    const tools = (
+      listRes.result as {
+        tools: Array<{
+          name: string;
+          annotations: {
+            readOnlyHint: boolean;
+            destructiveHint: boolean;
+            idempotentHint: boolean;
+            openWorldHint: boolean;
+          };
+        }>;
+      }
+    ).tools;
     assert.deepEqual(
       tools.map((t) => t.name),
       ["kintax_home", "kintax_schema", "kintax_compile", "kintax_preview"]
     );
+    for (const tool of tools) {
+      assert.deepEqual(tool.annotations, {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      });
+    }
+
+    // Direct JSON-RPC notification without id returns null
+    const notifDirect = handleJsonRpc({
+      jsonrpc: "2.0",
+      method: "notifications/initialized",
+    });
+    assert.equal(notifDirect, null);
+
+    // HTTP POST notification returns 202 Accepted with empty body
+    const notifHttp = await handleWorkerRequest(
+      new Request("https://kintax-mcp.example.workers.dev/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          method: "notifications/initialized",
+        }),
+      })
+    );
+    assert.equal(notifHttp.status, 202);
+    assert.equal(await notifHttp.text(), "");
   });
 
-  it("kintax_home returns logo, v3.4.0 badge, 4 templates, and local-only Monid notice", () => {
+  it("kintax_home returns official logo, accurate template durations, and compilable sources", () => {
     const res = handleJsonRpc({
       jsonrpc: "2.0",
       id: 3,
       method: "tools/call",
       params: { name: "kintax_home", arguments: {} },
     });
+    assert.ok(res);
     const out = res.result as {
-      structuredContent: { version: string; templates: unknown[]; html: string };
+      structuredContent: {
+        version: string;
+        templates: Array<{ id: string; duration: string; source: string }>;
+        html: string;
+      };
     };
-    assert.equal(out.structuredContent.version, "3.4.0");
+    assert.equal(out.structuredContent.version, "3.4.2");
     assert.equal(out.structuredContent.templates.length, 4);
-    assert.match(out.structuredContent.html, /v3\.4\.0/);
+    assert.match(out.structuredContent.html, /v3\.4\.2/);
+    assert.match(out.structuredContent.html, /#F7F5F0/);
     assert.match(out.structuredContent.html, /never sent to or stored on Cloudflare/i);
     assert.match(out.structuredContent.html, /Skip \/ Use my own assets/);
+
+    for (const tpl of out.structuredContent.templates) {
+      const compiled = compileOpenUI(tpl.source);
+      assert.equal(compiled.valid, true, `template ${tpl.id} should compile cleanly`);
+      assert.equal(compiled.errors.length, 0, `template ${tpl.id} should have no errors`);
+      const declaredSec = Number.parseFloat(tpl.duration);
+      assert.ok(
+        Math.abs(declaredSec - compiled.duration) <= 0.1,
+        `template ${tpl.id} duration label ${tpl.duration} must match compiled ${compiled.duration}s`
+      );
+    }
   });
 
-  it("kintax_schema returns live v3.4.0 schema, PART_MAP, 11 effects, and recipes", () => {
+  it("kintax_schema returns 5-key partMap, 19 backdrops, 11 effects, and 7 compilable Golden Recipes", () => {
     const res = handleJsonRpc({
       jsonrpc: "2.0",
       id: 4,
       method: "tools/call",
       params: { name: "kintax_schema", arguments: {} },
     });
+    assert.ok(res);
     const out = res.result as {
       structuredContent: {
         schemaVersion: string;
         componentCount: number;
         sceneEffects: string[];
-        partMap: Record<string, unknown>;
-        goldenRecipes: unknown[];
-        transitionMoodMatrix: unknown[];
+        backdrops: string[];
+        partMap: Record<string, string[]>;
+        goldenRecipes: Array<{ name: string; oui: string }>;
+        transitionMoodMatrix: Array<{ mood: string; transitions: string[] }>;
       };
     };
-    assert.equal(out.structuredContent.schemaVersion, "3.4.0");
+    assert.equal(out.structuredContent.schemaVersion, "3.4.2");
     assert.equal(out.structuredContent.componentCount, 41);
     assert.equal(out.structuredContent.sceneEffects.length, 11);
-    assert.ok(out.structuredContent.partMap.CommandPill);
-    assert.ok(out.structuredContent.goldenRecipes.length >= 3);
+    assert.equal(out.structuredContent.backdrops.length, 19);
+
+    // Verify JSON serialization preserves all 5 partMap keys
+    const roundTripped = JSON.parse(JSON.stringify(out.structuredContent.partMap)) as Record<
+      string,
+      string[]
+    >;
+    assert.deepEqual(
+      Object.keys(roundTripped).sort(),
+      ["BentoGrid", "CommandPill", "NodeFlow", "PromptBox", "SelectionBox"]
+    );
+    assert.ok(roundTripped.NodeFlow.includes("node-0"));
+    assert.ok(roundTripped.BentoGrid.includes("card-0"));
+
+    assert.equal(out.structuredContent.goldenRecipes.length, 7);
+    for (const recipe of out.structuredContent.goldenRecipes) {
+      const compiled = compileOpenUI(recipe.oui);
+      assert.equal(compiled.valid, true, `recipe "${recipe.name}" should compile cleanly`);
+      assert.equal(
+        compiled.errors.length,
+        0,
+        `recipe "${recipe.name}" errors: ${JSON.stringify(compiled.errors)}`
+      );
+    }
+
     assert.ok(out.structuredContent.transitionMoodMatrix.length >= 3);
+    for (const row of out.structuredContent.transitionMoodMatrix) {
+      for (const tr of row.transitions) {
+        assert.ok(
+          (VALID_TRANSITIONS as readonly string[]).includes(tr),
+          `Invalid transition "${tr}" in mood matrix row "${row.mood}"`
+        );
+      }
+    }
   });
 
   it("kintax_compile compiles real OpenUI Lang scripts and reports v3.4 features", () => {
@@ -102,6 +241,7 @@ card = PromptBox("Hello v3.4", { surface: "glass", idle: "float", exitAt: 2.8, e
       method: "tools/call",
       params: { name: "kintax_compile", arguments: { source } },
     });
+    assert.ok(res);
     const out = res.result as {
       structuredContent: {
         valid: boolean;

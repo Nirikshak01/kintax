@@ -1,5 +1,7 @@
 # Kintax v3.0.1 — Bugfix & Hardening Notes
 
+> **Archived historical log (superseded by Kintax v3.4.2).** For current architecture, schema, and setup, see `README.md`, `ENGINE_CONTEXT.md`, and `SKILL.md`.
+
 **Scope:** Renderer & layout engine (`packages/renderer/`), CSS stage geometry (`packages/renderer/core/stage.css`), DOM audit & Go parity (`packages/renderer/core/audit.ts`, `internal/render/`), OpenUI compiler, schema docs & prompt (`packages/lang/`), manifest & skill guide (`assets-manifest.json`, `SKILL.md`), Go CLI & FFmpeg pipeline (`cmd/kintax/`, `internal/render/`, `internal/mcp/`), and regression tests.  
 **Preserved Untouched:** `<AnnouncementBanner />`, `public/logos/*`, `public/favicon.svg`, `public/_redirects`, the curl install pill, and positional `@openuidev/lang-core` Zod schemas in `packages/lang/library.ts`.
 
