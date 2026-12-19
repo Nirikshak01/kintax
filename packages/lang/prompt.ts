@@ -9,7 +9,7 @@ import {
 } from "./types";
 
 /**
- * Kintax v3.4.0 — Library-Generated OpenUI Lang System Prompt
+ * Kintax v3.4.2 — Library-Generated OpenUI Lang System Prompt
  */
 
 export interface OpenUIPromptOptions {
@@ -125,8 +125,8 @@ export function getOpenUISchemaCatalog(): OpenUISchemaCatalog {
   }));
 
   return {
-    schemaVersion: "3.4.0",
-    minVersion: "3.4.0",
+    schemaVersion: "3.4.2",
+    minVersion: "3.4.2",
     componentCount: components.length,
     components,
     groups,

@@ -661,7 +661,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                   className="mt-1.5 text-3xl sm:text-4xl tracking-[-0.02em] text-[#141413]"
                   style={{ fontFamily: '"Instrument Serif", Georgia, serif' }}
                 >
-                  Fourteen curated themes. Eight showcase presets.
+                  Fourteen curated themes. Nine showcase presets.
                 </h2>
               </div>
               <p className="max-w-sm text-sm text-[#6B6860]">
@@ -673,7 +673,12 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
 
             <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
               {presetThumbnails.map(({ preset, timeline }) => {
-                const isV3New = preset.id === "v34-motion-reel";
+                const badgeText =
+                  preset.id === "v342-director-cut"
+                    ? "NEW IN v3.4.2"
+                    : preset.id === "v34-motion-reel"
+                      ? "NEW IN v3.4"
+                      : null;
                 return (
                   <button
                     key={preset.id}
@@ -683,9 +688,9 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                   >
                     {/* Uniform 16:10 Preview Well */}
                     <div className="relative flex aspect-[16/10] w-full items-center justify-center bg-[#EFECE4] p-4 border-b border-[#141413]/8">
-                      {isV3New && (
+                      {badgeText && (
                         <span className="absolute top-2.5 right-2.5 z-10 inline-flex items-center rounded-full border border-[#D97757]/40 bg-[#141413] px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.08em] text-[#10FF88] shadow-xs">
-                          NEW IN v3.4
+                          {badgeText}
                         </span>
                       )}
                       <div

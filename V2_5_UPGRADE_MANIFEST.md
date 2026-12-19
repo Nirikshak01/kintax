@@ -1,5 +1,7 @@
 # Kintax v2.5 — Surgical Upgrade & Merge Manifest (`V2_5_UPGRADE_MANIFEST.md`)
 
+> **Archived historical log (superseded by Kintax v3.4.2).** For current architecture, schema, and setup, see `README.md`, `ENGINE_CONTEXT.md`, and `SKILL.md`.
+
 Exact ground-truth change inventory for merging Kintax v2.5 into the local Go CLI + MCP repository **without overwriting local landing/docs site customizations**.
 
 ---

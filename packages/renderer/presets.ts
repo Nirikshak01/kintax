@@ -792,5 +792,127 @@ samCopy = CursorClick("cmdPill:copy", 1.85, "Copied!", {
   sfx: "pop-crisp"
 })`,
   },
+  {
+    id: "v342-director-cut",
+    name: "v3.4.2 Director Cut",
+    theme: "retro-synth",
+    defaultAspect: "16:9",
+    description:
+      "New v3.4.2 Director Core reel combining closed-loop Split/NodeFlow, SelectionBox drag-resize with named cursors, frosted glass KPI cards, verified manifest SFX/BGM, 5 distinct transitions, and long-URL CommandPill single-line fit.",
+    source: `root = Video("16:9", "retro-synth", [s1, s2, s3, s4, s5], {
+  fps: 60,
+  title: "v3.4.2 Director Cut",
+  bgm: "neon_laser_horizon",
+  bgmVolume: 0.28,
+  postFx: { bloom: 0.24, vignette: 0.26, grain: 0.03, effects: ["vignette-pulse"], effectRamp: "in" }
+})
+
+s1 = Scene(2.8, [
+  Camera("whip-zoom", 0.55, { shakeAt: 0.16, shakeIntensity: 0.5, shakeDuration: 0.22 }),
+  Backdrop("perspective-grid", { patternOpacity: 0.48 }),
+  GlowOrb("#F43F5E", "center", { secondaryColor: "#22D3EE", size: "lg", intensity: 0.45 }),
+  CenterStack([dirBadge, dirHero, dirSub], { gap: "md" })
+], { transition: "cut", effects: ["light-leak"], effectRamp: "in", sfx: "impact_hit_punch" })
+
+dirBadge = Badge("KINTAX v3.4.2 · DIRECTOR CUT", "accent", { enter: "spring-scale", idle: "pulse", exitAt: 2.25, exit: "blur-out", delay: 0.05 })
+dirHero = KineticText("DIRECT. VERIFY. SHIP.", "poster-slam", { enter: "stretch-x", bloom: true, viewfinder: true, delay: 0.08 })
+dirSub = KineticText("Every frame locked to pure math.", "subtitle", { enter: "fade-blur", exitAt: 2.2, exit: "slide-down", delay: 0.28 })
+
+s2 = Scene(3.4, [
+  Backdrop("swiss-grid", { vignette: true }),
+  Split(
+    [CenterStack([loopBadge, loopCode], { gap: "sm", align: "start" })],
+    [pipeFlow],
+    { ratio: "50-50", direction: "auto", gap: "md" }
+  ),
+  pipeCallout
+], { transition: "diagonal-slash", transitionDuration: 0.34, effects: ["chromatic-aberration"], effectRamp: "out", sfx: "whoosh_crisp_short" })
+
+loopBadge = Badge("CLOSED LOOP", "accent", { enter: "spring-scale", delay: 0.06 })
+loopCode = CodeBlock("kintax validate reel.oui --json\\nkintax still reel.oui --at 1.5 --annotate", "bash", { typing: true, surface: "glass", delay: 0.12 })
+pipeFlow = NodeFlow([
+  { label: "Direct", sublabel: "Shot list", icon: "sparkles" },
+  { label: "Verify", sublabel: "96 tests", icon: "search" },
+  { label: "Render", sublabel: "-14 LUFS", icon: "film" }
+], { direction: "vertical", beamStyle: "pulse", activeIndex: 1, delay: 0.18 })
+pipeCallout = Callout("pipeFlow:node-1", "Verified before export", { edge: "top-right", dx: 40, dy: -32, delay: 0.85 })
+
+s3 = Scene(4.0, [
+  Camera("push-in", 0.3),
+  Backdrop("dot-grid", { vignette: true }),
+  CenterStack([heroBox, statusPill], { gap: "md" }),
+  mayaDrag,
+  alexCheck
+], { transition: "page-flip-3d", transitionDuration: 0.36, effects: ["crt-scanlines"], effectRamp: "in", sfx: "transition_soft_slide" })
+
+heroBox = SelectionBox([promptCard], {
+  label: "Director Stage",
+  color: "#22D3EE",
+  showDimensions: true,
+  resize: { from: 0.8, to: 1.0, startAt: 1.15, duration: 0.85 },
+  hideChromeAt: 2.55,
+  delay: 0.08
+})
+promptCard = PromptBox("Ship a v3.4.2 launch reel with verified audio", {
+  surface: "glass",
+  idle: "float",
+  chips: ["v3.4.2", "22 FX", "CI Gate"],
+  buttonLabel: "Direct",
+  submitAt: 2.35,
+  theme: "dark",
+  delay: 0.05
+})
+statusPill = Badge("Audit Clean", "success", { enter: "spring-scale", delay: 0.2 })
+mayaDrag = CursorDrag("heroBox:handle-br", {
+  from: "bottom-right",
+  grabAt: 1.15,
+  releaseAt: 2.0,
+  exitTo: "top-right",
+  name: "Maya",
+  color: "#22D3EE",
+  style: "pointer"
+})
+alexCheck = CursorClick("statusPill", 2.9, "Approved", {
+  from: "bottom-left",
+  name: "Alex",
+  color: "#D97757",
+  sfx: "ui_pop_button"
+})
+
+s4 = Scene(3.0, [
+  Backdrop("mesh-glow", { patternOpacity: 0.38 }),
+  proofGrid
+], { transition: "flash-slam", transitionDuration: 0.28, sfx: "notif_bell_ding" })
+
+proofGrid = BentoGrid([mTests, mTrans, mFx], 3, { gap: "md", stagger: 0.1, surface: "glass" })
+mTests = MetricCounter(96, "Tests Passing", { from: 0, delay: 0.0 })
+mTrans = MetricCounter(22, "Transitions Audited", { from: 0, delay: 0.0 })
+mFx = MetricCounter(11, "Pro FX Layers", { from: 0, delay: 0.0 })
+
+s5 = Scene(3.4, [
+  Backdrop("radial-spot"),
+  GlowOrb("#10B981", "center", { size: "md", intensity: 0.32 }),
+  CenterStack([ctaHead, installCmd], { gap: "lg" }),
+  samCopy
+], { transition: "iris", transitionDuration: 0.38, sfx: "dsp_success_chord" })
+
+ctaHead = KineticText("Install in one line", "title", { enter: "mask-rise", delay: 0.08 })
+installCmd = CommandPill("curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh | sh", {
+  layout: "auto",
+  surface: "glass",
+  copyLabel: "Copy",
+  copiedLabel: "Copied!",
+  copyAt: 1.85,
+  prefix: "$",
+  theme: "dark",
+  delay: 0.12
+})
+samCopy = CursorClick("installCmd:copy", 1.85, "Copied!", {
+  from: "bottom-right",
+  name: "Sam",
+  color: "#10B981",
+  sfx: "ui_click_crisp"
+})`,
+  },
 ];
 

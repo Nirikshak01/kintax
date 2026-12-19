@@ -12,11 +12,16 @@ DRY_RUN=0
 case "${KINTAX_DRY_RUN:-0}" in
   1|true|TRUE|yes|YES) DRY_RUN=1 ;;
 esac
+INSECURE=0
+case "${KINTAX_INSECURE:-0}" in
+  1|true|TRUE|yes|YES) INSECURE=1 ;;
+esac
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --no-setup) NO_SETUP=1 ;;
     --dry-run) DRY_RUN=1 ;;
+    --insecure) INSECURE=1 ;;
     --version)
       shift
       if [ "$#" -gt 0 ]; then
@@ -94,9 +99,12 @@ else
 fi
 
 if [ "$DRY_RUN" -eq 1 ]; then
-  echo "[dry-run] OS=${OS} ARCH=${ARCH} ARCHIVE=${ARCHIVE} INSTALL_DIR=${INSTALL_DIR} NO_SETUP=${NO_SETUP}"
+  echo "[dry-run] OS=${OS} ARCH=${ARCH} ARCHIVE=${ARCHIVE} INSTALL_DIR=${INSTALL_DIR} NO_SETUP=${NO_SETUP} INSECURE=${INSECURE}"
   if [ "$NO_SETUP" -eq 1 ]; then
     echo "[dry-run] KINTAX_NO_SETUP=1: skipping interactive setup prompts."
+  fi
+  if [ "$INSECURE" -eq 1 ]; then
+    echo "[dry-run] --insecure: SHA256 checksum verification will be skipped."
   fi
   exit 0
 fi
@@ -123,20 +131,29 @@ if [ -n "$TAG" ]; then
 
   if command -v curl >/dev/null 2>&1; then
     if curl -fsSL "$ARCHIVE_URL" -o "${TMP_DIR}/${ARCHIVE}" 2>/dev/null; then
-      if curl -fsSL "$CHECKSUMS_URL" -o "${TMP_DIR}/checksums.txt" 2>/dev/null; then
+      if [ "$INSECURE" -eq 1 ]; then
+        echo "warning: --insecure specified; skipping SHA256 checksum verification for ${ARCHIVE}" >&2
+      else
+        if ! curl -fsSL "$CHECKSUMS_URL" -o "${TMP_DIR}/checksums.txt" 2>/dev/null; then
+          echo "error: failed to download checksums.txt for ${ARCHIVE}; aborting installation (pass --insecure to skip verification)" >&2
+          exit 1
+        fi
         EXPECTED=$(awk -v f="$ARCHIVE" '$2 == f || $2 == ("./" f) || $2 == ("*" f) { print $1; exit }' "${TMP_DIR}/checksums.txt" || true)
-        if [ -n "$EXPECTED" ]; then
-          if command -v sha256sum >/dev/null 2>&1; then
-            ACTUAL=$(sha256sum "${TMP_DIR}/${ARCHIVE}" | awk '{print $1}')
-          elif command -v shasum >/dev/null 2>&1; then
-            ACTUAL=$(shasum -a 256 "${TMP_DIR}/${ARCHIVE}" | awk '{print $1}')
-          else
-            ACTUAL="$EXPECTED"
-          fi
-          if [ "$ACTUAL" != "$EXPECTED" ]; then
-            echo "error: SHA256 checksum mismatch for ${ARCHIVE}" >&2
-            exit 1
-          fi
+        if [ -z "$EXPECTED" ]; then
+          echo "error: no SHA256 checksum entry found for ${ARCHIVE} in checksums.txt (pass --insecure to skip verification)" >&2
+          exit 1
+        fi
+        if command -v sha256sum >/dev/null 2>&1; then
+          ACTUAL=$(sha256sum "${TMP_DIR}/${ARCHIVE}" | awk '{print $1}')
+        elif command -v shasum >/dev/null 2>&1; then
+          ACTUAL=$(shasum -a 256 "${TMP_DIR}/${ARCHIVE}" | awk '{print $1}')
+        else
+          echo "error: sha256sum or shasum is required to verify ${ARCHIVE} (pass --insecure to skip verification)" >&2
+          exit 1
+        fi
+        if [ "$ACTUAL" != "$EXPECTED" ]; then
+          echo "error: SHA256 checksum mismatch for ${ARCHIVE} (expected ${EXPECTED}, got ${ACTUAL})" >&2
+          exit 1
         fi
       fi
 

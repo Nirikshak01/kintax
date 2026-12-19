@@ -19,7 +19,7 @@ import (
 	"github.com/Nirikshak01/kintax/internal/voice"
 )
 
-const version = "3.4.0"
+const version = "3.4.2"
 
 type silentExitError struct {
 	code int

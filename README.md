@@ -1,4 +1,4 @@
-# Kintax v3.4.0
+# Kintax v3.4.2
 
 **Deterministic OpenUI Lang motion graphics engine your AI agent can direct — live in the browser or zero-disk 1080p MP4 via MCP, powered by Monid (`asset://`).**
 
@@ -26,7 +26,7 @@ Both installers verify SHA256 `checksums.txt`, register `kintax mcp` with detect
 
 ---
 
-## Why Kintax v3.4.0?
+## Why Kintax v3.4.2?
 
 LLMs struggle with After Effects–style coordinate math (`x`, `y`, `width`, `height`) and brittle CSS keyframes. Kintax uses the official **`@openuidev/lang-core`** positional **OpenUI Lang** dialect (`.oui`) and compiles it into a **pure mathematical function of time `f(t)`**:
 

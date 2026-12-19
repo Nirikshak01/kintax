@@ -61,7 +61,11 @@ export function computeCommandPillFontCqmin(
 ): number {
   if (fit === "wrap") return 2.6;
   if (command.length > 75) {
-    return isPortrait ? 2.42 : 2.48;
+    // 2.41cqmin = 26.03px at 1080p (meets >= 26px floor while maximizing single-line fit)
+    return isPortrait ? 2.42 : 2.41;
+  }
+  if (command.length > 60) {
+    return isPortrait ? 2.46 : 2.46;
   }
   if (command.length > 48) {
     return isPortrait ? 2.48 : 2.54;
@@ -86,6 +90,11 @@ export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
   const isStacked = resolvedLayout === "stacked";
   const fitMode = node.fit ?? "shrink";
   const isLongShrink = fitMode === "shrink" && node.command.length > 55;
+  const keepSingleLine =
+    fitMode === "shrink" &&
+    !isStacked &&
+    node.command.length > 60 &&
+    node.command.length <= 95;
   const cmdFontCqmin = computeCommandPillFontCqmin(node.command, isPortrait, fitMode);
   const cmdFontSize = `clamp(var(--kx-floor-pill, 16px), ${cmdFontCqmin}cqmin, 32px)`;
 
@@ -166,7 +175,7 @@ export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
         color: fg,
         border: `1px solid ${border}`,
         boxShadow: "var(--kx-shadow-elevated)",
-        maxWidth: "min(88cqw, 100%)",
+        maxWidth: isLongShrink ? "min(94cqw, 100%)" : "min(88cqw, 100%)",
         width: "fit-content",
         boxSizing: "border-box",
         margin: "0 auto",
@@ -183,6 +192,7 @@ export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
       data-pill-theme={useDark ? "dark" : "light"}
       data-fit={fitMode}
       data-layout={resolvedLayout}
+      data-long-shrink={isLongShrink ? "true" : undefined}
       style={pillCss}
     >
       <div
@@ -226,9 +236,9 @@ export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
             fontWeight: 500,
             color: fg,
             textAlign: "left",
-            whiteSpace: "normal",
-            overflowWrap: "anywhere",
-            wordBreak: "break-word",
+            whiteSpace: keepSingleLine ? "nowrap" : "normal",
+            overflowWrap: keepSingleLine ? "normal" : "anywhere",
+            wordBreak: keepSingleLine ? "normal" : "break-word",
             minWidth: 0,
             flex: "1 1 auto",
             lineHeight: 1.32,
@@ -251,7 +261,9 @@ export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
           gap: "0.7cqmin",
           padding: isStacked
             ? "clamp(10px, 1.5cqmin, 18px) clamp(12px, 2cqmin, 24px)"
-            : "clamp(4px, 0.85cqmin, 12px) clamp(8px, 1.4cqmin, 18px)",
+            : isLongShrink
+              ? "clamp(4px, 0.75cqmin, 10px) clamp(8px, 1.15cqmin, 14px)"
+              : "clamp(4px, 0.85cqmin, 12px) clamp(8px, 1.4cqmin, 18px)",
           borderRadius: "1.05cqmin",
           backgroundColor: btnBg,
           border: `1px solid ${btnBorder}`,

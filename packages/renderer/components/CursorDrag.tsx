@@ -14,6 +14,7 @@ import {
   computeTargetAnchorPct,
   renderCursorGlyph,
   renderCursorNameTag,
+  shouldFlipCursorTagLeft,
   type StagePointPct,
 } from "./CursorClick";
 import { resolveTarget } from "./targets";
@@ -223,6 +224,7 @@ export const CursorDragView: React.FC<{ node: CursorDragNode }> = ({ node }) => 
     measuredTarget ?? undefined
   );
   const rippleColor = node.rippleColor ?? node.color ?? "var(--kx-accent)";
+  const flipTagLeft = shouldFlipCursorTagLeft(state.xPct, aspect);
 
   const wrapStyle: CSSProperties = {
     position: "absolute",
@@ -305,14 +307,15 @@ export const CursorDragView: React.FC<{ node: CursorDragNode }> = ({ node }) => 
         )}
 
         {renderCursorGlyph(node.style, node.color)}
-        {node.name && renderCursorNameTag(node.name, node.color, "2.5cqmin")}
+        {node.name && renderCursorNameTag(node.name, node.color, "2.5cqmin", flipTagLeft)}
 
         {state.grabbing && node.label && (
           <div
             data-cursor-label="true"
+            data-flipped={flipTagLeft ? "true" : undefined}
             style={{
               position: "absolute",
-              left: "2.1cqmin",
+              ...(flipTagLeft ? { right: "2.1cqmin" } : { left: "2.1cqmin" }),
               top: node.name ? "5.6cqmin" : "2.0cqmin",
               whiteSpace: "nowrap",
               padding: "0.45cqmin 1.1cqmin",
