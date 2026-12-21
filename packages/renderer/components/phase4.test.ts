@@ -99,8 +99,8 @@ test("Scene bgAsset, accent override, all 7 Pro effects, and 4 kinetic motion pr
   assert.ok(burstSamples.some((v) => v === 0));
 });
 
-test("All 22 transitions SSR-render mid-transition without errors", () => {
-  assert.equal(VALID_TRANSITIONS.length, 22);
+test("All transitions SSR-render mid-transition without errors", () => {
+  assert.ok(VALID_TRANSITIONS.length >= 22);
   for (const tr of VALID_TRANSITIONS) {
     const sampleT = tr === "cut" ? 2.0 : 1.8;
     const html = renderStage(

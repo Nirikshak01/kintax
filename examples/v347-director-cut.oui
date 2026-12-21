@@ -1,0 +1,114 @@
+// Kintax v3.4.7 — Flagship Director's Cut (Clean Linear Obsidian glass aesthetic · 5 scenes · 37s)
+
+spark = SparkleMorph("bottom-left", "center", { morphAt: 1.0, morphTarget: "pill", morphLabel: "Director Ready", color: "#FFFFFF", trailColor: "#3B82F6" })
+beam = HorizonBeam("horizontal", { colors: ["#3B82F6", "#93C5FD", "#60A5FA"], sweepSpeed: 0.85, bloom: 0.4 })
+heroBadge = Badge("KINTAX v3.4.7 · DIRECTOR CUT", "neutral", { enter: "blur-zoom-in", delay: 0.05 })
+promptHero = AIGlowPrompt("Direct a calm, modern 60fps launch reel", { typingStart: 0.18, cps: 24, glowColor: "#3B82F6", pills: ["Auto SFX", "Glass", "f(t)"] })
+neonTitle = KineticText("Pure Motion. Zero Noise.", "title", { enter: "mask-rise" })
+neonWrap = NeonBorderBox([neonTitle], { colors: ["#60A5FA", "#3B82F6", "#93C5FD", "#475569"], speed: 0.6, glowIntensity: 0.45, traceDuration: 0.65, radius: 22, morphId: "hero-card" })
+
+s1 = Scene(7.5, [
+  Camera("push-in", 0.24),
+  Backdrop("radial-spot", { vignette: true }),
+  spark,
+  CenterStack([heroBadge, neonWrap, promptHero, beam], { gap: "md" })
+], { effects: ["lens-vignette-breathe"], effectRamp: "in", autoSfx: true })
+
+checks = ChecklistCard([
+  { label: "Pure f(t) determinism", checkAt: 0.5 },
+  { label: "73 clean studio components", checkAt: 1.2 },
+  { label: "Subtle auto-foley SFX", checkAt: 1.9 }
+], { title: "Release Gate", theme: "dark" })
+actionBar = ContextActionBar([
+  { id: "edit", icon: "Pencil", label: "Edit", accent: "#60A5FA" },
+  { id: "preview", icon: "Play", label: "Preview", accent: "#3B82F6" },
+  { id: "ship", icon: "CheckSquare", label: "Complete", accent: "#3B82F6" }
+], { hoverId: "ship", hoverAt: 1.4, clickAt: 2.2 })
+cta = CTABanner("Kintax Pro Studio", "Deterministic 60fps glass motion", {
+  icon: "Sparkles",
+  gradient: "linear-gradient(135deg, #2563EB 0%, #3B82F6 55%, #60A5FA 100%)",
+  shimmerSpeed: 0.85,
+  sparkleCount: 4,
+  morphId: "hero-card"
+})
+
+s2 = Scene(7.5, [
+  Backdrop("dot-grid", { vignette: true }),
+  Split(
+    [checks],
+    [CenterStack([actionBar, cta], { gap: "md" })],
+    { ratio: "50-50", direction: "auto", gap: "lg" }
+  )
+], { transition: "shared-morph", transitionDuration: 0.44, effects: ["liquid-glass"], autoSfx: true })
+
+cyl = CylinderCarousel([
+  { title: "Camera v2", subtitle: "Follow & focus", color: "#111827", label: "01" },
+  { title: "Shared Morph", subtitle: "Continuous UI", color: "#2563EB", label: "02" },
+  { title: "Glass Optics", subtitle: "Subtle depth", color: "#1E293B", label: "03" },
+  { title: "Auto Foley", subtitle: "Synced cues", color: "#334155", label: "04" }
+], { radius: 225, tiltX: -5, rpm: 7, perspective: 1100, specularLight: true })
+insp = InspectorPanel("Scene FX", [
+  { label: "Optics", controls: [
+    { type: "slider", label: "Frost", value: 14, animateTo: 24, at: 0.65, min: 0, max: 40, unit: "px" },
+    { type: "toggle", label: "Glass Rim", value: false, animateTo: true, at: 1.4 }
+  ] }
+], { theme: "dark" })
+cur = CursorClick("insp", 2.2, "Applied", { from: "bottom-right", name: "Arjun", color: "#3B82F6" })
+
+s3 = Scene(8.0, [
+  Camera("static", 0.2, { follow: "cursor", followZoom: 1.1, deadZone: 0.08, damping: 0.28, spotlight: true, spotlightDim: 0.3 }),
+  Backdrop("radial-spot", { vignette: true }),
+  Split([cyl], [insp], { ratio: "60-40", direction: "auto", gap: "lg" }),
+  cur
+], { transition: "swiss-grid-wipe", transitionDuration: 0.44, effects: ["lens-vignette-breathe"] })
+
+orbit = OrbitCarousel([
+  { title: "TYPE", color: "#111827", label: "01" },
+  { title: "FLOW", color: "#2563EB", label: "02" },
+  { title: "GRID", color: "#F1F5F9", label: "03" },
+  { title: "SYNC", color: "#1E293B", label: "04" },
+  { title: "CUT", color: "#334155", label: "05" }
+], { centerTitle: "Push", rpm: 8, focalAngle: 0, minScale: 0.28, maxScale: 1.18 })
+vtype = VariableType("PRECISION", { mode: "char", weightFrom: 400, weightTo: 800, widthFrom: 90, widthTo: 110 })
+trail = MotionTrailShape("pill", "orbit", { color: "#3B82F6", count: 3, blurLength: 6 })
+swiss = SwissGridFrame([vtype, trail], { columns: 2, hairlineOpacity: 0.2, indexLabels: true, cornerMeta: ["INDEX 04", "SWISS", "v3.4.7", "KINTAX"] })
+
+s4 = Scene(8.0, [
+  Backdrop("swiss-grid", { vignette: true }),
+  Split([orbit], [swiss], { ratio: "60-40", direction: "auto", gap: "lg" })
+], { transition: "morph-blur", transitionDuration: 0.44, effects: ["film-halation"] })
+
+loaderA = MicroLoader("ring-arc", { size: 42, color: "#E2E8F0", speed: 1.0 })
+loaderB = MicroLoader("radar-ping", { size: 42, color: "#3B82F6", speed: 0.9 })
+loaderC = MicroLoader("check-draw", { size: 42, color: "#60A5FA", speed: 0.9 })
+loaderBar = BentoGrid([loaderA, loaderB, loaderC], 3, { gap: "md", stagger: 0.08, surface: "glass" })
+lower = LowerThird("Kintax Engine", "v3.4.7 Director Cut", { style: "glass", accentColor: "#3B82F6" })
+captions = WordHighlightCaptions([
+  { text: "Every", start: 0.2, end: 0.7 },
+  { text: "single", start: 0.7, end: 1.2 },
+  { text: "frame", start: 1.2, end: 1.8, emphasis: true },
+  { text: "locked.", start: 1.8, end: 2.6, emphasis: true }
+], "clean-pill", { maxWordsPerLine: 4, position: "bottom" })
+ribbon = ProgressRibbon({ position: "bottom", thickness: 4, showTimestamp: true, chapters: [
+  { label: "Intro", start: 0, end: 7.5 },
+  { label: "UI", start: 7.5, end: 14.6 },
+  { label: "3D", start: 14.6, end: 22.2 },
+  { label: "Orbit", start: 22.2, end: 29.8 },
+  { label: "Finale", start: 29.8, end: 37.0 }
+] })
+
+s5 = Scene(7.6, [
+  Backdrop("radial-spot", { vignette: true }),
+  CenterStack([loaderBar, lower], { gap: "lg" }),
+  captions,
+  ribbon
+], { transition: "card-push", transitionDuration: 0.44, effects: ["lens-vignette-breathe"] })
+
+root = Video("16:9", "linear-obsidian", [s1, s2, s3, s4, s5], {
+  fps: 60,
+  title: "Kintax v3.4.7 Director Cut",
+  bgm: "3_am_west_end",
+  bgmVolume: 0.24,
+  autoSfx: true,
+  autoSfxIntensity: 0.55
+})

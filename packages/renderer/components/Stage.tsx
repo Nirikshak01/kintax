@@ -2,6 +2,8 @@ import React, { useLayoutEffect, useRef, useState } from "react";
 import type { CompiledScene, TransitionType } from "../../lang/types";
 import { clamp, getVelocityBlur } from "../core/physics";
 import { getAspectClassName, useClock } from "../core/clock";
+import { findSharedMorphIds } from "../core/morph";
+import { TargetBoundsRegistryProvider } from "./context";
 import { SceneView, type SceneRole } from "./Scene";
 import { SubtitleTrackView } from "./SubtitleTrack";
 import {
@@ -223,6 +225,10 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
   const scenes = timeline?.scenes ?? [];
   const postFx = timeline?.postFx;
   const activeEntries = resolveActiveScenes(scenes, t);
+  const sharedMorphIds =
+    activeEntries.length === 2
+      ? findSharedMorphIds(activeEntries[0].scene, activeEntries[1].scene)
+      : [];
   const hasGlobalSubtitles = Boolean(
     timeline?.subtitles && timeline.subtitles.cues.length > 0
   );
@@ -296,6 +302,7 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
   const hasLetterbox = postFx?.letterbox === true;
 
   return (
+    <TargetBoundsRegistryProvider>
     <div
       ref={stageRef}
       data-kintax-stage=""
@@ -303,6 +310,7 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
       data-aspect={aspect}
       data-letterbox={hasLetterbox ? "true" : "false"}
       data-has-captions={hasGlobalSubtitles ? "true" : "false"}
+      data-shared-morph={sharedMorphIds.length > 0 ? "true" : undefined}
       data-annotate={annotate ? "true" : undefined}
       className={`kintax-stage ${getAspectClassName(aspect)} ${className}`.trim()}
       style={themeTokens.cssVars}
@@ -402,6 +410,7 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
               hasGlobalSubtitles={hasGlobalSubtitles}
               hasLetterbox={hasLetterbox}
               zIndex={entry.zIndex}
+              sharedMorphIds={sharedMorphIds}
             />
           ))
         )}
@@ -481,5 +490,6 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
         />
       )}
     </div>
+    </TargetBoundsRegistryProvider>
   );
 };

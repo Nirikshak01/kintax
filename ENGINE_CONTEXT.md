@@ -1,4 +1,4 @@
-# Kintax v3.4.2 — Ground-Truth Engine Context (`ENGINE_CONTEXT.md`)
+# Kintax v3.4.7 — Ground-Truth Engine Context (`ENGINE_CONTEXT.md`)
 
 Authoritative technical blueprint derived directly from the repository source files for Go CLI + MCP Server integration (`kintax mcp`, `kintax render`, `kintax inspect`) and `go:embed` bundling.
 
@@ -116,7 +116,7 @@ Authoritative technical blueprint derived directly from the repository source fi
 
 ---
 
-## 3. OpenUI Lang v3.4.2 Specification (Exact Truth)
+## 3. OpenUI Lang v3.4.7 Specification (Exact Truth)
 
 ### Grammar & Streaming Rules (`packages/lang/parser.ts` & `compiler.ts`)
 - **Statements:** Declarations `ident = Expr(...)` and expressions. Root composition defines `root = Video(..., scenes=[s1, s2, ...])`.
@@ -128,9 +128,9 @@ Authoritative technical blueprint derived directly from the repository source fi
 ### Enum Values (`packages/lang/types.ts`)
 - **`AspectRatio` (`VALID_ASPECT_RATIOS`, 3):** `"16:9" | "9:16" | "1:1"`
 - **`ThemeName` (`VALID_THEMES`, 14):** `"editorial-light" | "nothing-mono" | "midnight-saas" | "poster-pop" | "katana-crimson" | "apple-keynote" | "cyber-terminal" | "linear-obsidian" | "swiss-minimal" | "editorial-serif" | "bold-ad-pop" | "luxury-gold" | "blueprint-tech" | "retro-synth"`
-- **`TransitionType` (`VALID_TRANSITIONS`, 22):** `"cut" | "fade" | "wipe-up" | "wipe-left" | "iris" | "blinds" | "zoom-punch" | "morph-blur" | "whip-left" | "whip-right" | "whip-up" | "whip-down" | "flash-slam" | "split-curtain" | "shutter-slice" | "zoom-punch-in" | "zoom-punch-out" | "crash-zoom-blur" | "diagonal-slash" | "rgb-glitch-cut" | "page-flip-3d" | "card-push"`
-- **`EnterAnim` (`VALID_ENTER_ANIMS`, 18):** `"none" | "spring-up" | "spring-scale" | "fade-blur" | "mask-rise" | "slide-left" | "slide-right" | "pop-tilt" | "typewriter" | "scramble" | "stretch-x" | "slam-blur" | "flip-3d" | "glitch-cut" | "word-stagger-pop" | "letter-stretch" | "ink-wipe" | "bounce-snap"`
-- **`SceneEffect` (`VALID_SCENE_EFFECTS`, 7):** `"halftone-dots" | "duotone-grade" | "rgb-glitch-burst" | "laser-sweep" | "depth-of-field-blur" | "diagonal-wipe-mask" | "circle-iris-mask"`
+- **`TransitionType` (`VALID_TRANSITIONS`, 32):** Base 22 + `shared-morph`, `swiss-grid-wipe`, `liquid-blob-wipe`, `clock-wipe`, `cube-spin-3d`, `film-burn`, `portal-zoom`, `tile-flip`, `accordion-fold`, `glitch-slices`
+- **`EnterAnim` (`VALID_ENTER_ANIMS`, 28):** Base 18 + `glow-type`, `neon-trace`, `spring-drop`, `elastic-pop`, `blur-zoom-in`, `split-line-rise`, `mask-circle-open`, `card-deal`, `ripple-in`, `kinetic-skew`
+- **`SceneEffect` (`VALID_SCENE_EFFECTS`, 23):** Base 11 + `neon-bloom`, `directional-motion-blur`, `liquid-glass`, `anamorphic-flare`, `film-halation`, `film-gate-weave`, `dither-bitmap`, `prism-refract`, `grid-stagger-mask`, `split-tone-grade`, `lens-vignette-breathe`, `radial-zoom-blur`
 - **`BackdropVariant` (19):** `"solid" | "grid" | "swiss-grid" | "dots" | "dot-grid" | "gradient" | "halftone" | "noise" | "paper-grain" | "aurora" | "mesh-glow" | "radial-spot" | "scanlines" | "paper" | "image" | "perspective-grid" | "bokeh-particles" | "spotlight-sweep" | "flash-strobe"`
 - **`SemanticPoint` (`VALID_SEMANTIC_POINTS`, 9):** `"top-left" | "top-center" | "top-right" | "center-left" | "center" | "center-right" | "bottom-left" | "bottom-center" | "bottom-right"`
 - **`SpacingToken`:** `"none" | "xs" | "sm" | "md" | "lg" | "xl"`
@@ -142,10 +142,14 @@ Authoritative technical blueprint derived directly from the repository source fi
 - `NodeFlow`: `:node-0..node-N` (up to 5)
 - `BentoGrid`: `:card-0..card-N`
 
-### Complete 41-Component Summary (`SUPPORTED_COMPONENTS`)
-- **Core & PostFX (8):** `Video`, `Scene`, `Camera`, `Backdrop`, `MediaBg`, `GlowOrb`, `AudioCue`, `SubtitleTrack`
+### Complete 73-Component Summary (`SUPPORTED_COMPONENTS`)
+- **Core & PostFX (8):** `Video` (`autoSfx`, `autoSfxIntensity`), `Scene` (`autoSfx`, `autoSfxIntensity`), `Camera` (`keyframes`, `follow`, `deadZone`, `damping`, `spotlight`), `Backdrop`, `MediaBg`, `GlowOrb`, `AudioCue`, `SubtitleTrack`
 - **Layouts & Precision (11):** `CenterStack`, `Split`, `BentoGrid`, `PosterGrid`, `CompareSplit`, `Overlay`, `Pin`, `SafeZone`, `DeviceFrame`, `SketchAnnotate`, `SelectionBox` (`resize`, `hideChromeAt`)
-- **Typography, Media & Motion Modules (22):** `KineticText`, `RichText`, `DepthStack`, `Badge`, `Icon`, `LogoRow`, `CommandPill` (`layout`), `PromptBox`, `Callout`, `Ticker`, `MediaCutout`, `VideoClip`, `MetricCounter`, `Chart`, `CodeBlock`, `CursorClick` (`name`, `color`), `CursorDrag`, `NodeFlow`, `TimelineUI`, `VectorStage`, `AudioWave`, `ChatBubble`
+- **Typography, Media & Motion Modules (22):** `KineticText`, `RichText`, `DepthStack`, `Badge`, `Icon`, `LogoRow`, `CommandPill` (`layout`), `PromptBox`, `Callout`, `Ticker`, `MediaCutout`, `VideoClip` (v2: `speedRamp`, `freezeAt`, `crop`, `maskShape`, `pip`, `volume`), `MetricCounter`, `Chart`, `CodeBlock`, `CursorClick` (`name`, `color`), `CursorDrag`, `NodeFlow`, `TimelineUI`, `VectorStage`, `AudioWave`, `ChatBubble`
+- **v3.4.7 Batch A — Neon/AI/SaaS UI (8):** `NeonBorderBox`, `AIGlowPrompt`, `SparkleMorph`, `HorizonBeam`, `ChecklistCard`, `ContextActionBar`, `CTABanner`, `GlassCard`
+- **v3.4.7 Batch B — 3D Spatial & Carousels (6):** `OrbitCarousel`, `CylinderCarousel`, `InspectorPanel`, `CardFan3D`, `ParallaxLayer`, `TiltStage3D`
+- **v3.4.7 Batch C — Kinetic Type & Swiss Editorial (8):** `VariableType`, `EchoTypeStack`, `WaveText`, `MaskRevealText`, `MotionTrailShape`, `SwissGridFrame`, `KineticCounter`, `StaggeredGridMask`
+- **v3.4.7 Batch D — Pro Video Editor, YT, Ads & Micro-Icons (10):** `MicroLoader` (30+ variants), `LowerThird`, `ChapterCard`, `HookBanner`, `WordHighlightCaptions`, `ProgressRibbon`, `PiPFrame`, `SplitScreenClip`, `SocialProofCard`, `WatermarkBadge`
 
 ---
 

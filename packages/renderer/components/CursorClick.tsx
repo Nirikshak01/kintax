@@ -8,7 +8,7 @@ import {
   easeOutExpo,
   lerp,
 } from "../core/physics";
-import { useSceneTime } from "./context";
+import { useSceneTime, useTargetBoundsRegistry } from "./context";
 import { resolveTarget } from "./targets";
 
 export const SEMANTIC_POINT_COORDS: Record<SemanticPoint, { x: number; y: number }> = {
@@ -332,6 +332,7 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
   node,
 }) => {
   const { localT, parentDelay, sceneId, aspect } = useSceneTime();
+  const boundsRegistry = useTargetBoundsRegistry();
   const rootRef = useRef<HTMLDivElement>(null);
   const [measuredEnd, setMeasuredEnd] = useState<StagePointPct | null>(null);
   const [targetHandlesLabel, setTargetHandlesLabel] = useState(false);
@@ -419,6 +420,24 @@ export const CursorClickView: React.FC<{ node: CursorClickNode }> = ({
     parentDelay,
     node.target ? (measuredEnd ?? undefined) : undefined
   );
+
+  useLayoutEffect(() => {
+    if (state.visible) {
+      boundsRegistry.registerBounds(node.id, {
+        cx: state.xPct,
+        cy: state.yPct,
+        w: 8,
+        h: 8,
+      });
+      boundsRegistry.registerBounds("cursor", {
+        cx: state.xPct,
+        cy: state.yPct,
+        w: 10,
+        h: 10,
+      });
+    }
+  }, [boundsRegistry, node.id, state.visible, state.xPct, state.yPct]);
+
   const rippleColor = node.rippleColor ?? node.color ?? "var(--kx-accent)";
   const flipTagLeft = shouldFlipCursorTagLeft(state.xPct, aspect);
 

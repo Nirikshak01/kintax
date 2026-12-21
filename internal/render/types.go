@@ -33,6 +33,9 @@ type VideoClipRef struct {
 	ID        string  `json:"id"`
 	Src       string  `json:"src"`
 	TrimStart float64 `json:"trimStart"`
+	TrimEnd   float64 `json:"trimEnd,omitempty"`
+	Speed     float64 `json:"speed,omitempty"`
+	Volume    float64 `json:"volume,omitempty"`
 	Muted     bool    `json:"muted"`
 	Fit       string  `json:"fit"`
 	Blur      float64 `json:"blur"`

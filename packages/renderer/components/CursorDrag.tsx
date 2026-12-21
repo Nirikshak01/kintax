@@ -8,7 +8,7 @@ import {
   easeOutExpo,
   lerp,
 } from "../core/physics";
-import { useSceneTime } from "./context";
+import { useSceneTime, useTargetBoundsRegistry } from "./context";
 import {
   SEMANTIC_POINT_COORDS,
   computeTargetAnchorPct,
@@ -165,6 +165,7 @@ export function computeCursorDragState(
 
 export const CursorDragView: React.FC<{ node: CursorDragNode }> = ({ node }) => {
   const { localT, parentDelay, sceneId, aspect } = useSceneTime();
+  const boundsRegistry = useTargetBoundsRegistry();
   const rootRef = useRef<HTMLDivElement>(null);
   const [measuredTarget, setMeasuredTarget] = useState<StagePointPct | null>(null);
 
@@ -223,6 +224,24 @@ export const CursorDragView: React.FC<{ node: CursorDragNode }> = ({ node }) => 
     parentDelay,
     measuredTarget ?? undefined
   );
+
+  useLayoutEffect(() => {
+    if (state.visible) {
+      boundsRegistry.registerBounds(node.id, {
+        cx: state.xPct,
+        cy: state.yPct,
+        w: 8,
+        h: 8,
+      });
+      boundsRegistry.registerBounds("cursor", {
+        cx: state.xPct,
+        cy: state.yPct,
+        w: 10,
+        h: 10,
+      });
+    }
+  }, [boundsRegistry, node.id, state.visible, state.xPct, state.yPct]);
+
   const rippleColor = node.rippleColor ?? node.color ?? "var(--kx-accent)";
   const flipTagLeft = shouldFlipCursorTagLeft(state.xPct, aspect);
 

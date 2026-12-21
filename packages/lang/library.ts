@@ -170,10 +170,36 @@ const baseAnimOptFields = {
   exit: ExitAnimSchema.optional(),
   exitDuration: z.number().optional(),
   idle: IdleAnimSchema.optional(),
+  morphId: z.string().optional(),
   sfx: z.string().optional(),
   sfxVolume: z.number().optional(),
   sfxAt: z.number().optional(),
 };
+
+export const CameraKeyframeSchema = z.object({
+  at: z.number(),
+  x: z.number().optional(),
+  y: z.number().optional(),
+  zoom: z.number().optional(),
+  rotate: z.number().optional(),
+  blur: z.number().optional(),
+  ease: z.enum(["linear", "ease-in-out", "spring", "cubic"]).optional(),
+});
+tagSchemaId(CameraKeyframeSchema, "CameraKeyframe");
+
+export const VideoSpeedRampStopSchema = z.object({
+  at: z.number(),
+  speed: z.number(),
+});
+tagSchemaId(VideoSpeedRampStopSchema, "VideoSpeedRampStop");
+
+export const VideoClipCropSchema = z.object({
+  x: z.number(),
+  y: z.number(),
+  w: z.number(),
+  h: z.number(),
+});
+tagSchemaId(VideoClipCropSchema, "VideoClipCrop");
 
 /* ============================================================================
  * 1. Leaf Components (Defined First)
@@ -215,6 +241,11 @@ export const CameraDef = defineComponent({
         followFrom: z.number().optional(),
         followDuration: z.number().optional(),
         followEasing: z.enum(["linear", "ease-in-out", "spring", "cubic"]).optional(),
+        keyframes: z.array(CameraKeyframeSchema).optional(),
+        deadZone: z.number().optional(),
+        damping: z.number().optional(),
+        spotlight: z.boolean().optional(),
+        spotlightDim: z.number().optional(),
       })
       .optional(),
   }),
@@ -388,6 +419,20 @@ export const VideoClipDef = defineComponent({
     opts: z
       .object({
         trimStart: z.number().optional(),
+        trimEnd: z.number().optional(),
+        speed: z.number().optional(),
+        speedRamp: z.array(VideoSpeedRampStopSchema).optional(),
+        freezeAt: z.number().optional(),
+        freezeDuration: z.number().optional(),
+        crop: VideoClipCropSchema.optional(),
+        maskShape: z
+          .enum(["none", "rounded", "circle", "squircle", "phone", "browser"])
+          .optional(),
+        pip: z
+          .enum(["none", "top-left", "top-right", "bottom-left", "bottom-right"])
+          .optional(),
+        pipScale: z.number().optional(),
+        volume: z.number().optional(),
         fit: z.enum(["cover", "contain"]).optional(),
         muted: z.boolean().optional(),
         blur: z.number().optional(),
@@ -831,6 +876,38 @@ export const ContentChildSchema: z.ZodTypeAny = z.lazy(() =>
     DepthStackDef.ref,
     CalloutDef.ref,
     AudioCueDef.ref,
+    NeonBorderBoxDef.ref,
+    AIGlowPromptDef.ref,
+    SparkleMorphDef.ref,
+    HorizonBeamDef.ref,
+    ChecklistCardDef.ref,
+    ContextActionBarDef.ref,
+    CTABannerDef.ref,
+    GlassCardDef.ref,
+    OrbitCarouselDef.ref,
+    CylinderCarouselDef.ref,
+    InspectorPanelDef.ref,
+    CardFan3DDef.ref,
+    ParallaxLayerDef.ref,
+    TiltStage3DDef.ref,
+    VariableTypeDef.ref,
+    EchoTypeStackDef.ref,
+    WaveTextDef.ref,
+    MaskRevealTextDef.ref,
+    MotionTrailShapeDef.ref,
+    SwissGridFrameDef.ref,
+    KineticCounterDef.ref,
+    StaggeredGridMaskDef.ref,
+    MicroLoaderDef.ref,
+    LowerThirdDef.ref,
+    ChapterCardDef.ref,
+    HookBannerDef.ref,
+    WordHighlightCaptionsDef.ref,
+    ProgressRibbonDef.ref,
+    PiPFrameDef.ref,
+    SplitScreenClipDef.ref,
+    SocialProofCardDef.ref,
+    WatermarkBadgeDef.ref,
   ])
 );
 tagSchemaId(ContentChildSchema, "ContentNode");
@@ -1082,6 +1159,705 @@ export const SafeZoneDef = defineComponent({
   component: () => null,
 });
 
+/* --- v3.4.7 Phase 2A — Batch A (Neon / AI / SaaS UI) --- */
+
+export const NeonBorderBoxDef = defineComponent({
+  name: "NeonBorderBox",
+  description: "Multi-stop traveling neon conic perimeter glow container with SVG draw-on trace.",
+  props: z.object({
+    children: z.array(ContentChildSchema),
+    opts: z
+      .object({
+        colors: z.array(z.string()).optional(),
+        speed: z.number().optional(),
+        glowIntensity: z.number().optional(),
+        traceDuration: z.number().optional(),
+        radius: z.number().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const AIGlowPromptDef = defineComponent({
+  name: "AIGlowPrompt",
+  description: "AI chat prompt box with glowing gradient rim, character typing, and toolbar pills.",
+  props: z.object({
+    prompt: z.string(),
+    opts: z
+      .object({
+        typingStart: z.number().optional(),
+        cps: z.number().optional(),
+        glowColor: z.string().optional(),
+        showToolbar: z.boolean().optional(),
+        pills: z.array(z.string()).optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const SparkleMorphDef = defineComponent({
+  name: "SparkleMorph",
+  description: "4-point star traveling along a quadratic arc with trail particles that morphs into a pill or cursor.",
+  props: z.object({
+    from: SemanticPointSchema.optional(),
+    to: SemanticPointSchema.optional(),
+    opts: z
+      .object({
+        morphAt: z.number().optional(),
+        morphTarget: z.enum(["pill", "cursor"]).optional(),
+        morphLabel: z.string().optional(),
+        color: z.string().optional(),
+        trailColor: z.string().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const HorizonBeamDef = defineComponent({
+  name: "HorizonBeam",
+  description: "Horizontal or vertical luminous horizon laser beam with sweeping chromatic bloom.",
+  props: z.object({
+    orientation: z.enum(["horizontal", "vertical"]).optional(),
+    opts: z
+      .object({
+        colors: z.array(z.string()).optional(),
+        sweepSpeed: z.number().optional(),
+        bloom: z.number().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const ChecklistItemSchema = z.object({
+  label: z.string(),
+  checkAt: z.number().optional(),
+  strikeAt: z.number().optional(),
+});
+
+export const ChecklistCardDef = defineComponent({
+  name: "ChecklistCard",
+  description: "Interactive-style task checklist card with animated checkmarks and strikethroughs.",
+  props: z.object({
+    items: z.array(z.union([z.string(), ChecklistItemSchema])),
+    opts: z
+      .object({
+        title: z.string().optional(),
+        theme: z.enum(["dark", "light", "auto"]).optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const ContextActionItemSchema = z.object({
+  id: z.string().optional(),
+  icon: z.string().optional(),
+  label: z.string(),
+  accent: z.string().optional(),
+});
+
+export const ContextActionBarDef = defineComponent({
+  name: "ContextActionBar",
+  description: "Floating glass action dock with deterministic hover lift and click press physics.",
+  props: z.object({
+    actions: z.array(z.union([z.string(), ContextActionItemSchema])),
+    opts: z
+      .object({
+        hoverId: z.string().optional(),
+        hoverAt: z.number().optional(),
+        clickAt: z.number().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const CTABannerDef = defineComponent({
+  name: "CTABanner",
+  description: "3D flip-in pill CTA banner with sweeping diagonal shimmer and deterministic sparkles.",
+  props: z.object({
+    title: z.string(),
+    subtitle: z.string().optional(),
+    opts: z
+      .object({
+        icon: z.string().optional(),
+        gradient: z.string().optional(),
+        shimmerSpeed: z.number().optional(),
+        sparkleCount: z.number().optional(),
+        flipInAt: z.number().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const GlassCardDef = defineComponent({
+  name: "GlassCard",
+  description: "Frosted glass container with rotating specular rim gradient and subtle grain.",
+  props: z.object({
+    children: z.array(ContentChildSchema),
+    opts: z
+      .object({
+        blur: z.number().optional(),
+        specularAngle: z.number().optional(),
+        tint: z.string().optional(),
+        borderOpacity: z.number().optional(),
+        noiseOpacity: z.number().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+/* --- v3.4.7 Phase 2A — Batch B (3D Spatial & Carousels) --- */
+
+export const OrbitCarouselItemSchema = z.object({
+  title: z.string().optional(),
+  image: z.string().optional(),
+  src: z.string().optional(),
+  color: z.string().optional(),
+  label: z.string().optional(),
+});
+
+export const OrbitCarouselDef = defineComponent({
+  name: "OrbitCarousel",
+  description: "Circular orbital ring of cards around a center title with dramatic focal scaling and z-order.",
+  props: z.object({
+    items: z.array(z.union([z.string(), OrbitCarouselItemSchema])),
+    opts: z
+      .object({
+        centerTitle: z.string().optional(),
+        rpm: z.number().optional(),
+        focalAngle: z.number().optional(),
+        minScale: z.number().optional(),
+        maxScale: z.number().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const CylinderCarouselItemSchema = z.object({
+  title: z.string().optional(),
+  subtitle: z.string().optional(),
+  image: z.string().optional(),
+  src: z.string().optional(),
+  color: z.string().optional(),
+  label: z.string().optional(),
+});
+
+export const CylinderCarouselDef = defineComponent({
+  name: "CylinderCarousel",
+  description: "True CSS 3D cylindrical rotating card drum with depth shading and specular light.",
+  props: z.object({
+    items: z.array(z.union([z.string(), CylinderCarouselItemSchema])),
+    opts: z
+      .object({
+        radius: z.number().optional(),
+        tiltX: z.number().optional(),
+        rpm: z.number().optional(),
+        perspective: z.number().optional(),
+        specularLight: z.boolean().optional(),
+        showBackface: z.boolean().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const InspectorControlSchema = z.object({
+  type: z.enum(["slider", "toggle", "select", "color", "number"]),
+  label: z.string(),
+  value: z.union([z.string(), z.number(), z.boolean()]),
+  animateTo: z.union([z.string(), z.number(), z.boolean()]).optional(),
+  at: z.number().optional(),
+  min: z.number().optional(),
+  max: z.number().optional(),
+  unit: z.string().optional(),
+});
+
+export const InspectorSectionSchema = z.object({
+  label: z.string(),
+  controls: z.array(InspectorControlSchema),
+});
+
+export const InspectorPanelDef = defineComponent({
+  name: "InspectorPanel",
+  description: "Pro design/video editor inspector sidebar with animated sliders, toggles, selects, colors, and numbers.",
+  props: z.object({
+    title: z.string(),
+    sections: z.array(InspectorSectionSchema),
+    opts: z
+      .object({
+        theme: z.enum(["dark", "light", "auto"]).optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const CardFanItemSchema = z.object({
+  title: z.string(),
+  subtitle: z.string().optional(),
+  color: z.string().optional(),
+  image: z.string().optional(),
+  src: z.string().optional(),
+  label: z.string().optional(),
+});
+
+export const CardFan3DDef = defineComponent({
+  name: "CardFan3D",
+  description: "Perspective fanned 3D card deck with smooth deterministic switching.",
+  props: z.object({
+    cards: z.array(z.union([z.string(), CardFanItemSchema])),
+    opts: z
+      .object({
+        spreadDeg: z.number().optional(),
+        activeIndex: z.number().optional(),
+        switchAt: z.array(z.number()).optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const ParallaxLayerDef = defineComponent({
+  name: "ParallaxLayer",
+  description: "Depth-linked container shifting children smoothly across f(t) proportional to depth (-1..1).",
+  props: z.object({
+    children: z.array(ContentChildSchema),
+    depth: z.number().optional(),
+    opts: z
+      .object({
+        strength: z.number().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const TiltStage3DDef = defineComponent({
+  name: "TiltStage3D",
+  description: "Isometric/3D perspective stage container with optional animated tilt and floor shadow.",
+  props: z.object({
+    children: z.array(ContentChildSchema),
+    opts: z
+      .object({
+        rotateX: z.number().optional(),
+        rotateY: z.number().optional(),
+        rotateZ: z.number().optional(),
+        perspective: z.number().optional(),
+        animateTilt: z.boolean().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+/* --- v3.4.7 Phase 2B — Batch C (Kinetic Typography & Swiss Editorial) --- */
+
+export const VariableTypeDef = defineComponent({
+  name: "VariableType",
+  description: "Variable-font kinetic typography oscillating weight, width, and slant across chars/words/lines.",
+  props: z.object({
+    text: z.string(),
+    opts: z
+      .object({
+        weightFrom: z.number().optional(),
+        weightTo: z.number().optional(),
+        widthFrom: z.number().optional(),
+        widthTo: z.number().optional(),
+        slantFrom: z.number().optional(),
+        slantTo: z.number().optional(),
+        waveDelay: z.number().optional(),
+        mode: z.enum(["char", "word", "line"]).optional(),
+        color: z.string().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const EchoTypeStackDef = defineComponent({
+  name: "EchoTypeStack",
+  description: "Stacked typographic echo/clone poster effect with optional alternating stroke outlines.",
+  props: z.object({
+    text: z.string(),
+    opts: z
+      .object({
+        copies: z.number().optional(),
+        offsetY: z.number().optional(),
+        gradientColors: z.array(z.string()).optional(),
+        stagger: z.number().optional(),
+        outlineAlternating: z.boolean().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const WaveTextDef = defineComponent({
+  name: "WaveText",
+  description: "SVG textPath animated curved sine-wave typography.",
+  props: z.object({
+    text: z.string(),
+    opts: z
+      .object({
+        amplitude: z.number().optional(),
+        frequency: z.number().optional(),
+        speed: z.number().optional(),
+        fontSize: z.number().optional(),
+        color: z.string().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const MaskRevealTextDef = defineComponent({
+  name: "MaskRevealText",
+  description: "Precision editorial reveal supporting line-up, box-wipe, split-center, and curtain masks.",
+  props: z.object({
+    text: z.string(),
+    maskStyle: z.enum(["line-up", "box-wipe", "split-center", "curtain"]).optional(),
+    opts: z
+      .object({
+        lineStagger: z.number().optional(),
+        highlightWord: z.string().optional(),
+        color: z.string().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const MotionTrailShapeDef = defineComponent({
+  name: "MotionTrailShape",
+  description: "Geometric pill/circle/capsule shapes traveling along arc/orbit/wave/bounce paths with blurred comet trails.",
+  props: z.object({
+    shape: z.enum(["pill", "circle", "capsule"]).optional(),
+    path: z.enum(["arc", "orbit", "wave", "bounce"]).optional(),
+    opts: z
+      .object({
+        color: z.string().optional(),
+        count: z.number().optional(),
+        blurLength: z.number().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const SwissGridFrameDef = defineComponent({
+  name: "SwissGridFrame",
+  description: "Numbered modernist Swiss editorial hairline grid layout container with corner metadata.",
+  props: z.object({
+    children: z.array(ContentChildSchema),
+    opts: z
+      .object({
+        columns: z.number().optional(),
+        rows: z.number().optional(),
+        hairlineOpacity: z.number().optional(),
+        indexLabels: z.boolean().optional(),
+        cornerMeta: z.array(z.string()).optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const KineticCounterDef = defineComponent({
+  name: "KineticCounter",
+  description: "Odometer / slot-machine vertical digit-roll counter with clip mask.",
+  props: z.object({
+    to: z.number(),
+    opts: z
+      .object({
+        from: z.number().optional(),
+        prefix: z.string().optional(),
+        suffix: z.string().optional(),
+        decimals: z.number().optional(),
+        rollDuration: z.number().optional(),
+        staggerDigits: z.number().optional(),
+        color: z.string().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const StaggeredGridMaskDef = defineComponent({
+  name: "StaggeredGridMask",
+  description: "Child wrapper revealed through an NxM deterministic tile matrix (diagonal, random-det, spiral, rows).",
+  props: z.object({
+    children: z.array(ContentChildSchema),
+    opts: z
+      .object({
+        cols: z.number().optional(),
+        rows: z.number().optional(),
+        pattern: z.enum(["diagonal", "random-det", "spiral", "rows"]).optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+/* --- v3.4.7 Phase 2B — Batch D (Pro Video Editor, YouTube, Ads & Micro-Icons) --- */
+
+export const MicroLoaderVariantSchema = z.enum([
+  "ring-arc",
+  "ring-dash",
+  "ring-split",
+  "dots-wave",
+  "dots-orbit",
+  "dots-pulse",
+  "fade-rings",
+  "ball-bounce",
+  "ball-squash",
+  "clock-sweep",
+  "hourglass",
+  "pendulum",
+  "wifi-pulse",
+  "signal-bars",
+  "radar-ping",
+  "search-scan",
+  "mail-open",
+  "upload-arrow",
+  "download-arrow",
+  "truck-move",
+  "book-flip",
+  "spark-spin",
+  "check-draw",
+  "lock-click",
+  "sync-arrows",
+  "play-pulse",
+  "mic-level",
+  "bell-ring",
+  "heart-beat",
+  "code-blink",
+]);
+
+export const MicroLoaderDef = defineComponent({
+  name: "MicroLoader",
+  description: "30 deterministic f(t) SVG animated loaders & micro-icons.",
+  props: z.object({
+    variant: MicroLoaderVariantSchema.optional(),
+    opts: z
+      .object({
+        size: z.number().optional(),
+        color: z.string().optional(),
+        speed: z.number().optional(),
+        strokeWidth: z.number().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const LowerThirdDef = defineComponent({
+  name: "LowerThird",
+  description: "Broadcast & YouTube speaker nameplate with minimal, broadcast, glass, or editorial styling.",
+  props: z.object({
+    name: z.string(),
+    role: z.string().optional(),
+    opts: z
+      .object({
+        accentColor: z.string().optional(),
+        style: z.enum(["minimal", "broadcast", "glass", "editorial"]).optional(),
+        align: z.enum(["left", "right"]).optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const ChapterCardDef = defineComponent({
+  name: "ChapterCard",
+  description: "Long-form YouTube chapter divider card.",
+  props: z.object({
+    number: z.string(),
+    title: z.string(),
+    opts: z
+      .object({
+        subtitle: z.string().optional(),
+        durationLabel: z.string().optional(),
+        style: z.enum(["minimal", "bold", "terminal"]).optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const HookBannerDef = defineComponent({
+  name: "HookBanner",
+  description: "High-retention short-form/ad opening hook banner.",
+  props: z.object({
+    text: z.string(),
+    subtext: z.string().optional(),
+    opts: z
+      .object({
+        badge: z.string().optional(),
+        emphasis: z.enum(["urgent", "clean", "neon"]).optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const WordCaptionCueSchema = z.object({
+  text: z.string(),
+  start: z.number(),
+  end: z.number(),
+  emphasis: z.boolean().optional(),
+});
+
+export const WordHighlightCaptionsDef = defineComponent({
+  name: "WordHighlightCaptions",
+  description: "Word-level timed captions (hormozi, clean-pill, karaoke-bar, neon-pop, editorial).",
+  props: z.object({
+    words: z.array(WordCaptionCueSchema),
+    style: z
+      .enum(["hormozi", "clean-pill", "karaoke-bar", "neon-pop", "editorial"])
+      .optional(),
+    opts: z
+      .object({
+        maxWordsPerLine: z.number().optional(),
+        position: z.enum(["bottom", "center"]).optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const ProgressChapterSchema = z.object({
+  label: z.string(),
+  start: z.number(),
+  end: z.number(),
+});
+
+export const ProgressRibbonDef = defineComponent({
+  name: "ProgressRibbon",
+  description: "Continuous timeline & chapter progress ribbon bar.",
+  props: z.object({
+    opts: z
+      .object({
+        chapters: z.array(ProgressChapterSchema).optional(),
+        position: z.enum(["top", "bottom"]).optional(),
+        thickness: z.number().optional(),
+        showTimestamp: z.boolean().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const PiPFrameDef = defineComponent({
+  name: "PiPFrame",
+  description: "Talking-head / webcam picture-in-picture overlay container with optional speaking wave.",
+  props: z.object({
+    src: z.string(),
+    opts: z
+      .object({
+        trimStart: z.number().optional(),
+        shape: z.enum(["circle", "squircle", "rounded"]).optional(),
+        corner: z.enum(["bottom-right", "bottom-left", "top-right", "top-left"]).optional(),
+        borderGlow: z.boolean().optional(),
+        speakingWave: z.boolean().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const SplitScreenClipDef = defineComponent({
+  name: "SplitScreenClip",
+  description: "Dual-clip comparison or reaction split-screen container.",
+  props: z.object({
+    children: z.array(ContentChildSchema),
+    layout: z.enum(["left-right", "top-bottom"]).optional(),
+    opts: z
+      .object({
+        ratio: z.number().optional(),
+        dividerStyle: z.enum(["line", "glow", "none"]).optional(),
+        topLabel: z.string().optional(),
+        bottomLabel: z.string().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const SocialProofCardDef = defineComponent({
+  name: "SocialProofCard",
+  description: "Ad/launch testimonial card for X, YouTube, Product Hunt, or verified reviews.",
+  props: z.object({
+    platform: z.enum(["x", "youtube", "producthunt", "review"]),
+    author: z.string(),
+    quote: z.string(),
+    opts: z
+      .object({
+        handle: z.string().optional(),
+        avatar: z.string().optional(),
+        rating: z.number().optional(),
+        metric: z.string().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const WatermarkBadgeDef = defineComponent({
+  name: "WatermarkBadge",
+  description: "Subtle persistent corner brand/channel lockup badge.",
+  props: z.object({
+    logoText: z.string(),
+    opts: z
+      .object({
+        icon: z.string().optional(),
+        position: z.enum(["top-left", "top-right", "bottom-left", "bottom-right"]).optional(),
+        opacity: z.number().optional(),
+        ...baseAnimOptFields,
+      })
+      .optional(),
+  }),
+  component: () => null,
+});
+
 /* ============================================================================
  * 3. Scene & Root Video
  * ========================================================================== */
@@ -1127,6 +1903,38 @@ export const SceneChildSchema: z.ZodTypeAny = z.lazy(() =>
     CalloutDef.ref,
     MediaBgDef.ref,
     AudioCueDef.ref,
+    NeonBorderBoxDef.ref,
+    AIGlowPromptDef.ref,
+    SparkleMorphDef.ref,
+    HorizonBeamDef.ref,
+    ChecklistCardDef.ref,
+    ContextActionBarDef.ref,
+    CTABannerDef.ref,
+    GlassCardDef.ref,
+    OrbitCarouselDef.ref,
+    CylinderCarouselDef.ref,
+    InspectorPanelDef.ref,
+    CardFan3DDef.ref,
+    ParallaxLayerDef.ref,
+    TiltStage3DDef.ref,
+    VariableTypeDef.ref,
+    EchoTypeStackDef.ref,
+    WaveTextDef.ref,
+    MaskRevealTextDef.ref,
+    MotionTrailShapeDef.ref,
+    SwissGridFrameDef.ref,
+    KineticCounterDef.ref,
+    StaggeredGridMaskDef.ref,
+    MicroLoaderDef.ref,
+    LowerThirdDef.ref,
+    ChapterCardDef.ref,
+    HookBannerDef.ref,
+    WordHighlightCaptionsDef.ref,
+    ProgressRibbonDef.ref,
+    PiPFrameDef.ref,
+    SplitScreenClipDef.ref,
+    SocialProofCardDef.ref,
+    WatermarkBadgeDef.ref,
   ])
 );
 tagSchemaId(SceneChildSchema, "SceneChild");
@@ -1151,6 +1959,8 @@ export const SceneDef = defineComponent({
         sfx: z.string().optional(),
         sfxVolume: z.number().optional(),
         sfxDelay: z.number().optional(),
+        autoSfx: z.boolean().optional(),
+        autoSfxIntensity: z.number().optional(),
         camera: z.optional(CameraDef.ref),
         backdrop: z.optional(BackdropDef.ref),
       })
@@ -1173,6 +1983,8 @@ export const VideoDef = defineComponent({
         title: z.string().optional(),
         bgm: z.string().optional(),
         bgmVolume: z.number().optional(),
+        autoSfx: z.boolean().optional(),
+        autoSfxIntensity: z.number().optional(),
         postFx: PostFxSchema.optional(),
         subtitles: z.optional(SubtitleTrackDef.ref),
       })
@@ -1264,6 +2076,66 @@ const COMPONENT_GROUPS: ComponentGroup[] = [
       `TimelineTrackItem: { label, start?, end?, color?, keyframes? }`,
     ],
   },
+  {
+    name: "Pro UI & Neon FX (v3.4.7)",
+    components: [
+      "NeonBorderBox",
+      "AIGlowPrompt",
+      "SparkleMorph",
+      "HorizonBeam",
+      "ChecklistCard",
+      "ContextActionBar",
+      "CTABanner",
+      "GlassCard",
+    ],
+    notes: [
+      `ChecklistItem: { label, checkAt?, strikeAt? }`,
+      `ContextActionItem: { id?, icon?, label, accent? }`,
+    ],
+  },
+  {
+    name: "3D Spatial & Carousels (v3.4.7)",
+    components: [
+      "OrbitCarousel",
+      "CylinderCarousel",
+      "InspectorPanel",
+      "CardFan3D",
+      "ParallaxLayer",
+      "TiltStage3D",
+    ],
+    notes: [
+      `OrbitCarouselItem / CylinderCarouselItem: { title?, image?, src?, color?, label? }`,
+      `InspectorSection: { label, controls: [{ type, label, value, animateTo?, at?, min?, max?, unit? }] }`,
+    ],
+  },
+  {
+    name: "Kinetic Type & Swiss Editorial (v3.4.7)",
+    components: [
+      "VariableType",
+      "EchoTypeStack",
+      "WaveText",
+      "MaskRevealText",
+      "MotionTrailShape",
+      "SwissGridFrame",
+      "KineticCounter",
+      "StaggeredGridMask",
+    ],
+  },
+  {
+    name: "Pro Video Overlays & Micro-Icons (v3.4.7)",
+    components: [
+      "MicroLoader",
+      "LowerThird",
+      "ChapterCard",
+      "HookBanner",
+      "WordHighlightCaptions",
+      "ProgressRibbon",
+      "PiPFrame",
+      "SplitScreenClip",
+      "SocialProofCard",
+      "WatermarkBadge",
+    ],
+  },
 ];
 
 export const kintaxLibrary: Library = createLibrary({
@@ -1310,6 +2182,42 @@ export const kintaxLibrary: Library = createLibrary({
     OverlayDef,
     PinDef,
     SafeZoneDef,
+    // v3.4.7 Phase 2A — Batch A
+    NeonBorderBoxDef,
+    AIGlowPromptDef,
+    SparkleMorphDef,
+    HorizonBeamDef,
+    ChecklistCardDef,
+    ContextActionBarDef,
+    CTABannerDef,
+    GlassCardDef,
+    // v3.4.7 Phase 2A — Batch B
+    OrbitCarouselDef,
+    CylinderCarouselDef,
+    InspectorPanelDef,
+    CardFan3DDef,
+    ParallaxLayerDef,
+    TiltStage3DDef,
+    // v3.4.7 Phase 2B — Batch C
+    VariableTypeDef,
+    EchoTypeStackDef,
+    WaveTextDef,
+    MaskRevealTextDef,
+    MotionTrailShapeDef,
+    SwissGridFrameDef,
+    KineticCounterDef,
+    StaggeredGridMaskDef,
+    // v3.4.7 Phase 2B — Batch D
+    MicroLoaderDef,
+    LowerThirdDef,
+    ChapterCardDef,
+    HookBannerDef,
+    WordHighlightCaptionsDef,
+    ProgressRibbonDef,
+    PiPFrameDef,
+    SplitScreenClipDef,
+    SocialProofCardDef,
+    WatermarkBadgeDef,
     // Scene & Root
     SceneDef,
     VideoDef,

@@ -1,10 +1,16 @@
+<p align="center">
+  <img src="https://kintax-mcp.kintax-mcp.workers.dev/icon.svg" alt="Kintax mascot logo" width="96" height="96" />
+</p>
+
 # Kintax Remote MCP (Cloudflare Workers)
 
 Zero-storage, zero-database, zero-Chromium **Streamable HTTP MCP server** that runs on a free `*.workers.dev` Cloudflare Workers account (`$0/month`).
 
+> **Live Web MCP URL:** `https://kintax-mcp.kintax-mcp.workers.dev/mcp`
+
 Bundles `packages/lang` directly to serve:
-- `kintax_home` — Onboarding HTML card with Kintax logo, `v3.4.2` badge, 4 quick-start templates, and optional local-only Monid API key guidance (never sent/stored on Cloudflare).
-- `kintax_schema` — Live v3.4.2 OpenUI Lang schema catalog, 5-key `PART_MAP`, 19 backdrops, 11 effects, transitions mood matrix, and 7 Golden Recipes.
+- `kintax_home` — Onboarding HTML card with Kintax logo, `v3.4.7` badge, 4 quick-start templates, and optional local-only Monid API key guidance (never sent/stored on Cloudflare).
+- `kintax_schema` — Live v3.4.7 OpenUI Lang schema catalog (73 components, 23 effects, 32 transitions, 28 enter anims, 19 backdrops, Camera v2, `morphId`, `VideoClip` v2, `autoSfx`), 5-key `PART_MAP`, transition mood matrix, and 7 Golden Recipes.
 - `kintax_compile` — Real `packages/lang` compiler & linter diagnostics.
 - `kintax_preview` — Self-contained HTML/CSS/JS preview snippet + 1-line local `kintax render` command.
 
@@ -25,10 +31,10 @@ Bundles `packages/lang` directly to serve:
 
 Your remote MCP URL will be:
 ```
-https://kintax-mcp.<your-subdomain>.workers.dev/mcp
+https://kintax-mcp.kintax-mcp.workers.dev/mcp
 ```
 
 Verify health with:
 ```bash
-curl https://kintax-mcp.<your-subdomain>.workers.dev/health
+curl https://kintax-mcp.kintax-mcp.workers.dev/health
 ```

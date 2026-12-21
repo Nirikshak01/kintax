@@ -78,6 +78,43 @@ type ResolvedAudioCue struct {
 	DuckGroup string
 }
 
+// VideoClipAudioTrack represents an unmuted VideoClip segment whose audio should be mixed into the master bus.
+type VideoClipAudioTrack struct {
+	FilePath    string
+	StartSec    float64
+	DurationSec float64
+	TrimStart   float64
+	TrimEnd     float64
+	Speed       float64
+	Volume      float64
+}
+
+// BuildAtTempoChain builds an FFmpeg atempo filter chain supporting speeds outside [0.5, 2.0].
+func BuildAtTempoChain(speed float64) string {
+	if speed <= 0 || math.Abs(speed-1.0) < 0.01 {
+		return ""
+	}
+	s := speed
+	if s < 0.25 {
+		s = 0.25
+	} else if s > 4.0 {
+		s = 4.0
+	}
+	var parts []string
+	for s > 2.0 {
+		parts = append(parts, "atempo=2.0")
+		s /= 2.0
+	}
+	for s < 0.5 {
+		parts = append(parts, "atempo=0.5")
+		s *= 2.0
+	}
+	if math.Abs(s-1.0) >= 0.01 {
+		parts = append(parts, fmt.Sprintf("atempo=%.3f", s))
+	}
+	return strings.Join(parts, ",")
+}
+
 // AudioMixSpec describes all audio tracks to mix in the single-pass FFmpeg encode.
 type AudioMixSpec struct {
 	DurationSec        float64
@@ -88,6 +125,7 @@ type AudioMixSpec struct {
 	AudioTrimOffsetSec float64
 	FitPolicy          FitPolicy
 	Cues               []ResolvedAudioCue
+	ClipAudioTracks    []VideoClipAudioTrack
 }
 
 // BuildAudioFilterArgs builds FFmpeg input + filter_complex + AAC encoding arguments
@@ -234,6 +272,39 @@ func BuildAudioFilterArgs(spec AudioMixSpec) []string {
 				sfxIdx, delayMs, delayMs, vol, label,
 			))
 		}
+		mixLabels = append(mixLabels, label)
+	}
+
+	for i, clip := range spec.ClipAudioTracks {
+		if strings.TrimSpace(clip.FilePath) == "" || clip.DurationSec <= 0 {
+			continue
+		}
+		clipIdx := nextIdx
+		nextIdx++
+		trimStart := math.Max(0, clip.TrimStart)
+		speed := clip.Speed
+		if speed <= 0 {
+			speed = 1.0
+		}
+		trimEnd := clip.TrimEnd
+		if trimEnd <= trimStart {
+			trimEnd = trimStart + clip.DurationSec*speed
+		}
+		vol := clip.Volume
+		if vol <= 0 {
+			vol = 0.85
+		}
+		delayMs := int(math.Max(0, math.Round(clip.StartSec*1000.0)))
+		inputs = append(inputs, "-i", clip.FilePath)
+		label := fmt.Sprintf("[clipa%d]", i)
+		tempo := BuildAtTempoChain(speed)
+		if tempo != "" {
+			tempo = "," + tempo
+		}
+		filterChains = append(filterChains, fmt.Sprintf(
+			"[%d:a]atrim=%.3f:%.3f,asetpts=PTS-STARTPTS%s,aresample=44100,aformat=channel_layouts=stereo,adelay=%d|%d,volume=%.2f%s",
+			clipIdx, trimStart, trimEnd, tempo, delayMs, delayMs, vol, label,
+		))
 		mixLabels = append(mixLabels, label)
 	}
 

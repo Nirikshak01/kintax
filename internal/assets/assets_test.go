@@ -218,3 +218,98 @@ func TestV25AudioAliasesResolution(t *testing.T) {
 		}
 	}
 }
+
+func TestV347StereoMicroSFXDSPV2(t *testing.T) {
+	all := AllDSPRecipes()
+	if len(all) != 15 {
+		t.Fatalf("expected 15 total DSP recipes, got %d (%v)", len(all), all)
+	}
+
+	mgr, err := NewManager(t.TempDir(), nil)
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+
+	newRecipes := []string{
+		"key_tick_crisp",
+		"ui_hover_soft",
+		"sparkle_chime",
+		"neon_hum_rise",
+		"sub_boom_clean",
+		"whoosh_air_fast",
+		"shutter_snap",
+	}
+
+	for _, r := range newRecipes {
+		if !IsDSPRecipe(r) {
+			t.Fatalf("expected IsDSPRecipe(%q) to be true", r)
+		}
+		wavPath, err := mgr.ResolveAudio(r)
+		if err != nil {
+			t.Fatalf("ResolveAudio(%q): %v", r, err)
+		}
+		data, err := os.ReadFile(wavPath)
+		if err != nil {
+			t.Fatalf("ReadFile(%s): %v", wavPath, err)
+		}
+		if len(data) <= 44 {
+			t.Fatalf("WAV too small for %s: %d bytes", r, len(data))
+		}
+		if string(data[0:4]) != "RIFF" || string(data[8:12]) != "WAVE" {
+			t.Fatalf("invalid RIFF/WAVE header for %s", r)
+		}
+		numChannels := binary.LittleEndian.Uint16(data[22:24])
+		sampleRate := binary.LittleEndian.Uint32(data[24:28])
+		byteRate := binary.LittleEndian.Uint32(data[28:32])
+		blockAlign := binary.LittleEndian.Uint16(data[32:34])
+		bitsPerSample := binary.LittleEndian.Uint16(data[34:36])
+
+		if numChannels != 2 || sampleRate != 44100 || byteRate != 176400 || blockAlign != 4 || bitsPerSample != 16 {
+			t.Fatalf("unexpected WAV format for %s: ch=%d sr=%d br=%d ba=%d bps=%d",
+				r, numChannels, sampleRate, byteRate, blockAlign, bitsPerSample)
+		}
+
+		frames := (len(data) - 44) / 4
+		if frames <= 0 {
+			t.Fatalf("no PCM frames in %s", r)
+		}
+		nonZero := false
+		for i := 0; i < frames; i++ {
+			off := 44 + i*4
+			l := int16(binary.LittleEndian.Uint16(data[off : off+2]))
+			ri := int16(binary.LittleEndian.Uint16(data[off+2 : off+4]))
+			if l != 0 || ri != 0 {
+				nonZero = true
+				break
+			}
+		}
+		if !nonZero {
+			t.Fatalf("expected non-zero PCM energy in %s", r)
+		}
+
+		if r == "whoosh_air_fast" {
+			q := frames / 4
+			var q1L, q1R, q4L, q4R float64
+			for i := 0; i < q; i++ {
+				off := 44 + i*4
+				l := float64(int16(binary.LittleEndian.Uint16(data[off : off+2])))
+				ri := float64(int16(binary.LittleEndian.Uint16(data[off+2 : off+4])))
+				q1L += l * l
+				q1R += ri * ri
+			}
+			for i := frames - q; i < frames; i++ {
+				off := 44 + i*4
+				l := float64(int16(binary.LittleEndian.Uint16(data[off : off+2])))
+				ri := float64(int16(binary.LittleEndian.Uint16(data[off+2 : off+4])))
+				q4L += l * l
+				q4R += ri * ri
+			}
+			if q1L <= q1R {
+				t.Fatalf("expected whoosh_air_fast first quarter to lean left (L=%.1f R=%.1f)", q1L, q1R)
+			}
+			if q4R <= q4L {
+				t.Fatalf("expected whoosh_air_fast last quarter to lean right (L=%.1f R=%.1f)", q4L, q4R)
+			}
+		}
+	}
+}

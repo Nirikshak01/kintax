@@ -150,3 +150,50 @@ export {
   ComponentNodeRenderer,
   ComponentListRenderer,
 } from "./ComponentRenderer";
+// v3.4.7 Phase 2A — Batch A
+export { NeonBorderBoxView, computeNeonBorderState } from "./NeonBorderBox";
+export { AIGlowPromptView, computeAIGlowPromptState } from "./AIGlowPrompt";
+export { SparkleMorphView, computeSparkleMorphState } from "./SparkleMorph";
+export { HorizonBeamView } from "./HorizonBeam";
+export { ChecklistCardView } from "./ChecklistCard";
+export { ContextActionBarView } from "./ContextActionBar";
+export { CTABannerView } from "./CTABanner";
+export { GlassCardView } from "./GlassCard";
+// v3.4.7 Phase 2A — Batch B
+export {
+  OrbitCarouselView,
+  computeOrbitCarouselItem,
+  type OrbitItemState,
+} from "./OrbitCarousel";
+export {
+  CylinderCarouselView,
+  computeCylinderCardState,
+  type CylinderCardState,
+} from "./CylinderCarousel";
+export {
+  InspectorPanelView,
+  computeInspectorControlProgress,
+} from "./InspectorPanel";
+export { CardFan3DView, computeCardFanActiveIndex } from "./CardFan3D";
+export { ParallaxLayerView, computeParallaxOffset } from "./ParallaxLayer";
+export { TiltStage3DView, computeTiltStageAngles } from "./TiltStage3D";
+// v3.4.7 Phase 2B — Batch C
+export { VariableTypeView, computeVariableTypeStyle } from "./VariableType";
+export { EchoTypeStackView, computeEchoLayerState } from "./EchoTypeStack";
+export { WaveTextView, buildWavePath } from "./WaveText";
+export { MaskRevealTextView, computeMaskRevealProgress } from "./MaskRevealText";
+export { MotionTrailShapeView, sampleMotionTrailPoint } from "./MotionTrailShape";
+export { SwissGridFrameView } from "./SwissGridFrame";
+export { KineticCounterView, computeOdometerValue } from "./KineticCounter";
+export { StaggeredGridMaskView, computeGridMaskTileOrder } from "./StaggeredGridMask";
+// v3.4.7 Phase 2B — Batch D
+export { MicroLoaderView, MICRO_LOADER_VARIANTS } from "./MicroLoader";
+export { LowerThirdView } from "./LowerThird";
+export { ChapterCardView } from "./ChapterCard";
+export { HookBannerView } from "./HookBanner";
+export { WordHighlightCaptionsView, computeActiveWordIndex } from "./WordHighlightCaptions";
+export { ProgressRibbonView } from "./ProgressRibbon";
+export { PiPFrameView } from "./PiPFrame";
+export { SplitScreenClipView } from "./SplitScreenClip";
+export { SocialProofCardView } from "./SocialProofCard";
+export { WatermarkBadgeView } from "./WatermarkBadge";

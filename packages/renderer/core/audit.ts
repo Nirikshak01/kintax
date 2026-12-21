@@ -96,6 +96,25 @@ const VISUAL_COMPONENT_SELECTOR = [
   '[data-component="Ticker"]',
   '[data-component="VideoClip"]',
   '[data-component="KineticText"]',
+  '[data-component="AIGlowPrompt"]',
+  '[data-component="ChecklistCard"]',
+  '[data-component="ContextActionBar"]',
+  '[data-component="CTABanner"]',
+  '[data-component="OrbitCarousel"]',
+  '[data-component="CylinderCarousel"]',
+  '[data-component="InspectorPanel"]',
+  '[data-component="CardFan3D"]',
+  '[data-component="VariableType"]',
+  '[data-component="EchoTypeStack"]',
+  '[data-component="WaveText"]',
+  '[data-component="MaskRevealText"]',
+  '[data-component="MotionTrailShape"]',
+  '[data-component="KineticCounter"]',
+  '[data-component="MicroLoader"]',
+  '[data-component="LowerThird"]',
+  '[data-component="ChapterCard"]',
+  '[data-component="HookBanner"]',
+  '[data-component="SocialProofCard"]',
 ].join(", ");
 
 function round2(n: number): number {
@@ -506,6 +525,13 @@ export function evaluateAuditBoxes(params: {
     "BentoGrid",
     "PosterGrid",
     "SafeZone",
+    "NeonBorderBox",
+    "GlassCard",
+    "ParallaxLayer",
+    "TiltStage3D",
+    "SwissGridFrame",
+    "StaggeredGridMask",
+    "SplitScreenClip",
   ]);
   const overlapBoxes = boxes.filter(
     (b) =>
