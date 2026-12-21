@@ -300,6 +300,7 @@ type RenderOptions struct {
 	Draft         bool
 	Scale         float64
 	CacheDir      string
+	Chunked       bool
 	Resume        bool
 	Progress      bool
 	AssetDir      string
@@ -484,6 +485,50 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 		}
 	}
 
+	// 4b. Mix unmuted VideoClip audio tracks that overlap [winStart, winEnd)
+	for _, clip := range res.VideoClips {
+		if clip.Muted || strings.TrimSpace(clip.Src) == "" || clip.Duration <= 0 {
+			continue
+		}
+		clipStart := clip.StartTime
+		clipEnd := clipStart + clip.Duration
+		if clipEnd <= winStart+1e-6 || clipStart >= winEnd-1e-6 {
+			continue
+		}
+		localPath := e.resolveLocalClipAudioPath(clip.Src, assetMap)
+		if localPath == "" {
+			continue
+		}
+		effStart := math.Max(clipStart, winStart)
+		effEnd := math.Min(clipEnd, winEnd)
+		effDur := effEnd - effStart
+		if effDur <= 0.01 {
+			continue
+		}
+		speed := clip.Speed
+		if speed <= 0 {
+			speed = 1.0
+		}
+		trimStart := math.Max(0, clip.TrimStart) + (effStart-clipStart)*speed
+		trimEnd := clip.TrimEnd
+		if trimEnd > 0 && trimEnd <= trimStart {
+			continue
+		}
+		vol := clip.Volume
+		if vol <= 0 {
+			vol = 0.85
+		}
+		audioSpec.ClipAudioTracks = append(audioSpec.ClipAudioTracks, VideoClipAudioTrack{
+			FilePath:    localPath,
+			StartSec:    math.Max(0, effStart-winStart),
+			DurationSec: effDur,
+			TrimStart:   trimStart,
+			TrimEnd:     trimEnd,
+			Speed:       speed,
+			Volume:      vol,
+		})
+	}
+
 	fps := res.FPS
 	if fps <= 0 {
 		fps = 30
@@ -509,10 +554,7 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 		}
 	}
 
-	useSceneCache := (strings.TrimSpace(opts.CacheDir) != "" || opts.Resume) &&
-		strings.TrimSpace(opts.Scene) == "" &&
-		strings.TrimSpace(opts.Range) == "" &&
-		len(res.Scenes) > 0
+	useSceneCache := ShouldUseChunkedRender(opts, targetDur, len(res.Scenes))
 
 	var totalFrames int
 	var cachedScenes int
@@ -521,7 +563,7 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 	if useSceneCache {
 		cacheDir := strings.TrimSpace(opts.CacheDir)
 		if cacheDir == "" {
-			cacheDir = filepath.Join(".kintax", "cache", "render")
+			cacheDir = filepath.Join(".kintax", "cache", "scenes")
 		}
 		if err := os.MkdirAll(cacheDir, 0o755); err != nil {
 			return nil, fmt.Errorf("create scene cache dir %q: %w", cacheDir, err)
@@ -769,4 +811,41 @@ func (e *Engine) validateExternalAssets(res *LoadResult) []CompilerDiagnostic {
 		checkURI(cue.SFX)
 	}
 	return diags
+}
+
+func (e *Engine) resolveLocalClipAudioPath(src string, assetMap map[string]string) string {
+	trimmed := strings.TrimSpace(src)
+	if trimmed == "" {
+		return ""
+	}
+	if mapped, ok := assetMap[trimmed]; ok && isLocalExistingFile(mapped) {
+		return mapped
+	}
+	if isLocalExistingFile(trimmed) {
+		return trimmed
+	}
+	if strings.HasPrefix(trimmed, assets.AssetURIPrefix) && e.assets != nil && e.assets.Registry != nil {
+		if resolved, err := e.assets.Registry.ResolvePath(trimmed); err == nil && isLocalExistingFile(resolved) {
+			return resolved
+		}
+	}
+	if e.assets != nil {
+		if resolved, err := e.assets.ResolveImage(trimmed); err == nil && isLocalExistingFile(resolved) {
+			return resolved
+		}
+	}
+	return ""
+}
+
+func isLocalExistingFile(p string) bool {
+	trimmed := strings.TrimSpace(p)
+	if trimmed == "" ||
+		strings.HasPrefix(trimmed, "http://") ||
+		strings.HasPrefix(trimmed, "https://") ||
+		strings.HasPrefix(trimmed, "data:") ||
+		strings.HasPrefix(trimmed, assets.AssetURIPrefix) {
+		return false
+	}
+	info, err := os.Stat(trimmed)
+	return err == nil && !info.IsDir()
 }

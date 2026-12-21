@@ -1,10 +1,15 @@
-# Kintax v3.4.2
+<p align="center">
+  <img src="public/kintax-logo.svg" alt="Kintax mascot logo" width="112" height="112" />
+</p>
+
+# Kintax v3.4.7
 
 **Deterministic OpenUI Lang motion graphics engine your AI agent can direct — live in the browser or zero-disk 1080p MP4 via MCP, powered by Monid (`asset://`).**
 
 Built for the **Burn The Chat OpenUI Buildathon**.
 
 > **Live Studio:** `https://kintax.pages.dev` *(deploy `dist/` on Cloudflare Pages)*
+> **Web MCP:** `https://kintax-mcp.kintax-mcp.workers.dev/mcp`
 
 ---
 
@@ -20,6 +25,12 @@ curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh 
 
 ```powershell
 irm https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.ps1 | iex
+```
+
+**Web MCP (Remote Connector URL):**
+
+```text
+https://kintax-mcp.kintax-mcp.workers.dev/mcp
 ```
 
 Both installers verify SHA256 `checksums.txt`, register `kintax mcp` with detected AI agents, and offer interactive **Monid** setup (`https://app.monid.ai/?aid=RJPNVMUC` for $1 free signup credit; fallback promo code `MONID-SIGNUP`). You can also connect anytime via `kintax setup monid` or `MONID_API_KEY`.

@@ -34,7 +34,7 @@ func TestMCPStdioInitializeToolsSchemaAndAssets(t *testing.T) {
 		t.Fatalf("expected 5 JSON-RPC responses (notification skipped), got %d:\n%s", len(lines), out.String())
 	}
 
-	// Verify tools/list has all 15 tools
+	// Verify tools/list has all 16 tools
 	var toolsResp struct {
 		Result struct {
 			Tools []struct {
@@ -45,14 +45,15 @@ func TestMCPStdioInitializeToolsSchemaAndAssets(t *testing.T) {
 	if err := json.Unmarshal([]byte(lines[1]), &toolsResp); err != nil {
 		t.Fatalf("unmarshal tools/list: %v", err)
 	}
-	if len(toolsResp.Result.Tools) != 15 {
-		t.Fatalf("expected 15 MCP tools, got %d", len(toolsResp.Result.Tools))
+	if len(toolsResp.Result.Tools) != 16 {
+		t.Fatalf("expected 16 MCP tools, got %d", len(toolsResp.Result.Tools))
 	}
 	toolSet := make(map[string]bool, len(toolsResp.Result.Tools))
 	for _, tl := range toolsResp.Result.Tools {
 		toolSet[tl.Name] = true
 	}
 	for _, required := range []string{
+		"kintax_clip",
 		"kintax_still_at",
 		"kintax_inspect_layout",
 		"kintax_lint_layout",
@@ -186,8 +187,8 @@ func TestMCPDoctorAndSchemaVersionCheck(t *testing.T) {
 	if err := json.Unmarshal([]byte(lines[1]), &schemaResp); err != nil {
 		t.Fatalf("unmarshal schema json response: %v", err)
 	}
-	if len(schemaResp.Result.Content) == 0 || !strings.Contains(schemaResp.Result.Content[0].Text, `"componentCount": 41`) {
-		t.Fatalf("expected 41-component JSON catalog in kintax_schema: %s", lines[1])
+	if len(schemaResp.Result.Content) == 0 || !strings.Contains(schemaResp.Result.Content[0].Text, `"componentCount": 73`) {
+		t.Fatalf("expected 73-component JSON catalog in kintax_schema: %s", lines[1])
 	}
 	if !strings.Contains(lines[2], `"isError":true`) || !strings.Contains(lines[2], "upgrade") {
 		t.Fatalf("expected stale kintax_version error: %s", lines[2])

@@ -22,7 +22,7 @@ import (
 const (
 	protocolVersion = "2024-11-05"
 	skillURI        = "kintax://skill"
-	serverVersion   = "3.4.2"
+	serverVersion   = "3.4.7"
 )
 
 type rpcRequest struct {
@@ -56,7 +56,7 @@ type toolCallResult struct {
 	IsError bool           `json:"isError,omitempty"`
 }
 
-// Server implements a JSON-RPC 2.0 stdio MCP server exposing all 6 Kintax tools
+// Server implements a JSON-RPC 2.0 stdio MCP server exposing all 16 Kintax tools
 // and the kintax://skill resource. All diagnostics log strictly to stderr.
 type Server struct {
 	engine *render.Engine
@@ -146,8 +146,17 @@ func (s *Server) handleRequest(req rpcRequest) rpcResponse {
 					"resources": map[string]any{},
 				},
 				"serverInfo": map[string]any{
-					"name":    "kintax",
-					"version": serverVersion,
+					"name":       "kintax",
+					"title":      "Kintax",
+					"version":    serverVersion,
+					"websiteUrl": "https://kintax.pages.dev",
+					"icons": []map[string]any{
+						{
+							"src":      "https://kintax-mcp.kintax-mcp.workers.dev/icon.svg",
+							"mimeType": "image/svg+xml",
+							"sizes":    []string{"any"},
+						},
+					},
 				},
 			},
 		}
@@ -543,6 +552,44 @@ func (s *Server) callTool(name string, rawArgs json.RawMessage) toolCallResult {
 			Content: []contentBlock{{Type: "text", Text: string(summary)}},
 		}
 
+	case "kintax_clip":
+		var args struct {
+			InputPath     string `json:"inputPath"`
+			OutputOUIPath string `json:"outputOuiPath"`
+			RenderOutPath string `json:"renderOutPath"`
+			Aspect        string `json:"aspect"`
+			Theme         string `json:"theme"`
+			CaptionStyle  string `json:"captionStyle"`
+			TrimSilence   bool   `json:"trimSilence"`
+			AutoZoom      bool   `json:"autoZoom"`
+			AssetDir      string `json:"assetDir"`
+			KintaxVersion string `json:"kintax_version"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errResult(err)
+		}
+		if err := render.CheckMinVersion(serverVersion, args.KintaxVersion); err != nil {
+			return errResult(err)
+		}
+		res, err := render.BuildClipProject(render.ClipOptions{
+			InputPath:     args.InputPath,
+			OutputOUIPath: args.OutputOUIPath,
+			RenderOutPath: args.RenderOutPath,
+			Aspect:        args.Aspect,
+			Theme:         args.Theme,
+			CaptionStyle:  args.CaptionStyle,
+			TrimSilence:   args.TrimSilence,
+			AutoZoom:      args.AutoZoom,
+			AssetDir:      args.AssetDir,
+		})
+		if err != nil {
+			return errResult(err)
+		}
+		b, _ := json.MarshalIndent(res, "", "  ")
+		return toolCallResult{
+			Content: []contentBlock{{Type: "text", Text: string(b)}},
+		}
+
 	case "kintax_audio_meter":
 		var args struct {
 			File          string `json:"file"`
@@ -801,7 +848,7 @@ func toolDefinitions() []map[string]any {
 	return []map[string]any{
 		{
 			"name":        "kintax_schema",
-			"description": "Returns the compact OpenUI Lang v2 specification, 40-component cheat-sheet, or JSON component catalog + minimum version.",
+			"description": "Returns the OpenUI Lang v3.4.7 specification, 73-component cheat-sheet (23 effects, 32 transitions, 28 enters, Camera v2, morphId, VideoClip v2, autoSfx), or JSON catalog + minimum version.",
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -926,6 +973,26 @@ func toolDefinitions() []map[string]any {
 					"clean_cache":    map[string]any{"type": "boolean"},
 					"assetDir":       map[string]any{"type": "string"},
 					"assetMap":       map[string]any{"type": "object"},
+				},
+			},
+		},
+		{
+			"name":        "kintax_clip",
+			"description": "Converts an input MP4 into an editable OpenUI Lang (.oui) project with optional silencedetect trimming, word-level WordHighlightCaptions transcription, auto-zoom Camera keyframes, autoSfx, and immediate MP4 render.",
+			"inputSchema": map[string]any{
+				"type":     "object",
+				"required": []string{"inputPath"},
+				"properties": map[string]any{
+					"inputPath":      map[string]any{"type": "string"},
+					"outputOuiPath":  map[string]any{"type": "string"},
+					"renderOutPath":  map[string]any{"type": "string"},
+					"aspect":         map[string]any{"type": "string", "enum": []string{"9:16", "16:9", "1:1"}},
+					"theme":          map[string]any{"type": "string"},
+					"captionStyle":   map[string]any{"type": "string", "enum": []string{"hormozi", "clean-pill", "neon-pop", "karaoke-bar", "editorial"}},
+					"trimSilence":    map[string]any{"type": "boolean"},
+					"autoZoom":       map[string]any{"type": "boolean"},
+					"assetDir":       map[string]any{"type": "string"},
+					"kintax_version": map[string]any{"type": "string"},
 				},
 			},
 		},

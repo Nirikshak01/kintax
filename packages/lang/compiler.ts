@@ -13,6 +13,7 @@ import {
   BentoGridNode,
   CalloutEdge,
   CalloutNode,
+  CameraKeyframe,
   CameraNode,
   CenterStackNode,
   ChartDatum,
@@ -82,8 +83,54 @@ import {
   VALID_THEMES,
   VALID_TRANSITIONS,
   VectorStageNode,
+  VideoClipCrop,
   VideoClipNode,
   VideoClipRef,
+  VideoMaskShape,
+  VideoPipCorner,
+  VideoSpeedRampStop,
+  NeonBorderBoxNode,
+  AIGlowPromptNode,
+  SparkleMorphNode,
+  HorizonBeamNode,
+  ChecklistCardNode,
+  ChecklistItem,
+  ContextActionBarNode,
+  ContextActionItem,
+  CTABannerNode,
+  GlassCardNode,
+  OrbitCarouselNode,
+  OrbitCarouselItem,
+  CylinderCarouselNode,
+  CylinderCarouselItem,
+  InspectorPanelNode,
+  InspectorSection,
+  InspectorControl,
+  CardFan3DNode,
+  CardFanItem,
+  ParallaxLayerNode,
+  TiltStage3DNode,
+  VariableTypeNode,
+  EchoTypeStackNode,
+  WaveTextNode,
+  MaskRevealTextNode,
+  MotionTrailShapeNode,
+  SwissGridFrameNode,
+  KineticCounterNode,
+  StaggeredGridMaskNode,
+  MicroLoaderNode,
+  MicroLoaderVariant,
+  LowerThirdNode,
+  ChapterCardNode,
+  HookBannerNode,
+  WordHighlightCaptionsNode,
+  WordCaptionCue,
+  ProgressRibbonNode,
+  ProgressChapter,
+  PiPFrameNode,
+  SplitScreenClipNode,
+  SocialProofCardNode,
+  WatermarkBadgeNode,
 } from "./types";
 
 interface CompilerContext {
@@ -472,6 +519,8 @@ function compileBaseProps(
     idleArg !== undefined
       ? asEnum(ctx, idleArg, VALID_IDLE_ANIMS, "none", "idle")
       : undefined;
+  const morphIdRaw = asString(getArg(ctx, call, "morphId", undefined, visited));
+  const morphId = morphIdRaw?.trim() ? morphIdRaw.trim() : undefined;
   const sfx = asString(getArg(ctx, call, "sfx", undefined, visited));
   const sfxVolume = asNumber(getArg(ctx, call, "sfxVolume", undefined, visited));
   const sfxAt = asDuration(getArg(ctx, call, "sfxAt", undefined, visited));
@@ -483,6 +532,7 @@ function compileBaseProps(
     enter,
     ...(exitAt !== undefined ? { exitAt, exit, exitDuration } : {}),
     ...(idle && idle !== "none" ? { idle } : {}),
+    ...(morphId ? { morphId } : {}),
     sfx,
     sfxVolume:
       sfxVolume !== undefined ? Math.max(0, Math.min(1, sfxVolume)) : undefined,
@@ -592,6 +642,53 @@ function compileComponent(
             "followEasing"
           )
         : undefined;
+      const keyframesArg = getArg(ctx, call, "keyframes", undefined, visited);
+      let keyframes: CameraKeyframe[] | undefined;
+      if (keyframesArg?.kind === "array") {
+        const parsedKfs: CameraKeyframe[] = [];
+        for (const el of keyframesArg.elements) {
+          const r = resolveRef(ctx, el, visited);
+          if (!r || r.kind !== "object") continue;
+          const map = new Map<string, AstValue>();
+          for (const p of r.properties) map.set(p.key, p.value);
+          const at = asDuration(resolveRef(ctx, map.get("at"), visited));
+          if (at === undefined || !Number.isFinite(at)) continue;
+          const kfEaseArg = resolveRef(ctx, map.get("ease"), visited);
+          const kfEase = kfEaseArg
+            ? asEnum(
+                ctx,
+                kfEaseArg,
+                ["linear", "ease-in-out", "spring", "cubic"] as const,
+                "ease-in-out",
+                "ease"
+              )
+            : undefined;
+          parsedKfs.push({
+            at: Math.max(0, at),
+            x: asNumber(resolveRef(ctx, map.get("x"), visited)),
+            y: asNumber(resolveRef(ctx, map.get("y"), visited)),
+            zoom: asNumber(resolveRef(ctx, map.get("zoom"), visited)),
+            rotate: asNumber(resolveRef(ctx, map.get("rotate"), visited)),
+            blur: asNumber(resolveRef(ctx, map.get("blur"), visited)),
+            ...(kfEase ? { ease: kfEase } : {}),
+          });
+        }
+        if (parsedKfs.length > 0) keyframes = parsedKfs;
+      }
+      const deadZoneRaw = asNumber(getArg(ctx, call, "deadZone", undefined, visited));
+      const deadZone =
+        deadZoneRaw !== undefined ? Math.max(0, Math.min(0.45, deadZoneRaw)) : undefined;
+      const dampingRaw = asNumber(getArg(ctx, call, "damping", undefined, visited));
+      const damping =
+        dampingRaw !== undefined ? Math.max(0, Math.min(0.98, dampingRaw)) : undefined;
+      const spotlight = asBoolean(getArg(ctx, call, "spotlight", undefined, visited));
+      const spotlightDimRaw = asNumber(
+        getArg(ctx, call, "spotlightDim", undefined, visited)
+      );
+      const spotlightDim =
+        spotlightDimRaw !== undefined
+          ? Math.max(0, Math.min(0.85, spotlightDimRaw))
+          : undefined;
       const node: CameraNode = {
         kind: "Camera",
         id,
@@ -613,6 +710,11 @@ function compileComponent(
         followFrom,
         followDuration,
         followEasing,
+        ...(keyframes ? { keyframes } : {}),
+        ...(deadZone !== undefined ? { deadZone } : {}),
+        ...(damping !== undefined ? { damping } : {}),
+        ...(spotlight !== undefined ? { spotlight } : {}),
+        ...(spotlightDim !== undefined ? { spotlightDim } : {}),
       };
       return node;
     }
@@ -1536,6 +1638,85 @@ function compileComponent(
         0,
         asDuration(getArg(ctx, call, "trimStart", undefined, visited)) ?? 0
       );
+      const trimEndRaw = asDuration(getArg(ctx, call, "trimEnd", undefined, visited));
+      const trimEnd =
+        trimEndRaw !== undefined ? Math.max(trimStart, trimEndRaw) : undefined;
+      const speedRaw = asNumber(getArg(ctx, call, "speed", undefined, visited));
+      const speed =
+        speedRaw !== undefined && Number.isFinite(speedRaw)
+          ? Math.max(0.05, Math.min(8, speedRaw))
+          : undefined;
+      const rampArg = getArg(ctx, call, "speedRamp", undefined, visited);
+      let speedRamp: VideoSpeedRampStop[] | undefined;
+      if (rampArg?.kind === "array") {
+        const stops: VideoSpeedRampStop[] = [];
+        for (const el of rampArg.elements) {
+          const r = resolveRef(ctx, el, visited);
+          if (!r || r.kind !== "object") continue;
+          const map = new Map<string, AstValue>();
+          for (const p of r.properties) map.set(p.key, p.value);
+          const at = asDuration(resolveRef(ctx, map.get("at"), visited));
+          const spd = asNumber(resolveRef(ctx, map.get("speed"), visited));
+          if (at !== undefined && spd !== undefined) {
+            stops.push({ at: Math.max(0, at), speed: Math.max(0.05, Math.min(8, spd)) });
+          }
+        }
+        if (stops.length > 0) speedRamp = stops;
+      }
+      const freezeAtRaw = asDuration(getArg(ctx, call, "freezeAt", undefined, visited));
+      const freezeAt =
+        freezeAtRaw !== undefined ? Math.max(0, freezeAtRaw) : undefined;
+      const freezeDurRaw = asDuration(
+        getArg(ctx, call, "freezeDuration", undefined, visited)
+      );
+      const freezeDuration =
+        freezeDurRaw !== undefined && freezeDurRaw > 0
+          ? freezeDurRaw
+          : freezeAt !== undefined
+            ? 0.8
+            : undefined;
+      const cropArg = getArg(ctx, call, "crop", undefined, visited);
+      let crop: VideoClipCrop | undefined;
+      if (cropArg?.kind === "object") {
+        const map = new Map<string, AstValue>();
+        for (const p of cropArg.properties) map.set(p.key, p.value);
+        const cx = asNumber(resolveRef(ctx, map.get("x"), visited)) ?? 0;
+        const cy = asNumber(resolveRef(ctx, map.get("y"), visited)) ?? 0;
+        const cw = asNumber(resolveRef(ctx, map.get("w"), visited)) ?? 100;
+        const ch = asNumber(resolveRef(ctx, map.get("h"), visited)) ?? 100;
+        crop = {
+          x: Math.max(0, Math.min(99, cx)),
+          y: Math.max(0, Math.min(99, cy)),
+          w: Math.max(1, Math.min(100, cw)),
+          h: Math.max(1, Math.min(100, ch)),
+        };
+      }
+      const maskArg = getArg(ctx, call, "maskShape", undefined, visited);
+      const maskShape: VideoMaskShape | undefined = maskArg
+        ? asEnum(
+            ctx,
+            maskArg,
+            ["none", "rounded", "circle", "squircle", "phone", "browser"] as const,
+            "rounded",
+            "maskShape"
+          )
+        : undefined;
+      const pipArg = getArg(ctx, call, "pip", undefined, visited);
+      const pip: VideoPipCorner | undefined = pipArg
+        ? asEnum(
+            ctx,
+            pipArg,
+            ["none", "top-left", "top-right", "bottom-left", "bottom-right"] as const,
+            "none",
+            "pip"
+          )
+        : undefined;
+      const pipScaleRaw = asNumber(getArg(ctx, call, "pipScale", undefined, visited));
+      const pipScale =
+        pipScaleRaw !== undefined ? Math.max(0.14, Math.min(0.55, pipScaleRaw)) : undefined;
+      const volumeRaw = asNumber(getArg(ctx, call, "volume", undefined, visited));
+      const volume =
+        volumeRaw !== undefined ? Math.max(0, Math.min(1, volumeRaw)) : undefined;
       const fit = asEnum(
         ctx,
         getArg(ctx, call, "fit", undefined, visited),
@@ -1560,6 +1741,15 @@ function compileComponent(
         ...base,
         src,
         trimStart,
+        ...(trimEnd !== undefined ? { trimEnd } : {}),
+        ...(speed !== undefined ? { speed } : {}),
+        ...(speedRamp ? { speedRamp } : {}),
+        ...(freezeAt !== undefined ? { freezeAt, freezeDuration } : {}),
+        ...(crop ? { crop } : {}),
+        ...(maskShape ? { maskShape } : {}),
+        ...(pip ? { pip } : {}),
+        ...(pipScale !== undefined ? { pipScale } : {}),
+        ...(volume !== undefined ? { volume } : {}),
         fit,
         muted,
         blur,
@@ -2702,6 +2892,1091 @@ function compileComponent(
       return node;
     }
 
+    /* --- v3.4.7 Phase 2A — Batch A (Neon / AI / SaaS UI) --- */
+
+    case "NeonBorderBox": {
+      const base = compileBaseProps(ctx, call, "neon", visited, "spring-scale", 0.55);
+      const colorsArg = getArg(ctx, call, "colors", undefined, visited);
+      const colors: string[] = [];
+      if (colorsArg?.kind === "array") {
+        for (const el of colorsArg.elements) {
+          const s = asString(resolveRef(ctx, el, visited));
+          if (s) colors.push(s);
+        }
+      }
+      const speed = Math.max(0.1, asNumber(getArg(ctx, call, "speed", undefined, visited)) ?? 1);
+      const glowIntensity = Math.max(
+        0,
+        Math.min(1, asNumber(getArg(ctx, call, "glowIntensity", undefined, visited)) ?? 0.78)
+      );
+      const traceDuration = Math.max(
+        0,
+        asDuration(getArg(ctx, call, "traceDuration", undefined, visited)) ?? 0.65
+      );
+      const radius = Math.max(4, asNumber(getArg(ctx, call, "radius", undefined, visited)) ?? 22);
+      const childrenAst = collectChildAstList(ctx, call, visited, 0);
+      const children = compileChildComponents(ctx, childrenAst, sceneId, visited);
+      const node: NeonBorderBoxNode = {
+        kind: "NeonBorderBox",
+        ...base,
+        colors,
+        speed,
+        glowIntensity,
+        traceDuration,
+        radius,
+        children,
+      };
+      return node;
+    }
+
+    case "AIGlowPrompt": {
+      const base = compileBaseProps(ctx, call, "aiprompt", visited, "spring-up", 0.55);
+      const prompt = asString(getArg(ctx, call, "prompt", 0, visited)) ?? "";
+      const typingStart = Math.max(
+        0,
+        asDuration(getArg(ctx, call, "typingStart", undefined, visited)) ?? 0.25
+      );
+      const cps = Math.max(2, asNumber(getArg(ctx, call, "cps", undefined, visited)) ?? 18);
+      const glowColor = asString(getArg(ctx, call, "glowColor", undefined, visited));
+      const showToolbar = asBoolean(getArg(ctx, call, "showToolbar", undefined, visited)) ?? true;
+      const pillsArg = getArg(ctx, call, "pills", undefined, visited);
+      const pills: string[] = [];
+      if (pillsArg?.kind === "array") {
+        for (const el of pillsArg.elements) {
+          const s = asString(resolveRef(ctx, el, visited));
+          if (s) pills.push(s);
+        }
+      }
+      const node: AIGlowPromptNode = {
+        kind: "AIGlowPrompt",
+        ...base,
+        prompt,
+        typingStart,
+        cps,
+        ...(glowColor ? { glowColor } : {}),
+        showToolbar,
+        pills,
+      };
+      return node;
+    }
+
+    case "SparkleMorph": {
+      const base = compileBaseProps(ctx, call, "sparkle", visited, "none", 0.75);
+      const from = asEnum(
+        ctx,
+        getArg(ctx, call, "from", 0, visited),
+        VALID_SEMANTIC_POINTS,
+        "bottom-left",
+        "from"
+      );
+      const to = asEnum(
+        ctx,
+        getArg(ctx, call, "to", 1, visited),
+        VALID_SEMANTIC_POINTS,
+        "center",
+        "to"
+      );
+      const morphAtRaw = asDuration(getArg(ctx, call, "morphAt", undefined, visited));
+      const morphAt = morphAtRaw !== undefined ? Math.max(0, morphAtRaw) : undefined;
+      const morphTarget = asEnum(
+        ctx,
+        getArg(ctx, call, "morphTarget", undefined, visited),
+        ["pill", "cursor"] as const,
+        "pill",
+        "morphTarget"
+      );
+      const morphLabel = asString(getArg(ctx, call, "morphLabel", undefined, visited));
+      const color = asString(getArg(ctx, call, "color", undefined, visited));
+      const trailColor = asString(getArg(ctx, call, "trailColor", undefined, visited));
+      const node: SparkleMorphNode = {
+        kind: "SparkleMorph",
+        ...base,
+        from,
+        to,
+        ...(morphAt !== undefined ? { morphAt } : {}),
+        morphTarget,
+        ...(morphLabel ? { morphLabel } : {}),
+        ...(color ? { color } : {}),
+        ...(trailColor ? { trailColor } : {}),
+      };
+      return node;
+    }
+
+    case "HorizonBeam": {
+      const base = compileBaseProps(ctx, call, "beam", visited, "none", 0.5);
+      const orientation = asEnum(
+        ctx,
+        getArg(ctx, call, "orientation", 0, visited),
+        ["horizontal", "vertical"] as const,
+        "horizontal",
+        "orientation"
+      );
+      const colorsArg = getArg(ctx, call, "colors", undefined, visited);
+      const colors: string[] = [];
+      if (colorsArg?.kind === "array") {
+        for (const el of colorsArg.elements) {
+          const s = asString(resolveRef(ctx, el, visited));
+          if (s) colors.push(s);
+        }
+      }
+      const sweepSpeed = Math.max(
+        0,
+        asNumber(getArg(ctx, call, "sweepSpeed", undefined, visited)) ?? 1
+      );
+      const bloom = Math.max(
+        0,
+        Math.min(1, asNumber(getArg(ctx, call, "bloom", undefined, visited)) ?? 0.78)
+      );
+      const node: HorizonBeamNode = {
+        kind: "HorizonBeam",
+        ...base,
+        orientation,
+        colors,
+        sweepSpeed,
+        bloom,
+      };
+      return node;
+    }
+
+    case "ChecklistCard": {
+      const base = compileBaseProps(ctx, call, "check", visited, "spring-up", 0.55);
+      const title = asString(getArg(ctx, call, "title", undefined, visited));
+      const cardTheme = asEnum(
+        ctx,
+        getArg(ctx, call, "theme", undefined, visited),
+        ["dark", "light", "auto"] as const,
+        "auto",
+        "theme"
+      );
+      const itemsArg = getArg(ctx, call, "items", 0, visited);
+      const items: ChecklistItem[] = [];
+      if (itemsArg?.kind === "array") {
+        for (const el of itemsArg.elements) {
+          const r = resolveRef(ctx, el, visited);
+          if (!r) continue;
+          if (r.kind === "string") {
+            items.push({ label: r.value });
+          } else if (r.kind === "object") {
+            const map = new Map<string, AstValue>();
+            for (const p of r.properties) map.set(p.key, p.value);
+            const label = asString(resolveRef(ctx, map.get("label"), visited)) ?? "";
+            const checkAt = asDuration(resolveRef(ctx, map.get("checkAt"), visited));
+            const strikeAt = asDuration(resolveRef(ctx, map.get("strikeAt"), visited));
+            if (label) {
+              items.push({
+                label,
+                ...(checkAt !== undefined ? { checkAt: Math.max(0, checkAt) } : {}),
+                ...(strikeAt !== undefined ? { strikeAt: Math.max(0, strikeAt) } : {}),
+              });
+            }
+          }
+        }
+      }
+      const node: ChecklistCardNode = {
+        kind: "ChecklistCard",
+        ...base,
+        ...(title ? { title } : {}),
+        cardTheme,
+        items,
+      };
+      return node;
+    }
+
+    case "ContextActionBar": {
+      const base = compileBaseProps(ctx, call, "actions", visited, "spring-up", 0.45);
+      const actionsArg = getArg(ctx, call, "actions", 0, visited);
+      const actions: ContextActionItem[] = [];
+      if (actionsArg?.kind === "array") {
+        actionsArg.elements.forEach((el, idx) => {
+          const r = resolveRef(ctx, el, visited);
+          if (!r) return;
+          if (r.kind === "string") {
+            actions.push({ id: `action_${idx}`, icon: "Sparkles", label: r.value });
+          } else if (r.kind === "object") {
+            const map = new Map<string, AstValue>();
+            for (const p of r.properties) map.set(p.key, p.value);
+            const label = asString(resolveRef(ctx, map.get("label"), visited)) ?? `Action ${idx + 1}`;
+            const idVal = asString(resolveRef(ctx, map.get("id"), visited)) ?? label.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+            const icon = asString(resolveRef(ctx, map.get("icon"), visited)) ?? "Sparkles";
+            const accent = asString(resolveRef(ctx, map.get("accent"), visited));
+            actions.push({ id: idVal, icon, label, ...(accent ? { accent } : {}) });
+          }
+        });
+      }
+      const hoverId = asString(getArg(ctx, call, "hoverId", undefined, visited));
+      const hoverAtRaw = asDuration(getArg(ctx, call, "hoverAt", undefined, visited));
+      const clickAtRaw = asDuration(getArg(ctx, call, "clickAt", undefined, visited));
+      const node: ContextActionBarNode = {
+        kind: "ContextActionBar",
+        ...base,
+        actions,
+        ...(hoverId ? { hoverId } : {}),
+        ...(hoverAtRaw !== undefined ? { hoverAt: Math.max(0, hoverAtRaw) } : {}),
+        ...(clickAtRaw !== undefined ? { clickAt: Math.max(0, clickAtRaw) } : {}),
+      };
+      return node;
+    }
+
+    case "CTABanner": {
+      const base = compileBaseProps(ctx, call, "cta", visited, "spring-scale", 0.55);
+      const title = asString(getArg(ctx, call, "title", 0, visited)) ?? "Get Started";
+      const subtitle = asString(getArg(ctx, call, "subtitle", 1, visited));
+      const icon = asString(getArg(ctx, call, "icon", undefined, visited));
+      const gradient = asString(getArg(ctx, call, "gradient", undefined, visited));
+      const shimmerSpeed = Math.max(
+        0,
+        asNumber(getArg(ctx, call, "shimmerSpeed", undefined, visited)) ?? 1
+      );
+      const sparkleCount = Math.max(
+        0,
+        Math.min(20, Math.round(asNumber(getArg(ctx, call, "sparkleCount", undefined, visited)) ?? 8))
+      );
+      const flipInAtRaw = asDuration(getArg(ctx, call, "flipInAt", undefined, visited));
+      const node: CTABannerNode = {
+        kind: "CTABanner",
+        ...base,
+        title,
+        ...(subtitle ? { subtitle } : {}),
+        ...(icon ? { icon } : {}),
+        ...(gradient ? { gradient } : {}),
+        shimmerSpeed,
+        sparkleCount,
+        ...(flipInAtRaw !== undefined ? { flipInAt: Math.max(0, flipInAtRaw) } : {}),
+      };
+      return node;
+    }
+
+    case "GlassCard": {
+      const base = compileBaseProps(ctx, call, "glass", visited, "fade-blur", 0.55);
+      const blur = Math.max(0, Math.min(48, asNumber(getArg(ctx, call, "blur", undefined, visited)) ?? 20));
+      const specularAngle = asNumber(getArg(ctx, call, "specularAngle", undefined, visited)) ?? 135;
+      const tint = asString(getArg(ctx, call, "tint", undefined, visited));
+      const borderOpacity = Math.max(
+        0,
+        Math.min(0.8, asNumber(getArg(ctx, call, "borderOpacity", undefined, visited)) ?? 0.2)
+      );
+      const noiseOpacity = Math.max(
+        0,
+        Math.min(0.3, asNumber(getArg(ctx, call, "noiseOpacity", undefined, visited)) ?? 0.04)
+      );
+      const childrenAst = collectChildAstList(ctx, call, visited, 0);
+      const children = compileChildComponents(ctx, childrenAst, sceneId, visited);
+      const node: GlassCardNode = {
+        kind: "GlassCard",
+        ...base,
+        blur,
+        specularAngle,
+        ...(tint ? { tint } : {}),
+        borderOpacity,
+        noiseOpacity,
+        children,
+      };
+      return node;
+    }
+
+    /* --- v3.4.7 Phase 2A — Batch B (3D Spatial & Carousels) --- */
+
+    case "OrbitCarousel": {
+      const base = compileBaseProps(ctx, call, "orbit", visited, "fade-blur", 0.6);
+      const centerTitle = asString(getArg(ctx, call, "centerTitle", undefined, visited));
+      const rpm = asNumber(getArg(ctx, call, "rpm", undefined, visited)) ?? 8;
+      const focalAngle = asNumber(getArg(ctx, call, "focalAngle", undefined, visited)) ?? 0;
+      const minScale = Math.max(0.05, asNumber(getArg(ctx, call, "minScale", undefined, visited)) ?? 0.2);
+      const maxScale = Math.max(minScale, asNumber(getArg(ctx, call, "maxScale", undefined, visited)) ?? 1.24);
+      const itemsArg = getArg(ctx, call, "items", 0, visited);
+      const items: OrbitCarouselItem[] = [];
+      if (itemsArg?.kind === "array") {
+        for (const el of itemsArg.elements) {
+          const r = resolveRef(ctx, el, visited);
+          if (!r) continue;
+          if (r.kind === "string") {
+            items.push({ title: r.value });
+          } else if (r.kind === "object") {
+            const map = new Map<string, AstValue>();
+            for (const p of r.properties) map.set(p.key, p.value);
+            const title = asString(resolveRef(ctx, map.get("title"), visited));
+            const image = asString(resolveRef(ctx, map.get("image"), visited));
+            const src = asString(resolveRef(ctx, map.get("src"), visited));
+            const color = asString(resolveRef(ctx, map.get("color"), visited));
+            const label = asString(resolveRef(ctx, map.get("label"), visited));
+            items.push({
+              ...(title ? { title } : {}),
+              ...(image ? { image } : {}),
+              ...(src ? { src } : {}),
+              ...(color ? { color } : {}),
+              ...(label ? { label } : {}),
+            });
+          }
+        }
+      }
+      const node: OrbitCarouselNode = {
+        kind: "OrbitCarousel",
+        ...base,
+        ...(centerTitle ? { centerTitle } : {}),
+        items,
+        rpm,
+        focalAngle,
+        minScale,
+        maxScale,
+      };
+      return node;
+    }
+
+    case "CylinderCarousel": {
+      const base = compileBaseProps(ctx, call, "cyl", visited, "fade-blur", 0.65);
+      const radius = Math.max(120, Math.min(620, asNumber(getArg(ctx, call, "radius", undefined, visited)) ?? 260));
+      const tiltX = Math.max(-45, Math.min(45, asNumber(getArg(ctx, call, "tiltX", undefined, visited)) ?? -6));
+      const rpm = asNumber(getArg(ctx, call, "rpm", undefined, visited)) ?? 6;
+      const perspective = Math.max(400, asNumber(getArg(ctx, call, "perspective", undefined, visited)) ?? 1100);
+      const specularLight = asBoolean(getArg(ctx, call, "specularLight", undefined, visited)) ?? true;
+      const showBackface = asBoolean(getArg(ctx, call, "showBackface", undefined, visited)) ?? true;
+      const itemsArg = getArg(ctx, call, "items", 0, visited);
+      const items: CylinderCarouselItem[] = [];
+      if (itemsArg?.kind === "array") {
+        for (const el of itemsArg.elements) {
+          const r = resolveRef(ctx, el, visited);
+          if (!r) continue;
+          if (r.kind === "string") {
+            items.push({ title: r.value });
+          } else if (r.kind === "object") {
+            const map = new Map<string, AstValue>();
+            for (const p of r.properties) map.set(p.key, p.value);
+            const title = asString(resolveRef(ctx, map.get("title"), visited));
+            const subtitle = asString(resolveRef(ctx, map.get("subtitle"), visited));
+            const image = asString(resolveRef(ctx, map.get("image"), visited));
+            const src = asString(resolveRef(ctx, map.get("src"), visited));
+            const color = asString(resolveRef(ctx, map.get("color"), visited));
+            const label = asString(resolveRef(ctx, map.get("label"), visited));
+            items.push({
+              ...(title ? { title } : {}),
+              ...(subtitle ? { subtitle } : {}),
+              ...(image ? { image } : {}),
+              ...(src ? { src } : {}),
+              ...(color ? { color } : {}),
+              ...(label ? { label } : {}),
+            });
+          }
+        }
+      }
+      const node: CylinderCarouselNode = {
+        kind: "CylinderCarousel",
+        ...base,
+        items,
+        radius,
+        tiltX,
+        rpm,
+        perspective,
+        specularLight,
+        showBackface,
+      };
+      return node;
+    }
+
+    case "InspectorPanel": {
+      const base = compileBaseProps(ctx, call, "inspector", visited, "spring-up", 0.55);
+      const title = asString(getArg(ctx, call, "title", 0, visited)) ?? "Inspector";
+      const cardTheme = asEnum(
+        ctx,
+        getArg(ctx, call, "theme", undefined, visited),
+        ["dark", "light", "auto"] as const,
+        "dark",
+        "theme"
+      );
+      const sectionsArg = getArg(ctx, call, "sections", 1, visited);
+      const sections: InspectorSection[] = [];
+      if (sectionsArg?.kind === "array") {
+        for (const secEl of sectionsArg.elements) {
+          const secR = resolveRef(ctx, secEl, visited);
+          if (!secR || secR.kind !== "object") continue;
+          const secMap = new Map<string, AstValue>();
+          for (const p of secR.properties) secMap.set(p.key, p.value);
+          const secLabel = asString(resolveRef(ctx, secMap.get("label"), visited)) ?? "Properties";
+          const ctrlsArg = resolveRef(ctx, secMap.get("controls"), visited);
+          const controls: InspectorControl[] = [];
+          if (ctrlsArg?.kind === "array") {
+            for (const cEl of ctrlsArg.elements) {
+              const cR = resolveRef(ctx, cEl, visited);
+              if (!cR || cR.kind !== "object") continue;
+              const cMap = new Map<string, AstValue>();
+              for (const p of cR.properties) cMap.set(p.key, p.value);
+              const type = asEnum(
+                ctx,
+                resolveRef(ctx, cMap.get("type"), visited),
+                ["slider", "toggle", "select", "color", "number"] as const,
+                "slider",
+                "type"
+              );
+              const label = asString(resolveRef(ctx, cMap.get("label"), visited)) ?? "Value";
+              const rawVal = resolveRef(ctx, cMap.get("value"), visited);
+              const value: string | number | boolean =
+                rawVal?.kind === "boolean"
+                  ? rawVal.value
+                  : rawVal?.kind === "number"
+                    ? rawVal.value
+                    : asString(rawVal) ?? 0;
+              const rawAnimTo = resolveRef(ctx, cMap.get("animateTo"), visited);
+              const animateTo: string | number | boolean | undefined = rawAnimTo
+                ? rawAnimTo.kind === "boolean"
+                  ? rawAnimTo.value
+                  : rawAnimTo.kind === "number"
+                    ? rawAnimTo.value
+                    : asString(rawAnimTo)
+                : undefined;
+              const at = asDuration(resolveRef(ctx, cMap.get("at"), visited));
+              const min = asNumber(resolveRef(ctx, cMap.get("min"), visited));
+              const max = asNumber(resolveRef(ctx, cMap.get("max"), visited));
+              const unit = asString(resolveRef(ctx, cMap.get("unit"), visited));
+              controls.push({
+                type,
+                label,
+                value,
+                ...(animateTo !== undefined ? { animateTo } : {}),
+                ...(at !== undefined ? { at: Math.max(0, at) } : {}),
+                ...(min !== undefined ? { min } : {}),
+                ...(max !== undefined ? { max } : {}),
+                ...(unit ? { unit } : {}),
+              });
+            }
+          }
+          sections.push({ label: secLabel, controls });
+        }
+      }
+      const node: InspectorPanelNode = {
+        kind: "InspectorPanel",
+        ...base,
+        title,
+        sections,
+        cardTheme,
+      };
+      return node;
+    }
+
+    case "CardFan3D": {
+      const base = compileBaseProps(ctx, call, "fan", visited, "spring-scale", 0.6);
+      const spreadDeg = Math.max(2, Math.min(28, asNumber(getArg(ctx, call, "spreadDeg", undefined, visited)) ?? 11));
+      const activeIndexRaw = asNumber(getArg(ctx, call, "activeIndex", undefined, visited));
+      const switchAtArg = getArg(ctx, call, "switchAt", undefined, visited);
+      const switchAt: number[] = [];
+      if (switchAtArg?.kind === "array") {
+        for (const el of switchAtArg.elements) {
+          const n = asDuration(resolveRef(ctx, el, visited));
+          if (n !== undefined && n >= 0) switchAt.push(n);
+        }
+      }
+      const cardsArg = getArg(ctx, call, "cards", 0, visited);
+      const cards: CardFanItem[] = [];
+      if (cardsArg?.kind === "array") {
+        for (const el of cardsArg.elements) {
+          const r = resolveRef(ctx, el, visited);
+          if (!r) continue;
+          if (r.kind === "string") {
+            cards.push({ title: r.value });
+          } else if (r.kind === "object") {
+            const map = new Map<string, AstValue>();
+            for (const p of r.properties) map.set(p.key, p.value);
+            const title = asString(resolveRef(ctx, map.get("title"), visited)) ?? "Card";
+            const subtitle = asString(resolveRef(ctx, map.get("subtitle"), visited));
+            const color = asString(resolveRef(ctx, map.get("color"), visited));
+            const image = asString(resolveRef(ctx, map.get("image"), visited));
+            const src = asString(resolveRef(ctx, map.get("src"), visited));
+            const label = asString(resolveRef(ctx, map.get("label"), visited));
+            cards.push({
+              title,
+              ...(subtitle ? { subtitle } : {}),
+              ...(color ? { color } : {}),
+              ...(image ? { image } : {}),
+              ...(src ? { src } : {}),
+              ...(label ? { label } : {}),
+            });
+          }
+        }
+      }
+      const activeIndex =
+        activeIndexRaw !== undefined
+          ? Math.max(0, Math.round(activeIndexRaw))
+          : Math.floor(Math.max(1, cards.length) / 2);
+      const node: CardFan3DNode = {
+        kind: "CardFan3D",
+        ...base,
+        cards,
+        spreadDeg,
+        activeIndex,
+        ...(switchAt.length > 0 ? { switchAt } : {}),
+      };
+      return node;
+    }
+
+    case "ParallaxLayer": {
+      const base = compileBaseProps(ctx, call, "parallax", visited, "none", 0.5);
+      const childrenAst = collectChildAstList(ctx, call, visited, 0);
+      const children = compileChildComponents(ctx, childrenAst, sceneId, visited);
+      const depth = Math.max(-1, Math.min(1, asNumber(getArg(ctx, call, "depth", 1, visited)) ?? 0.35));
+      const strength = Math.max(0, Math.min(3, asNumber(getArg(ctx, call, "strength", undefined, visited)) ?? 1));
+      const node: ParallaxLayerNode = {
+        kind: "ParallaxLayer",
+        ...base,
+        depth,
+        strength,
+        children,
+      };
+      return node;
+    }
+
+    case "TiltStage3D": {
+      const base = compileBaseProps(ctx, call, "tilt3d", visited, "fade-blur", 0.6);
+      const rotateX = asNumber(getArg(ctx, call, "rotateX", undefined, visited)) ?? 14;
+      const rotateY = asNumber(getArg(ctx, call, "rotateY", undefined, visited)) ?? -14;
+      const rotateZ = asNumber(getArg(ctx, call, "rotateZ", undefined, visited)) ?? 0;
+      const perspective = Math.max(400, asNumber(getArg(ctx, call, "perspective", undefined, visited)) ?? 1200);
+      const animateTilt = asBoolean(getArg(ctx, call, "animateTilt", undefined, visited)) ?? true;
+      const childrenAst = collectChildAstList(ctx, call, visited, 0);
+      const children = compileChildComponents(ctx, childrenAst, sceneId, visited);
+      const node: TiltStage3DNode = {
+        kind: "TiltStage3D",
+        ...base,
+        rotateX,
+        rotateY,
+        rotateZ,
+        perspective,
+        animateTilt,
+        children,
+      };
+      return node;
+    }
+
+    /* --- v3.4.7 Phase 2B — Batch C (Kinetic Typography & Swiss Editorial) --- */
+
+    case "VariableType": {
+      const base = compileBaseProps(ctx, call, "vtype", visited, "none", 0.5);
+      const text = asString(getArg(ctx, call, "text", 0, visited)) ?? "KINTAX";
+      const weightFrom = Math.max(100, Math.min(900, asNumber(getArg(ctx, call, "weightFrom", undefined, visited)) ?? 300));
+      const weightTo = Math.max(100, Math.min(900, asNumber(getArg(ctx, call, "weightTo", undefined, visited)) ?? 900));
+      const widthFrom = Math.max(50, Math.min(150, asNumber(getArg(ctx, call, "widthFrom", undefined, visited)) ?? 75));
+      const widthTo = Math.max(50, Math.min(150, asNumber(getArg(ctx, call, "widthTo", undefined, visited)) ?? 125));
+      const slantFrom = Math.max(-15, Math.min(15, asNumber(getArg(ctx, call, "slantFrom", undefined, visited)) ?? 0));
+      const slantTo = Math.max(-15, Math.min(15, asNumber(getArg(ctx, call, "slantTo", undefined, visited)) ?? -8));
+      const waveDelay = Math.max(0.02, asNumber(getArg(ctx, call, "waveDelay", undefined, visited)) ?? 0.28);
+      const mode = asEnum(
+        ctx,
+        getArg(ctx, call, "mode", undefined, visited),
+        ["char", "word", "line"] as const,
+        "char",
+        "mode"
+      );
+      const color = asString(getArg(ctx, call, "color", undefined, visited));
+      const node: VariableTypeNode = {
+        kind: "VariableType",
+        ...base,
+        text,
+        weightFrom,
+        weightTo,
+        widthFrom,
+        widthTo,
+        slantFrom,
+        slantTo,
+        waveDelay,
+        mode,
+        ...(color ? { color } : {}),
+      };
+      return node;
+    }
+
+    case "EchoTypeStack": {
+      const base = compileBaseProps(ctx, call, "echo", visited, "fade-blur", 0.55);
+      const text = asString(getArg(ctx, call, "text", 0, visited)) ?? "MOTION";
+      const copies = Math.max(2, Math.min(9, Math.round(asNumber(getArg(ctx, call, "copies", undefined, visited)) ?? 5)));
+      const offsetY = asNumber(getArg(ctx, call, "offsetY", undefined, visited)) ?? 22;
+      const gradArg = getArg(ctx, call, "gradientColors", undefined, visited);
+      const gradientColors: string[] = [];
+      if (gradArg?.kind === "array") {
+        for (const el of gradArg.elements) {
+          const s = asString(resolveRef(ctx, el, visited));
+          if (s) gradientColors.push(s);
+        }
+      }
+      const stagger = Math.max(0, asDuration(getArg(ctx, call, "stagger", undefined, visited)) ?? 0.08);
+      const outlineAlternating = asBoolean(getArg(ctx, call, "outlineAlternating", undefined, visited)) ?? true;
+      const node: EchoTypeStackNode = {
+        kind: "EchoTypeStack",
+        ...base,
+        text,
+        copies,
+        offsetY,
+        ...(gradientColors.length > 0 ? { gradientColors } : {}),
+        stagger,
+        outlineAlternating,
+      };
+      return node;
+    }
+
+    case "WaveText": {
+      const base = compileBaseProps(ctx, call, "wave", visited, "fade-blur", 0.55);
+      const text = asString(getArg(ctx, call, "text", 0, visited)) ?? "FLUID MOTION";
+      const amplitude = Math.max(4, Math.min(72, asNumber(getArg(ctx, call, "amplitude", undefined, visited)) ?? 26));
+      const frequency = Math.max(0.5, Math.min(5, asNumber(getArg(ctx, call, "frequency", undefined, visited)) ?? 1.6));
+      const speed = asNumber(getArg(ctx, call, "speed", undefined, visited)) ?? 1.8;
+      const fontSize = Math.max(18, Math.min(84, asNumber(getArg(ctx, call, "fontSize", undefined, visited)) ?? 44));
+      const color = asString(getArg(ctx, call, "color", undefined, visited));
+      const node: WaveTextNode = {
+        kind: "WaveText",
+        ...base,
+        text,
+        amplitude,
+        frequency,
+        speed,
+        fontSize,
+        ...(color ? { color } : {}),
+      };
+      return node;
+    }
+
+    case "MaskRevealText": {
+      const base = compileBaseProps(ctx, call, "mreveal", visited, "none", 0.55);
+      const text = asString(getArg(ctx, call, "text", 0, visited)) ?? "PURE CRAFT";
+      const maskStyle = asEnum(
+        ctx,
+        getArg(ctx, call, "maskStyle", 1, visited),
+        ["line-up", "box-wipe", "split-center", "curtain"] as const,
+        "line-up",
+        "maskStyle"
+      );
+      const lineStagger = Math.max(0, asDuration(getArg(ctx, call, "lineStagger", undefined, visited)) ?? 0.12);
+      const highlightWord = asString(getArg(ctx, call, "highlightWord", undefined, visited));
+      const color = asString(getArg(ctx, call, "color", undefined, visited));
+      const node: MaskRevealTextNode = {
+        kind: "MaskRevealText",
+        ...base,
+        text,
+        maskStyle,
+        lineStagger,
+        ...(highlightWord ? { highlightWord } : {}),
+        ...(color ? { color } : {}),
+      };
+      return node;
+    }
+
+    case "MotionTrailShape": {
+      const base = compileBaseProps(ctx, call, "mtrail", visited, "fade-blur", 0.5);
+      const shape = asEnum(
+        ctx,
+        getArg(ctx, call, "shape", 0, visited),
+        ["pill", "circle", "capsule"] as const,
+        "pill",
+        "shape"
+      );
+      const path = asEnum(
+        ctx,
+        getArg(ctx, call, "path", 1, visited),
+        ["arc", "orbit", "wave", "bounce"] as const,
+        "arc",
+        "path"
+      );
+      const color = asString(getArg(ctx, call, "color", undefined, visited));
+      const count = Math.max(1, Math.min(8, Math.round(asNumber(getArg(ctx, call, "count", undefined, visited)) ?? 3)));
+      const blurLength = Math.max(3, Math.min(12, Math.round(asNumber(getArg(ctx, call, "blurLength", undefined, visited)) ?? 8)));
+      const node: MotionTrailShapeNode = {
+        kind: "MotionTrailShape",
+        ...base,
+        shape,
+        path,
+        ...(color ? { color } : {}),
+        count,
+        blurLength,
+      };
+      return node;
+    }
+
+    case "SwissGridFrame": {
+      const base = compileBaseProps(ctx, call, "swiss", visited, "fade-blur", 0.55);
+      const columns = Math.max(1, Math.min(8, Math.round(asNumber(getArg(ctx, call, "columns", undefined, visited)) ?? 4)));
+      const rows = Math.max(1, Math.min(6, Math.round(asNumber(getArg(ctx, call, "rows", undefined, visited)) ?? 3)));
+      const hairlineOpacity = Math.max(0.04, Math.min(0.8, asNumber(getArg(ctx, call, "hairlineOpacity", undefined, visited)) ?? 0.2));
+      const indexLabels = asBoolean(getArg(ctx, call, "indexLabels", undefined, visited)) ?? true;
+      const metaArg = getArg(ctx, call, "cornerMeta", undefined, visited);
+      const cornerMeta: string[] = [];
+      if (metaArg?.kind === "array") {
+        for (const el of metaArg.elements) {
+          const s = asString(resolveRef(ctx, el, visited));
+          if (s) cornerMeta.push(s);
+        }
+      }
+      const childrenAst = collectChildAstList(ctx, call, visited, 0);
+      const children = compileChildComponents(ctx, childrenAst, sceneId, visited);
+      const node: SwissGridFrameNode = {
+        kind: "SwissGridFrame",
+        ...base,
+        columns,
+        rows,
+        hairlineOpacity,
+        indexLabels,
+        ...(cornerMeta.length > 0 ? { cornerMeta } : {}),
+        children,
+      };
+      return node;
+    }
+
+    case "KineticCounter": {
+      const base = compileBaseProps(ctx, call, "kcount", visited, "spring-scale", 0.55);
+      const to = asNumber(getArg(ctx, call, "to", 0, visited)) ?? 100;
+      const from = asNumber(getArg(ctx, call, "from", undefined, visited)) ?? 0;
+      const prefix = asString(getArg(ctx, call, "prefix", undefined, visited));
+      const suffix = asString(getArg(ctx, call, "suffix", undefined, visited));
+      const decimals = Math.max(0, Math.min(4, Math.round(asNumber(getArg(ctx, call, "decimals", undefined, visited)) ?? 0)));
+      const rollDuration = Math.max(0.2, asDuration(getArg(ctx, call, "rollDuration", undefined, visited)) ?? 1.2);
+      const staggerDigits = Math.max(0, asDuration(getArg(ctx, call, "staggerDigits", undefined, visited)) ?? 0.06);
+      const color = asString(getArg(ctx, call, "color", undefined, visited));
+      const node: KineticCounterNode = {
+        kind: "KineticCounter",
+        ...base,
+        from,
+        to,
+        ...(prefix ? { prefix } : {}),
+        ...(suffix ? { suffix } : {}),
+        decimals,
+        rollDuration,
+        staggerDigits,
+        ...(color ? { color } : {}),
+      };
+      return node;
+    }
+
+    case "StaggeredGridMask": {
+      const base = compileBaseProps(ctx, call, "gridmask", visited, "none", 0.9);
+      const cols = Math.max(2, Math.min(10, Math.round(asNumber(getArg(ctx, call, "cols", undefined, visited)) ?? 6)));
+      const rows = Math.max(2, Math.min(8, Math.round(asNumber(getArg(ctx, call, "rows", undefined, visited)) ?? 4)));
+      const pattern = asEnum(
+        ctx,
+        getArg(ctx, call, "pattern", undefined, visited),
+        ["diagonal", "random-det", "spiral", "rows"] as const,
+        "diagonal",
+        "pattern"
+      );
+      const childrenAst = collectChildAstList(ctx, call, visited, 0);
+      const children = compileChildComponents(ctx, childrenAst, sceneId, visited);
+      const node: StaggeredGridMaskNode = {
+        kind: "StaggeredGridMask",
+        ...base,
+        cols,
+        rows,
+        pattern,
+        children,
+      };
+      return node;
+    }
+
+    /* --- v3.4.7 Phase 2B — Batch D (Pro Video Editor, YouTube, Ads & Micro-Icons) --- */
+
+    case "MicroLoader": {
+      const base = compileBaseProps(ctx, call, "loader", visited, "spring-scale", 0.4);
+      const VALID_LOADERS: readonly MicroLoaderVariant[] = [
+        "ring-arc", "ring-dash", "ring-split", "dots-wave", "dots-orbit", "dots-pulse",
+        "fade-rings", "ball-bounce", "ball-squash", "clock-sweep", "hourglass", "pendulum",
+        "wifi-pulse", "signal-bars", "radar-ping", "search-scan", "mail-open", "upload-arrow",
+        "download-arrow", "truck-move", "book-flip", "spark-spin", "check-draw", "lock-click",
+        "sync-arrows", "play-pulse", "mic-level", "bell-ring", "heart-beat", "code-blink",
+      ];
+      const variant = asEnum(
+        ctx,
+        getArg(ctx, call, "variant", 0, visited),
+        VALID_LOADERS,
+        "ring-arc",
+        "variant"
+      );
+      const size = Math.max(18, Math.min(180, asNumber(getArg(ctx, call, "size", undefined, visited)) ?? 48));
+      const color = asString(getArg(ctx, call, "color", undefined, visited));
+      const speed = Math.max(0.1, asNumber(getArg(ctx, call, "speed", undefined, visited)) ?? 1);
+      const strokeWidth = Math.max(1.2, Math.min(6, asNumber(getArg(ctx, call, "strokeWidth", undefined, visited)) ?? 3));
+      const node: MicroLoaderNode = {
+        kind: "MicroLoader",
+        ...base,
+        variant,
+        size,
+        ...(color ? { color } : {}),
+        speed,
+        strokeWidth,
+      };
+      return node;
+    }
+
+    case "LowerThird": {
+      const base = compileBaseProps(ctx, call, "lthird", visited, "none", 0.5);
+      const name = asString(getArg(ctx, call, "name", 0, visited)) ?? "Speaker";
+      const role = asString(getArg(ctx, call, "role", 1, visited));
+      const accentColor = asString(getArg(ctx, call, "accentColor", undefined, visited));
+      const ltStyle = asEnum(
+        ctx,
+        getArg(ctx, call, "style", undefined, visited),
+        ["minimal", "broadcast", "glass", "editorial"] as const,
+        "broadcast",
+        "style"
+      );
+      const align = asEnum(
+        ctx,
+        getArg(ctx, call, "align", undefined, visited),
+        ["left", "right"] as const,
+        "left",
+        "align"
+      );
+      const node: LowerThirdNode = {
+        kind: "LowerThird",
+        ...base,
+        name,
+        ...(role ? { role } : {}),
+        ...(accentColor ? { accentColor } : {}),
+        ltStyle,
+        align,
+      };
+      return node;
+    }
+
+    case "ChapterCard": {
+      const base = compileBaseProps(ctx, call, "chapter", visited, "spring-up", 0.55);
+      const number = asString(getArg(ctx, call, "number", 0, visited)) ?? "01";
+      const title = asString(getArg(ctx, call, "title", 1, visited)) ?? "Introduction";
+      const subtitle = asString(getArg(ctx, call, "subtitle", undefined, visited));
+      const durationLabel = asString(getArg(ctx, call, "durationLabel", undefined, visited));
+      const cardStyle = asEnum(
+        ctx,
+        getArg(ctx, call, "style", undefined, visited),
+        ["minimal", "bold", "terminal"] as const,
+        "bold",
+        "style"
+      );
+      const node: ChapterCardNode = {
+        kind: "ChapterCard",
+        ...base,
+        number,
+        title,
+        ...(subtitle ? { subtitle } : {}),
+        ...(durationLabel ? { durationLabel } : {}),
+        cardStyle,
+      };
+      return node;
+    }
+
+    case "HookBanner": {
+      const base = compileBaseProps(ctx, call, "hook", visited, "spring-scale", 0.45);
+      const text = asString(getArg(ctx, call, "text", 0, visited)) ?? "WATCH THIS";
+      const subtext = asString(getArg(ctx, call, "subtext", 1, visited));
+      const badge = asString(getArg(ctx, call, "badge", undefined, visited));
+      const emphasis = asEnum(
+        ctx,
+        getArg(ctx, call, "emphasis", undefined, visited),
+        ["urgent", "clean", "neon"] as const,
+        "urgent",
+        "emphasis"
+      );
+      const node: HookBannerNode = {
+        kind: "HookBanner",
+        ...base,
+        text,
+        ...(subtext ? { subtext } : {}),
+        ...(badge ? { badge } : {}),
+        emphasis,
+      };
+      return node;
+    }
+
+    case "WordHighlightCaptions": {
+      const base = compileBaseProps(ctx, call, "wcaps", visited, "none", 0.3);
+      const wordsArg = getArg(ctx, call, "words", 0, visited);
+      const words: WordCaptionCue[] = [];
+      if (wordsArg?.kind === "array") {
+        for (const el of wordsArg.elements) {
+          const r = resolveRef(ctx, el, visited);
+          if (!r || r.kind !== "object") continue;
+          const map = new Map<string, AstValue>();
+          for (const p of r.properties) map.set(p.key, p.value);
+          const text = asString(resolveRef(ctx, map.get("text"), visited)) ?? "";
+          const start = asDuration(resolveRef(ctx, map.get("start"), visited)) ?? 0;
+          const end = asDuration(resolveRef(ctx, map.get("end"), visited)) ?? start + 0.4;
+          const emphasis = asBoolean(resolveRef(ctx, map.get("emphasis"), visited));
+          if (text) {
+            words.push({ text, start, end, ...(emphasis !== undefined ? { emphasis } : {}) });
+          }
+        }
+      }
+      const capStyle = asEnum(
+        ctx,
+        getArg(ctx, call, "style", 1, visited),
+        ["hormozi", "clean-pill", "karaoke-bar", "neon-pop", "editorial"] as const,
+        "hormozi",
+        "style"
+      );
+      const maxWordsPerLine = Math.max(2, Math.min(10, Math.round(asNumber(getArg(ctx, call, "maxWordsPerLine", undefined, visited)) ?? 5)));
+      const position = asEnum(
+        ctx,
+        getArg(ctx, call, "position", undefined, visited),
+        ["bottom", "center"] as const,
+        "bottom",
+        "position"
+      );
+      const node: WordHighlightCaptionsNode = {
+        kind: "WordHighlightCaptions",
+        ...base,
+        words,
+        capStyle,
+        maxWordsPerLine,
+        position,
+      };
+      return node;
+    }
+
+    case "ProgressRibbon": {
+      const base = compileBaseProps(ctx, call, "ribbon", visited, "none", 0.3);
+      const chArg = getArg(ctx, call, "chapters", undefined, visited);
+      const chapters: ProgressChapter[] = [];
+      if (chArg?.kind === "array") {
+        for (const el of chArg.elements) {
+          const r = resolveRef(ctx, el, visited);
+          if (!r || r.kind !== "object") continue;
+          const map = new Map<string, AstValue>();
+          for (const p of r.properties) map.set(p.key, p.value);
+          const label = asString(resolveRef(ctx, map.get("label"), visited)) ?? "";
+          const start = asDuration(resolveRef(ctx, map.get("start"), visited)) ?? 0;
+          const end = asDuration(resolveRef(ctx, map.get("end"), visited)) ?? start + 2;
+          if (label) chapters.push({ label, start, end });
+        }
+      }
+      const position = asEnum(
+        ctx,
+        getArg(ctx, call, "position", undefined, visited),
+        ["top", "bottom"] as const,
+        "bottom",
+        "position"
+      );
+      const thickness = Math.max(3, Math.min(18, asNumber(getArg(ctx, call, "thickness", undefined, visited)) ?? 6));
+      const showTimestamp = asBoolean(getArg(ctx, call, "showTimestamp", undefined, visited)) ?? false;
+      const node: ProgressRibbonNode = {
+        kind: "ProgressRibbon",
+        ...base,
+        ...(chapters.length > 0 ? { chapters } : {}),
+        position,
+        thickness,
+        showTimestamp,
+      };
+      return node;
+    }
+
+    case "PiPFrame": {
+      const base = compileBaseProps(ctx, call, "pip", visited, "spring-scale", 0.5);
+      const src = asString(getArg(ctx, call, "src", 0, visited)) ?? "";
+      const trimStart = Math.max(0, asDuration(getArg(ctx, call, "trimStart", undefined, visited)) ?? 0);
+      const shape = asEnum(
+        ctx,
+        getArg(ctx, call, "shape", undefined, visited),
+        ["circle", "squircle", "rounded"] as const,
+        "circle",
+        "shape"
+      );
+      const corner = asEnum(
+        ctx,
+        getArg(ctx, call, "corner", undefined, visited),
+        ["bottom-right", "bottom-left", "top-right", "top-left"] as const,
+        "bottom-right",
+        "corner"
+      );
+      const borderGlow = asBoolean(getArg(ctx, call, "borderGlow", undefined, visited)) ?? true;
+      const speakingWave = asBoolean(getArg(ctx, call, "speakingWave", undefined, visited)) ?? false;
+      const node: PiPFrameNode = {
+        kind: "PiPFrame",
+        ...base,
+        src,
+        trimStart,
+        shape,
+        corner,
+        borderGlow,
+        speakingWave,
+      };
+      return node;
+    }
+
+    case "SplitScreenClip": {
+      const base = compileBaseProps(ctx, call, "splitclip", visited, "fade-blur", 0.5);
+      const childrenAst = collectChildAstList(ctx, call, visited, 0);
+      const children = compileChildComponents(ctx, childrenAst, sceneId, visited);
+      const layout = asEnum(
+        ctx,
+        getArg(ctx, call, "layout", 1, visited),
+        ["left-right", "top-bottom"] as const,
+        "left-right",
+        "layout"
+      );
+      const ratio = Math.max(0.25, Math.min(0.75, asNumber(getArg(ctx, call, "ratio", undefined, visited)) ?? 0.5));
+      const dividerStyle = asEnum(
+        ctx,
+        getArg(ctx, call, "dividerStyle", undefined, visited),
+        ["line", "glow", "none"] as const,
+        "line",
+        "dividerStyle"
+      );
+      const topLabel = asString(getArg(ctx, call, "topLabel", undefined, visited));
+      const bottomLabel = asString(getArg(ctx, call, "bottomLabel", undefined, visited));
+      const node: SplitScreenClipNode = {
+        kind: "SplitScreenClip",
+        ...base,
+        layout,
+        ratio,
+        dividerStyle,
+        ...(topLabel ? { topLabel } : {}),
+        ...(bottomLabel ? { bottomLabel } : {}),
+        children,
+      };
+      return node;
+    }
+
+    case "SocialProofCard": {
+      const base = compileBaseProps(ctx, call, "proof", visited, "spring-up", 0.55);
+      const platform = asEnum(
+        ctx,
+        getArg(ctx, call, "platform", 0, visited),
+        ["x", "youtube", "producthunt", "review"] as const,
+        "review",
+        "platform"
+      );
+      const author = asString(getArg(ctx, call, "author", 1, visited)) ?? "Alex";
+      const quote = asString(getArg(ctx, call, "quote", 2, visited)) ?? "Ships 60fps videos effortlessly.";
+      const handle = asString(getArg(ctx, call, "handle", undefined, visited));
+      const avatar = asString(getArg(ctx, call, "avatar", undefined, visited));
+      const rating = asNumber(getArg(ctx, call, "rating", undefined, visited));
+      const metric = asString(getArg(ctx, call, "metric", undefined, visited));
+      const node: SocialProofCardNode = {
+        kind: "SocialProofCard",
+        ...base,
+        platform,
+        author,
+        quote,
+        ...(handle ? { handle } : {}),
+        ...(avatar ? { avatar } : {}),
+        ...(rating !== undefined ? { rating } : {}),
+        ...(metric ? { metric } : {}),
+      };
+      return node;
+    }
+
+    case "WatermarkBadge": {
+      const base = compileBaseProps(ctx, call, "watermark", visited, "none", 0.3);
+      const logoText = asString(getArg(ctx, call, "logoText", 0, visited)) ?? "KINTAX";
+      const icon = asString(getArg(ctx, call, "icon", undefined, visited));
+      const position = asEnum(
+        ctx,
+        getArg(ctx, call, "position", undefined, visited),
+        ["top-left", "top-right", "bottom-left", "bottom-right"] as const,
+        "bottom-right",
+        "position"
+      );
+      const opacity = Math.max(0.1, Math.min(1, asNumber(getArg(ctx, call, "opacity", undefined, visited)) ?? 0.72));
+      const node: WatermarkBadgeNode = {
+        kind: "WatermarkBadge",
+        ...base,
+        logoText,
+        ...(icon ? { icon } : {}),
+        position,
+        opacity,
+      };
+      return node;
+    }
+
     default: {
       addError(
         ctx,
@@ -2800,7 +4075,14 @@ function collectAudioCuesFromComponent(
     node.kind === "SelectionBox" ||
     node.kind === "Overlay" ||
     node.kind === "Pin" ||
-    node.kind === "SafeZone"
+    node.kind === "SafeZone" ||
+    node.kind === "NeonBorderBox" ||
+    node.kind === "GlassCard" ||
+    node.kind === "ParallaxLayer" ||
+    node.kind === "TiltStage3D" ||
+    node.kind === "SwissGridFrame" ||
+    node.kind === "StaggeredGridMask" ||
+    node.kind === "SplitScreenClip"
   ) {
     for (const child of node.children) {
       collectAudioCuesFromComponent(
@@ -2826,6 +4108,16 @@ function collectVideoClipsFromComponent(
       id: node.id,
       src: node.src,
       trimStart: node.trimStart,
+      ...(node.trimEnd !== undefined ? { trimEnd: node.trimEnd } : {}),
+      ...(node.speed !== undefined ? { speed: node.speed } : {}),
+      ...(node.speedRamp ? { speedRamp: node.speedRamp } : {}),
+      ...(node.freezeAt !== undefined ? { freezeAt: node.freezeAt } : {}),
+      ...(node.freezeDuration !== undefined ? { freezeDuration: node.freezeDuration } : {}),
+      ...(node.crop ? { crop: node.crop } : {}),
+      ...(node.maskShape ? { maskShape: node.maskShape } : {}),
+      ...(node.pip ? { pip: node.pip } : {}),
+      ...(node.pipScale !== undefined ? { pipScale: node.pipScale } : {}),
+      ...(node.volume !== undefined ? { volume: node.volume } : {}),
       muted: node.muted,
       fit: node.fit,
       blur: node.blur,
@@ -2866,7 +4158,14 @@ function collectVideoClipsFromComponent(
     node.kind === "CompareSplit" ||
     node.kind === "Overlay" ||
     node.kind === "Pin" ||
-    node.kind === "SafeZone"
+    node.kind === "SafeZone" ||
+    node.kind === "NeonBorderBox" ||
+    node.kind === "GlassCard" ||
+    node.kind === "ParallaxLayer" ||
+    node.kind === "TiltStage3D" ||
+    node.kind === "SwissGridFrame" ||
+    node.kind === "StaggeredGridMask" ||
+    node.kind === "SplitScreenClip"
   ) {
     for (const child of node.children) {
       collectVideoClipsFromComponent(ctx, child, sceneId, startTime, duration);
@@ -2941,7 +4240,14 @@ function indexSceneNodes(
       node.kind === "SelectionBox" ||
       node.kind === "Overlay" ||
       node.kind === "Pin" ||
-      node.kind === "SafeZone"
+      node.kind === "SafeZone" ||
+      node.kind === "NeonBorderBox" ||
+      node.kind === "GlassCard" ||
+      node.kind === "ParallaxLayer" ||
+      node.kind === "TiltStage3D" ||
+      node.kind === "SwissGridFrame" ||
+      node.kind === "StaggeredGridMask" ||
+      node.kind === "SplitScreenClip"
     ) {
       indexSceneNodes(
         node.children,
@@ -3065,6 +4371,15 @@ function compileSceneCall(
     0,
     asDuration(getArg(ctx, call, "sfxDelay", undefined, visited)) ?? 0
   );
+  const autoSfxArg = getArg(ctx, call, "autoSfx", undefined, visited);
+  const autoSfx = autoSfxArg !== undefined ? asBoolean(autoSfxArg) : undefined;
+  const autoSfxIntensityRaw = asNumber(
+    getArg(ctx, call, "autoSfxIntensity", undefined, visited)
+  );
+  const autoSfxIntensity =
+    autoSfxIntensityRaw !== undefined
+      ? Math.max(0, Math.min(1, autoSfxIntensityRaw))
+      : undefined;
 
   // Extract children from named `children`, positional array, or positional calls
   // Note: positional index 0 on Scene might be duration (if number/duration) OR array/call
@@ -3217,7 +4532,7 @@ function compileSceneCall(
         }
       }
     }
-    if (camera?.follow) {
+    if (camera?.follow && camera.follow !== "cursor") {
       const resolved = resolveTargetRef(targets, camera.follow);
       if (!resolved.ok) {
         if (resolved.reason === "invalid-part") {
@@ -3253,6 +4568,8 @@ function compileSceneCall(
     backdrop,
     sfx,
     sfxVolume,
+    ...(autoSfx !== undefined ? { autoSfx } : {}),
+    ...(autoSfxIntensity !== undefined ? { autoSfxIntensity } : {}),
     subtitles,
     children,
     ...(isPlaceholder ? { isPlaceholder: true } : {}),
@@ -3345,6 +4662,8 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
   let title: string | undefined;
   let bgm: string | undefined;
   let bgmVolume = 0.35;
+  let autoSfx: boolean | undefined;
+  let autoSfxIntensity: number | undefined;
   let postFx: PostFxConfig | undefined;
   let subtitles: SubtitleTrackNode | undefined;
 
@@ -3411,6 +4730,14 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
     const bgmVolRaw = asNumber(getArg(ctx, videoCall, "bgmVolume"));
     if (bgmVolRaw !== undefined) {
       bgmVolume = Math.max(0, Math.min(1, bgmVolRaw));
+    }
+    const videoAutoSfxArg = getArg(ctx, videoCall, "autoSfx");
+    if (videoAutoSfxArg !== undefined) {
+      autoSfx = asBoolean(videoAutoSfxArg);
+    }
+    const videoAutoSfxIntRaw = asNumber(getArg(ctx, videoCall, "autoSfxIntensity"));
+    if (videoAutoSfxIntRaw !== undefined) {
+      autoSfxIntensity = Math.max(0, Math.min(1, videoAutoSfxIntRaw));
     }
 
     const postFxArg = getArg(ctx, videoCall, "postFx");
@@ -3658,6 +4985,134 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
         compiledScene.duration
       );
     }
+
+    // Auto-Foley SFX Event Compiler (deduplicates within 80ms against explicit cues)
+    const sceneAutoSfx = compiledScene.autoSfx ?? autoSfx ?? false;
+    if (sceneAutoSfx) {
+      const intensity = compiledScene.autoSfxIntensity ?? autoSfxIntensity ?? 0.7;
+      const scaleVol = (base: number) =>
+        Number(Math.max(0.05, Math.min(1, base * intensity)).toFixed(3));
+      const emitAuto = (timeSec: number, sfxId: string, baseVol: number, src: string) => {
+        const tRounded = Number(Math.max(0, timeSec).toFixed(4));
+        const collides = ctx.audioCues.some(
+          (existing) => Math.abs(existing.time - tRounded) < 0.08
+        );
+        if (collides) return;
+        ctx.audioCues.push({
+          time: tRounded,
+          sfx: sfxId,
+          volume: scaleVol(baseVol),
+          sceneId: compiledScene.id,
+          source: `auto:${src}`,
+        });
+      };
+
+      // 1. Transition boundary cue
+      if (i > 0) {
+        const tr = compiledScene.transition;
+        if (tr === "flash-slam" || tr === "crash-zoom-blur" || tr === "portal-zoom") {
+          emitAuto(startTime, "sub_boom_clean", 0.65, `${compiledScene.id}:transition`);
+        } else if (tr === "glitch-slices" || tr === "rgb-glitch-cut") {
+          emitAuto(startTime, "shutter_snap", 0.5, `${compiledScene.id}:transition`);
+        } else if (
+          tr.startsWith("whip-") ||
+          tr.startsWith("zoom-punch") ||
+          tr === "swiss-grid-wipe" ||
+          tr === "shared-morph" ||
+          tr === "cube-spin-3d" ||
+          tr === "liquid-blob-wipe" ||
+          tr === "clock-wipe" ||
+          tr === "film-burn" ||
+          tr === "tile-flip" ||
+          tr === "accordion-fold"
+        ) {
+          emitAuto(startTime, "whoosh_air_fast", 0.52, `${compiledScene.id}:transition`);
+        }
+      }
+
+      // 2. Recursive component walk for deterministic micro-foley cues
+      const walkAuto = (node: ComponentNode, parentDelay: number) => {
+        const nodeDelay =
+          "delay" in node && typeof node.delay === "number" ? node.delay : 0;
+        const nodeEnter =
+          "enter" in node && typeof node.enter === "string" ? node.enter : undefined;
+        const nodeDuration =
+          "duration" in node && typeof node.duration === "number" ? node.duration : 0.7;
+        const effDelay = parentDelay + nodeDelay;
+        const absBase = startTime + effDelay;
+
+        if (node.kind === "AIGlowPrompt") {
+          const textLen = Math.min(node.prompt.length, 32);
+          const cps = Math.max(8, node.cps || 22);
+          const tickCount = Math.min(6, Math.max(2, Math.round(textLen / 5)));
+          const span = Math.max(0.25, Math.min(compiledScene.duration - effDelay, textLen / cps));
+          for (let k = 0; k < tickCount; k++) {
+            emitAuto(
+              absBase + (node.typingStart ?? 0.1) + (k / tickCount) * span,
+              "key_tick_crisp",
+              0.28,
+              `${node.id}:type-${k}`
+            );
+          }
+        } else if (nodeEnter === "typewriter" || nodeEnter === "glow-type") {
+          const ticks = 4;
+          const dur = Math.max(0.32, Math.min(1.2, nodeDuration));
+          for (let k = 0; k < ticks; k++) {
+            emitAuto(absBase + (k / ticks) * dur, "key_tick_crisp", 0.24, `${node.id}:enter-tick-${k}`);
+          }
+        }
+
+        if (node.kind === "CursorClick") {
+          const clickT = startTime + parentDelay + node.clickAt;
+          if (clickT - 0.18 >= startTime) {
+            emitAuto(clickT - 0.18, "ui_hover_soft", 0.3, `${node.id}:hover`);
+          }
+          emitAuto(clickT, "shutter_snap", 0.52, `${node.id}:click`);
+        } else if (node.kind === "ContextActionBar") {
+          if (node.hoverAt !== undefined) {
+            emitAuto(startTime + parentDelay + node.hoverAt, "ui_hover_soft", 0.32, `${node.id}:hover`);
+          }
+          if (node.clickAt !== undefined) {
+            emitAuto(startTime + parentDelay + node.clickAt, "shutter_snap", 0.48, `${node.id}:click`);
+          }
+        } else if (node.kind === "NeonBorderBox" || node.kind === "HorizonBeam") {
+          emitAuto(absBase, "neon_hum_rise", 0.42, `${node.id}:neon`);
+        } else if (node.kind === "SparkleMorph") {
+          emitAuto(absBase, "sparkle_chime", 0.45, `${node.id}:sparkle`);
+          if (node.morphAt !== undefined) {
+            emitAuto(startTime + parentDelay + node.morphAt, "neon_hum_rise", 0.38, `${node.id}:morph`);
+          }
+        } else if (node.kind === "ChecklistCard") {
+          node.items.forEach((item, idx) => {
+            if (item.checkAt !== undefined) {
+              emitAuto(startTime + parentDelay + item.checkAt, "ui_hover_soft", 0.36, `${node.id}:check-${idx}`);
+            }
+          });
+        } else if (node.kind === "HookBanner") {
+          emitAuto(absBase, "sub_boom_clean", 0.44, `${node.id}:hook`);
+        } else if (node.kind === "ChapterCard") {
+          emitAuto(absBase, "whoosh_air_fast", 0.4, `${node.id}:chapter`);
+        } else if (node.kind === "LowerThird" || node.kind === "SocialProofCard") {
+          emitAuto(absBase, "ui_hover_soft", 0.34, `${node.id}:reveal`);
+        } else if (node.kind === "KineticCounter") {
+          emitAuto(absBase, "key_tick_crisp", 0.32, `${node.id}:roll`);
+        }
+
+        if ("children" in node && Array.isArray((node as { children?: ComponentNode[] }).children)) {
+          for (const ch of (node as { children: ComponentNode[] }).children) {
+            walkAuto(ch, effDelay);
+          }
+        }
+        if (node.kind === "Split") {
+          for (const ch of node.left) walkAuto(ch, effDelay);
+          for (const ch of node.right) walkAuto(ch, effDelay);
+        }
+      };
+
+      for (const child of compiledScene.children) {
+        walkAuto(child, 0);
+      }
+    }
   }
 
   // Sort audio cues deterministically by timestamp
@@ -3683,6 +5138,8 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
     title,
     bgm,
     bgmVolume,
+    ...(autoSfx !== undefined ? { autoSfx } : {}),
+    ...(autoSfxIntensity !== undefined ? { autoSfxIntensity } : {}),
     postFx,
     scenes,
     subtitles,

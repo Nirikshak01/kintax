@@ -1,11 +1,79 @@
-import React, { createContext, useContext, useLayoutEffect } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 import type { RefObject } from "react";
 import { useClock } from "../core/clock";
+import type { NormalizedBounds } from "../core/camera";
 
 export interface ClickTargetTiming {
   targetId: string;
   clickAt: number;
   label?: string;
+}
+
+export interface TargetBoundsRegistryValue {
+  registerBounds: (id: string, bounds: NormalizedBounds | null) => void;
+  getBounds: (id: string) => NormalizedBounds | undefined;
+  snapshotBounds: () => Record<string, NormalizedBounds>;
+}
+
+const noopRegistry: TargetBoundsRegistryValue = {
+  registerBounds: () => {},
+  getBounds: () => undefined,
+  snapshotBounds: () => ({}),
+};
+
+export const TargetBoundsRegistryContext =
+  createContext<TargetBoundsRegistryValue>(noopRegistry);
+
+export const TargetBoundsRegistryProvider: React.FC<{
+  children: React.ReactNode;
+}> = ({ children }) => {
+  const mapRef = useRef<Map<string, NormalizedBounds>>(new Map());
+
+  const registerBounds = useCallback(
+    (id: string, bounds: NormalizedBounds | null) => {
+      if (!id) return;
+      if (!bounds) {
+        mapRef.current.delete(id);
+      } else {
+        mapRef.current.set(id, bounds);
+      }
+    },
+    []
+  );
+
+  const getBounds = useCallback((id: string) => {
+    return mapRef.current.get(id);
+  }, []);
+
+  const snapshotBounds = useCallback(() => {
+    const out: Record<string, NormalizedBounds> = {};
+    mapRef.current.forEach((v, k) => {
+      out[k] = v;
+    });
+    return out;
+  }, []);
+
+  const value = useMemo<TargetBoundsRegistryValue>(
+    () => ({ registerBounds, getBounds, snapshotBounds }),
+    [registerBounds, getBounds, snapshotBounds]
+  );
+
+  return (
+    <TargetBoundsRegistryContext.Provider value={value}>
+      {children}
+    </TargetBoundsRegistryContext.Provider>
+  );
+};
+
+export function useTargetBoundsRegistry(): TargetBoundsRegistryValue {
+  return useContext(TargetBoundsRegistryContext);
 }
 
 export interface SceneContextValue {

@@ -42,6 +42,38 @@ import { TickerView } from "./Ticker";
 import { TimelineUIView } from "./TimelineUI";
 import { VectorStageView } from "./VectorStage";
 import { VideoClipView } from "./VideoClip";
+import { NeonBorderBoxView } from "./NeonBorderBox";
+import { AIGlowPromptView } from "./AIGlowPrompt";
+import { SparkleMorphView } from "./SparkleMorph";
+import { HorizonBeamView } from "./HorizonBeam";
+import { ChecklistCardView } from "./ChecklistCard";
+import { ContextActionBarView } from "./ContextActionBar";
+import { CTABannerView } from "./CTABanner";
+import { GlassCardView } from "./GlassCard";
+import { OrbitCarouselView } from "./OrbitCarousel";
+import { CylinderCarouselView } from "./CylinderCarousel";
+import { InspectorPanelView } from "./InspectorPanel";
+import { CardFan3DView } from "./CardFan3D";
+import { ParallaxLayerView } from "./ParallaxLayer";
+import { TiltStage3DView } from "./TiltStage3D";
+import { VariableTypeView } from "./VariableType";
+import { EchoTypeStackView } from "./EchoTypeStack";
+import { WaveTextView } from "./WaveText";
+import { MaskRevealTextView } from "./MaskRevealText";
+import { MotionTrailShapeView } from "./MotionTrailShape";
+import { SwissGridFrameView } from "./SwissGridFrame";
+import { KineticCounterView } from "./KineticCounter";
+import { StaggeredGridMaskView } from "./StaggeredGridMask";
+import { MicroLoaderView } from "./MicroLoader";
+import { LowerThirdView } from "./LowerThird";
+import { ChapterCardView } from "./ChapterCard";
+import { HookBannerView } from "./HookBanner";
+import { WordHighlightCaptionsView } from "./WordHighlightCaptions";
+import { ProgressRibbonView } from "./ProgressRibbon";
+import { PiPFrameView } from "./PiPFrame";
+import { SplitScreenClipView } from "./SplitScreenClip";
+import { SocialProofCardView } from "./SocialProofCard";
+import { WatermarkBadgeView } from "./WatermarkBadge";
 import { useClickTargets, useSceneTime } from "./context";
 import { computeExitStyle, computeIdleMotion } from "./surface";
 
@@ -139,6 +171,43 @@ function getWrapperBaseStyle(node: ComponentNode): CSSProperties {
         pointerEvents: "none",
         zIndex: 1,
       };
+    case "SparkleMorph":
+      return {
+        position: "absolute",
+        inset: 0,
+        pointerEvents: "none",
+        zIndex: 35,
+      };
+    case "ContextActionBar":
+      return {
+        display: "inline-flex",
+        width: "fit-content",
+        maxWidth: "100%",
+        margin: "0 auto",
+      };
+    case "HorizonBeam":
+      return {
+        width: "100%",
+        maxWidth: "100%",
+        pointerEvents: "none",
+      };
+    case "ProgressRibbon":
+    case "PiPFrame":
+    case "WatermarkBadge":
+      return {
+        position: "absolute",
+        inset: 0,
+        pointerEvents: "none",
+        zIndex: 44,
+      };
+    case "MicroLoader":
+    case "KineticCounter":
+      return {
+        display: "inline-flex",
+        width: "fit-content",
+        maxWidth: "100%",
+        margin: "0 auto",
+      };
     case "SafeZone":
       return {
         width: "100%",
@@ -207,9 +276,12 @@ const TargetIdWrapper: React.FC<{
     ...(exitStyle.pointerEvents ? { pointerEvents: exitStyle.pointerEvents } : {}),
   };
 
+  const morphId = "morphId" in node ? node.morphId : undefined;
+
   return (
     <div
       data-kintax-id={node.id}
+      data-morph-id={morphId || undefined}
       data-click-scale={pressScale !== 1 ? String(pressScale) : undefined}
       data-exit-active={exitStyle.active ? "true" : undefined}
       data-idle={idleType && idleType !== "none" ? idleType : undefined}
@@ -433,6 +505,198 @@ export const RendererRegistry: React.FC<{ node: ComponentNode }> = ({
       );
     case "AudioCue":
       return null;
+    case "NeonBorderBox":
+      return (
+        <TargetIdWrapper node={node}>
+          <NeonBorderBoxView node={node} />
+        </TargetIdWrapper>
+      );
+    case "AIGlowPrompt":
+      return (
+        <TargetIdWrapper node={node}>
+          <AIGlowPromptView node={node} />
+        </TargetIdWrapper>
+      );
+    case "SparkleMorph":
+      return (
+        <TargetIdWrapper node={node}>
+          <SparkleMorphView node={node} />
+        </TargetIdWrapper>
+      );
+    case "HorizonBeam":
+      return (
+        <TargetIdWrapper node={node}>
+          <HorizonBeamView node={node} />
+        </TargetIdWrapper>
+      );
+    case "ChecklistCard":
+      return (
+        <TargetIdWrapper node={node}>
+          <ChecklistCardView node={node} />
+        </TargetIdWrapper>
+      );
+    case "ContextActionBar":
+      return (
+        <TargetIdWrapper node={node}>
+          <ContextActionBarView node={node} />
+        </TargetIdWrapper>
+      );
+    case "CTABanner":
+      return (
+        <TargetIdWrapper node={node}>
+          <CTABannerView node={node} />
+        </TargetIdWrapper>
+      );
+    case "GlassCard":
+      return (
+        <TargetIdWrapper node={node}>
+          <GlassCardView node={node} />
+        </TargetIdWrapper>
+      );
+    case "OrbitCarousel":
+      return (
+        <TargetIdWrapper node={node}>
+          <OrbitCarouselView node={node} />
+        </TargetIdWrapper>
+      );
+    case "CylinderCarousel":
+      return (
+        <TargetIdWrapper node={node}>
+          <CylinderCarouselView node={node} />
+        </TargetIdWrapper>
+      );
+    case "InspectorPanel":
+      return (
+        <TargetIdWrapper node={node}>
+          <InspectorPanelView node={node} />
+        </TargetIdWrapper>
+      );
+    case "CardFan3D":
+      return (
+        <TargetIdWrapper node={node}>
+          <CardFan3DView node={node} />
+        </TargetIdWrapper>
+      );
+    case "ParallaxLayer":
+      return (
+        <TargetIdWrapper node={node}>
+          <ParallaxLayerView node={node} />
+        </TargetIdWrapper>
+      );
+    case "TiltStage3D":
+      return (
+        <TargetIdWrapper node={node}>
+          <TiltStage3DView node={node} />
+        </TargetIdWrapper>
+      );
+    case "VariableType":
+      return (
+        <TargetIdWrapper node={node}>
+          <VariableTypeView node={node} />
+        </TargetIdWrapper>
+      );
+    case "EchoTypeStack":
+      return (
+        <TargetIdWrapper node={node}>
+          <EchoTypeStackView node={node} />
+        </TargetIdWrapper>
+      );
+    case "WaveText":
+      return (
+        <TargetIdWrapper node={node}>
+          <WaveTextView node={node} />
+        </TargetIdWrapper>
+      );
+    case "MaskRevealText":
+      return (
+        <TargetIdWrapper node={node}>
+          <MaskRevealTextView node={node} />
+        </TargetIdWrapper>
+      );
+    case "MotionTrailShape":
+      return (
+        <TargetIdWrapper node={node}>
+          <MotionTrailShapeView node={node} />
+        </TargetIdWrapper>
+      );
+    case "SwissGridFrame":
+      return (
+        <TargetIdWrapper node={node}>
+          <SwissGridFrameView node={node} />
+        </TargetIdWrapper>
+      );
+    case "KineticCounter":
+      return (
+        <TargetIdWrapper node={node}>
+          <KineticCounterView node={node} />
+        </TargetIdWrapper>
+      );
+    case "StaggeredGridMask":
+      return (
+        <TargetIdWrapper node={node}>
+          <StaggeredGridMaskView node={node} />
+        </TargetIdWrapper>
+      );
+    case "MicroLoader":
+      return (
+        <TargetIdWrapper node={node}>
+          <MicroLoaderView node={node} />
+        </TargetIdWrapper>
+      );
+    case "LowerThird":
+      return (
+        <TargetIdWrapper node={node}>
+          <LowerThirdView node={node} />
+        </TargetIdWrapper>
+      );
+    case "ChapterCard":
+      return (
+        <TargetIdWrapper node={node}>
+          <ChapterCardView node={node} />
+        </TargetIdWrapper>
+      );
+    case "HookBanner":
+      return (
+        <TargetIdWrapper node={node}>
+          <HookBannerView node={node} />
+        </TargetIdWrapper>
+      );
+    case "WordHighlightCaptions":
+      return (
+        <TargetIdWrapper node={node}>
+          <WordHighlightCaptionsView node={node} />
+        </TargetIdWrapper>
+      );
+    case "ProgressRibbon":
+      return (
+        <TargetIdWrapper node={node}>
+          <ProgressRibbonView node={node} />
+        </TargetIdWrapper>
+      );
+    case "PiPFrame":
+      return (
+        <TargetIdWrapper node={node}>
+          <PiPFrameView node={node} />
+        </TargetIdWrapper>
+      );
+    case "SplitScreenClip":
+      return (
+        <TargetIdWrapper node={node}>
+          <SplitScreenClipView node={node} />
+        </TargetIdWrapper>
+      );
+    case "SocialProofCard":
+      return (
+        <TargetIdWrapper node={node}>
+          <SocialProofCardView node={node} />
+        </TargetIdWrapper>
+      );
+    case "WatermarkBadge":
+      return (
+        <TargetIdWrapper node={node}>
+          <WatermarkBadgeView node={node} />
+        </TargetIdWrapper>
+      );
     default: {
       const _exhaustive: never = node;
       return _exhaustive ? null : null;

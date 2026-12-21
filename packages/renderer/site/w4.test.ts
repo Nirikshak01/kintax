@@ -73,10 +73,18 @@ test("LandingView and DocsView render v3.4 copy, OS installer tabs, v3.4 highlig
   assert.ok(landingHtml.includes("Replay stream"));
   assert.ok(landingHtml.includes("NEW IN v3.4"));
   assert.ok(landingHtml.includes("NEW IN v3.4.2"));
+  assert.ok(landingHtml.includes("NEW IN v3.4.4"));
+  assert.ok(landingHtml.includes("NEW IN v3.4.6"));
+  assert.ok(landingHtml.includes("NEW IN v3.4.7"));
+  assert.ok(landingHtml.includes("Twelve showcase presets."));
   assert.ok(landingHtml.includes("v3.4 Motion Reel"));
   assert.ok(landingHtml.includes("v3.4.2 Director Cut"));
+  assert.ok(landingHtml.includes("v3.4.4 Neon &amp; 3D Lab"));
+  assert.ok(landingHtml.includes("v3.4.6 Kinetic &amp; Editor"));
+  assert.ok(landingHtml.includes("v3.4.7 Director Cut"));
   assert.ok(landingHtml.includes("Linux / macOS"));
   assert.ok(landingHtml.includes("Windows (PowerShell)"));
+  assert.ok(landingHtml.includes("Web MCP"));
   assert.ok(
     landingHtml.includes(
       "curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh | sh"
@@ -88,6 +96,7 @@ test("LandingView and DocsView render v3.4 copy, OS installer tabs, v3.4 highlig
     React.createElement(DocsView, { onNavigate: noop })
   );
   assert.ok(docsHtml.includes("Kintax v3.4.2 Documentation"));
+  assert.ok(docsHtml.includes("https://kintax-mcp.kintax-mcp.workers.dev/mcp"));
   assert.ok(docsHtml.includes("OpenUI Lang v3.4 Reference"));
   assert.ok(docsHtml.includes("createStreamingParser"));
   assert.ok(docsHtml.includes("SubtitleTrack([...]"));

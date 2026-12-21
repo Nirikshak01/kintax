@@ -8,6 +8,7 @@ import {
   Code2,
   Cpu,
   Film,
+  Globe,
   Grid2x2,
   Image as ImageIcon,
   Layers,
@@ -43,6 +44,7 @@ const INSTALL_CMD_UNIX =
   "curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh | sh";
 const INSTALL_CMD_WIN =
   "irm https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.ps1 | iex";
+const INSTALL_URL_WEB_MCP = "https://kintax-mcp.kintax-mcp.workers.dev/mcp";
 
 const HOW_IT_WORKS_STEPS = [
   {
@@ -166,9 +168,13 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
   const heroTimeline = streamTimeline ?? baseHeroTimeline;
   const heroDuration = Math.max(0.1, heroTimeline.duration);
 
-  const [installOS, setInstallOS] = useState<"unix" | "windows">("unix");
+  const [installOS, setInstallOS] = useState<"unix" | "windows" | "mcp">("unix");
   const activeInstallCmd =
-    installOS === "windows" ? INSTALL_CMD_WIN : INSTALL_CMD_UNIX;
+    installOS === "windows"
+      ? INSTALL_CMD_WIN
+      : installOS === "mcp"
+        ? INSTALL_URL_WEB_MCP
+        : INSTALL_CMD_UNIX;
 
   const [heroAspect, setHeroAspect] = useState<AspectRatio>("16:9");
   const [heroPlaying, setHeroPlaying] = useState(true);
@@ -275,14 +281,30 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
               <span>OFFICIAL @openuidev/lang-core • v3.4 • MONID-POWERED</span>
             </div>
 
-            {/* Editorial Serif Headline + Terracotta Rough.js Underline */}
+            {/* Editorial Headline + Inline Kintax Mascot Pill + Terracotta Rough.js Underline */}
             <h1
-              className="mt-6 max-w-3xl text-[44px] sm:text-[64px] lg:text-[74px] leading-[0.98] tracking-[-0.03em] text-[#141413]"
+              className="mt-7 max-w-4xl pt-3 sm:pt-4 text-[42px] sm:text-[62px] lg:text-[74px] leading-[1.14] tracking-[-0.03em] text-[#141413]"
               style={{ fontFamily: '"Instrument Serif", Georgia, serif' }}
             >
-              Motion graphics your agent can{" "}
+              Direct with{" "}
+              <span className="relative inline-flex items-center align-middle mx-1 sm:mx-2 -translate-y-[0.06em] rounded-[16px] sm:rounded-[20px] border border-[#141413]/10 bg-white pl-[58px] sm:pl-[78px] lg:pl-[90px] pr-3.5 sm:pr-5 lg:pr-6 py-1 sm:py-1.5 lg:py-2 shadow-[0_10px_28px_rgba(20,20,19,0.07)]">
+                <img
+                  src="/favicon.svg"
+                  alt="Kintax mascot"
+                  className="pointer-events-none absolute left-1.5 sm:left-2 lg:left-2.5 -top-3.5 sm:-top-5 lg:-top-6 h-[52px] w-[52px] sm:h-[72px] sm:w-[72px] lg:h-[82px] lg:w-[82px] object-contain drop-shadow-[0_6px_14px_rgba(20,20,19,0.12)]"
+                />
+                <span
+                  className="not-italic font-bold tracking-[-0.035em] text-[#141413] text-[0.68em] sm:text-[0.7em] leading-none"
+                  style={{ fontFamily: '"Space Grotesk", "Plus Jakarta Sans", sans-serif' }}
+                >
+                  Kintax
+                </span>
+              </span>{" "}
+              in
+              <br />
+              one{" "}
               <span className="relative inline-block italic text-[#141413]">
-                <span className="relative z-10">direct.</span>
+                <span className="relative z-10">script.</span>
                 <svg
                   viewBox={heroUnderline.viewBox}
                   preserveAspectRatio="none"
@@ -348,15 +370,35 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                 >
                   Windows (PowerShell)
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={installOS === "mcp"}
+                  onClick={() => setInstallOS("mcp")}
+                  className={`rounded-lg px-3 py-1 font-mono text-[11px] font-semibold transition-colors cursor-pointer ${
+                    installOS === "mcp"
+                      ? "bg-[#141413] text-[#F7F5F0]"
+                      : "text-[#6B6860] hover:text-[#141413]"
+                  }`}
+                >
+                  Web MCP
+                </button>
               </div>
 
               <div className="w-fit max-w-full">
                 <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#141413]/15 bg-[#141413] px-4 py-2.5 text-[#F7F5F0] shadow-sm">
                   <div className="flex min-w-0 items-center gap-2.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                    <Terminal
-                      className="h-4 w-4 shrink-0 text-[#D97757]"
-                      aria-hidden="true"
-                    />
+                    {installOS === "mcp" ? (
+                      <Globe
+                        className="h-4 w-4 shrink-0 text-[#D97757]"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Terminal
+                        className="h-4 w-4 shrink-0 text-[#D97757]"
+                        aria-hidden="true"
+                      />
+                    )}
                     <code className="font-mono text-xs sm:text-[12.5px] whitespace-nowrap text-[#F7F5F0]/95">
                       {activeInstallCmd}
                     </code>
@@ -661,7 +703,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
                   className="mt-1.5 text-3xl sm:text-4xl tracking-[-0.02em] text-[#141413]"
                   style={{ fontFamily: '"Instrument Serif", Georgia, serif' }}
                 >
-                  Fourteen curated themes. Nine showcase presets.
+                  Fourteen curated themes. Twelve showcase presets.
                 </h2>
               </div>
               <p className="max-w-sm text-sm text-[#6B6860]">
@@ -674,11 +716,17 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
             <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
               {presetThumbnails.map(({ preset, timeline }) => {
                 const badgeText =
-                  preset.id === "v342-director-cut"
-                    ? "NEW IN v3.4.2"
-                    : preset.id === "v34-motion-reel"
-                      ? "NEW IN v3.4"
-                      : null;
+                  preset.id === "v347-director-cut"
+                    ? "NEW IN v3.4.7"
+                    : preset.id === "v346-kinetic-editor"
+                      ? "NEW IN v3.4.6"
+                      : preset.id === "v344-neon-spatial"
+                        ? "NEW IN v3.4.4"
+                        : preset.id === "v342-director-cut"
+                          ? "NEW IN v3.4.2"
+                          : preset.id === "v34-motion-reel"
+                            ? "NEW IN v3.4"
+                            : null;
                 return (
                   <button
                     key={preset.id}

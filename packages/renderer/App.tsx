@@ -4,8 +4,6 @@ import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Grid2x2,
   Pause,
   Play,
@@ -22,6 +20,7 @@ import {
   type OpenUIStreamSession,
 } from "../lang";
 import type { AspectRatio, CompiledTimeline } from "../lang/types";
+import { KintaxLogo } from "./components/KintaxLogo";
 import { Stage } from "./components/Stage";
 import { ScaledStageFrame } from "./components/ScaledStageFrame";
 import { StageClockProvider } from "./core/clock";
@@ -104,145 +103,6 @@ function resolveRouteFromLocation(): {
     return { route: "studio", presetId };
   }
   return { route: "landing", presetId: null };
-}
-
-/* ============================================================================
- * Desktop preset bar — horizontally scrollable (chevrons + wheel-to-horizontal)
- * ========================================================================== */
-
-function DesktopPresetBar({
-  selectedPresetId,
-  onSelect,
-}: {
-  selectedPresetId: string | null;
-  onSelect: (preset: PresetDefinition) => void;
-}) {
-  const trackRef = useRef<HTMLElement | null>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
-
-  const syncScrollState = useCallback(() => {
-    const el = trackRef.current;
-    if (!el) return;
-    const maxScroll = el.scrollWidth - el.clientWidth;
-    setCanScrollLeft(el.scrollLeft > 1);
-    setCanScrollRight(maxScroll > 1 && el.scrollLeft < maxScroll - 1);
-  }, []);
-
-  // Re-measure overflow whenever the header (or preset labels) resize.
-  useEffect(() => {
-    const el = trackRef.current;
-    if (!el) return;
-    syncScrollState();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => syncScrollState());
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [syncScrollState]);
-
-  // Keep the active preset visible when it changes.
-  useEffect(() => {
-    const el = trackRef.current;
-    if (!el) return;
-    const active = el.querySelector<HTMLElement>('[data-preset-active="true"]');
-    if (!active) return;
-    const left = active.offsetLeft;
-    const right = left + active.offsetWidth;
-    if (left < el.scrollLeft) {
-      el.scrollLeft = Math.max(0, left - 8);
-    } else if (right > el.scrollLeft + el.clientWidth) {
-      el.scrollLeft = right - el.clientWidth + 8;
-    }
-    syncScrollState();
-  }, [selectedPresetId, syncScrollState]);
-
-  // Map vertical wheel to horizontal scroll so a PC mouse can reach the tail presets.
-  useEffect(() => {
-    const el = trackRef.current;
-    if (!el) return;
-    const onWheel = (event: WheelEvent) => {
-      if (el.scrollWidth <= el.clientWidth) return;
-      const delta =
-        Math.abs(event.deltaY) > Math.abs(event.deltaX)
-          ? event.deltaY
-          : event.deltaX;
-      if (delta === 0) return;
-      event.preventDefault();
-      el.scrollLeft += delta;
-      syncScrollState();
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
-  }, [syncScrollState]);
-
-  const nudge = (direction: -1 | 1) => {
-    const el = trackRef.current;
-    if (!el) return;
-    el.scrollBy({
-      left: direction * Math.max(180, Math.round(el.clientWidth * 0.7)),
-      behavior: "smooth",
-    });
-  };
-
-  const showArrows = canScrollLeft || canScrollRight;
-
-  return (
-    <div className="hidden 2xl:flex min-w-0 flex-1 items-center gap-1">
-      {showArrows ? (
-        <button
-          type="button"
-          onClick={() => nudge(-1)}
-          disabled={!canScrollLeft}
-          aria-label="Scroll presets left"
-          className={`flex h-7 w-6 shrink-0 items-center justify-center rounded-md text-neutral-500 transition-opacity hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white cursor-pointer ${
-            canScrollLeft ? "opacity-100" : "opacity-0 pointer-events-none"
-          }`}
-        >
-          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      ) : null}
-
-      <nav
-        ref={trackRef}
-        aria-label="Showcase presets"
-        onScroll={syncScrollState}
-        className="preset-scroll flex min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden whitespace-nowrap rounded-lg bg-neutral-100 p-1 dark:bg-neutral-900"
-      >
-        {PRESETS.map((preset) => {
-          const active = preset.id === selectedPresetId;
-          return (
-            <button
-              key={preset.id}
-              type="button"
-              data-preset-active={active ? "true" : "false"}
-              onClick={() => onSelect(preset)}
-              className={`rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
-                active
-                  ? "bg-white text-neutral-900 shadow-xs dark:bg-neutral-800 dark:text-white"
-                  : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
-              }`}
-            >
-              {preset.name}
-            </button>
-          );
-        })}
-      </nav>
-
-      {showArrows ? (
-        <button
-          type="button"
-          onClick={() => nudge(1)}
-          disabled={!canScrollRight}
-          aria-label="Scroll presets right"
-          className={`flex h-7 w-6 shrink-0 items-center justify-center rounded-md text-neutral-500 transition-opacity hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white cursor-pointer ${
-            canScrollRight ? "opacity-100" : "opacity-0 pointer-events-none"
-          }`}
-        >
-          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      ) : null}
-    </div>
-  );
 }
 
 /* ============================================================================
@@ -584,7 +444,7 @@ const StudioPlayground: React.FC<StudioPlaygroundProps> = ({
         {/* Top Bar — clean 3-zone header */}
         <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-neutral-200 bg-white px-4 dark:border-neutral-800 dark:bg-[#101217]">
           {/* Zone 1: Back + Brand + Preset tabs */}
-          <div className="flex items-center gap-3 min-w-0 2xl:flex-1">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => onNavigate("landing")}
@@ -595,14 +455,12 @@ const StudioPlayground: React.FC<StudioPlaygroundProps> = ({
               <span>Back</span>
             </button>
 
-            <span className="text-base font-bold tracking-tight whitespace-nowrap shrink-0">
-              Kintax Studio
-            </span>
-
-            <DesktopPresetBar
-              selectedPresetId={selectedPresetId}
-              onSelect={handleSelectPreset}
-            />
+            <div className="flex items-center gap-2 shrink-0">
+              <KintaxLogo size={24} showWordmark={false} />
+              <span className="text-base font-bold tracking-tight whitespace-nowrap shrink-0">
+                Kintax Studio
+              </span>
+            </div>
           </div>
 
           {/* Zone 2: Aspect Switcher & View Tabs */}
@@ -718,8 +576,14 @@ const StudioPlayground: React.FC<StudioPlaygroundProps> = ({
           </div>
         </header>
 
-        {/* Compact Preset Strip (< 2xl) */}
-        <div className="flex 2xl:hidden items-center gap-1.5 overflow-x-auto border-b border-neutral-200 bg-white px-3 py-2 dark:border-neutral-800 dark:bg-[#101217]">
+        {/* Dedicated Preset Bar (all screen sizes including PC, with clean horizontal scroll) */}
+        <nav
+          aria-label="Showcase presets"
+          className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-neutral-200 bg-white px-4 py-2 dark:border-neutral-800 dark:bg-[#101217] [scrollbar-width:thin] [scrollbar-color:rgba(115,115,115,0.45)_transparent] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-neutral-300 dark:[&::-webkit-scrollbar-thumb]:bg-neutral-700 hover:[&::-webkit-scrollbar-thumb]:bg-neutral-400 dark:hover:[&::-webkit-scrollbar-thumb]:bg-neutral-600"
+        >
+          <span className="mr-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-400 dark:text-neutral-500 whitespace-nowrap shrink-0">
+            Presets
+          </span>
           {PRESETS.map((preset) => {
             const active = preset.id === selectedPresetId;
             return (
@@ -727,17 +591,17 @@ const StudioPlayground: React.FC<StudioPlaygroundProps> = ({
                 key={preset.id}
                 type="button"
                 onClick={() => handleSelectPreset(preset)}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
-                    ? "bg-neutral-900 text-white dark:bg-neutral-800 dark:text-white"
-                    : "text-neutral-600 dark:text-neutral-400"
+                    ? "bg-neutral-900 text-white shadow-xs dark:bg-neutral-800 dark:text-white dark:ring-1 dark:ring-white/15"
+                    : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800/60 dark:hover:text-white"
                 }`}
               >
                 {preset.name}
               </button>
             );
           })}
-        </div>
+        </nav>
 
         {/* Main Workspace Split */}
         <main className="flex min-h-0 flex-1 flex-col lg:flex-row">

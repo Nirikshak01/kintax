@@ -46,7 +46,17 @@ export type TransitionType =
   | "diagonal-slash"
   | "rgb-glitch-cut"
   | "page-flip-3d"
-  | "card-push";
+  | "card-push"
+  | "shared-morph"
+  | "swiss-grid-wipe"
+  | "liquid-blob-wipe"
+  | "clock-wipe"
+  | "cube-spin-3d"
+  | "film-burn"
+  | "portal-zoom"
+  | "tile-flip"
+  | "accordion-fold"
+  | "glitch-slices";
 
 export type EnterAnim =
   | "none"
@@ -66,7 +76,17 @@ export type EnterAnim =
   | "letter-stretch"
   | "word-stagger-pop"
   | "svg-draw-on"
-  | "beat-pulse";
+  | "beat-pulse"
+  | "glow-type"
+  | "neon-trace"
+  | "spring-drop"
+  | "elastic-pop"
+  | "blur-zoom-in"
+  | "split-line-rise"
+  | "mask-circle-open"
+  | "card-deal"
+  | "ripple-in"
+  | "kinetic-skew";
 
 export type ExitAnim = "fade" | "scale-out" | "slide-down" | "blur-out";
 
@@ -87,7 +107,19 @@ export type SceneEffect =
   | "chromatic-aberration"
   | "light-leak"
   | "crt-scanlines"
-  | "vignette-pulse";
+  | "vignette-pulse"
+  | "neon-bloom"
+  | "directional-motion-blur"
+  | "liquid-glass"
+  | "anamorphic-flare"
+  | "film-halation"
+  | "film-gate-weave"
+  | "dither-bitmap"
+  | "prism-refract"
+  | "grid-stagger-mask"
+  | "split-tone-grade"
+  | "lens-vignette-breathe"
+  | "radial-zoom-blur";
 
 export type SemanticPoint =
   | "top-left"
@@ -141,7 +173,43 @@ export type ComponentTypeName =
   | "DepthStack"
   | "Callout"
   | "MediaBg"
-  | "AudioCue";
+  | "AudioCue"
+  // v3.4.7 Phase 2A — Batch A (Neon / AI / SaaS UI)
+  | "NeonBorderBox"
+  | "AIGlowPrompt"
+  | "SparkleMorph"
+  | "HorizonBeam"
+  | "ChecklistCard"
+  | "ContextActionBar"
+  | "CTABanner"
+  | "GlassCard"
+  // v3.4.7 Phase 2A — Batch B (3D Spatial & Carousels)
+  | "OrbitCarousel"
+  | "CylinderCarousel"
+  | "InspectorPanel"
+  | "CardFan3D"
+  | "ParallaxLayer"
+  | "TiltStage3D"
+  // v3.4.7 Phase 2B — Batch C (Kinetic Typography & Swiss Editorial)
+  | "VariableType"
+  | "EchoTypeStack"
+  | "WaveText"
+  | "MaskRevealText"
+  | "MotionTrailShape"
+  | "SwissGridFrame"
+  | "KineticCounter"
+  | "StaggeredGridMask"
+  // v3.4.7 Phase 2B — Batch D (Pro Video Editor, YouTube, Ads & Micro-Icons)
+  | "MicroLoader"
+  | "LowerThird"
+  | "ChapterCard"
+  | "HookBanner"
+  | "WordHighlightCaptions"
+  | "ProgressRibbon"
+  | "PiPFrame"
+  | "SplitScreenClip"
+  | "SocialProofCard"
+  | "WatermarkBadge";
 
 export const SUPPORTED_COMPONENTS: readonly ComponentTypeName[] = [
   "Video",
@@ -185,6 +253,42 @@ export const SUPPORTED_COMPONENTS: readonly ComponentTypeName[] = [
   "Callout",
   "MediaBg",
   "AudioCue",
+  // v3.4.7 Phase 2A — Batch A
+  "NeonBorderBox",
+  "AIGlowPrompt",
+  "SparkleMorph",
+  "HorizonBeam",
+  "ChecklistCard",
+  "ContextActionBar",
+  "CTABanner",
+  "GlassCard",
+  // v3.4.7 Phase 2A — Batch B
+  "OrbitCarousel",
+  "CylinderCarousel",
+  "InspectorPanel",
+  "CardFan3D",
+  "ParallaxLayer",
+  "TiltStage3D",
+  // v3.4.7 Phase 2B — Batch C
+  "VariableType",
+  "EchoTypeStack",
+  "WaveText",
+  "MaskRevealText",
+  "MotionTrailShape",
+  "SwissGridFrame",
+  "KineticCounter",
+  "StaggeredGridMask",
+  // v3.4.7 Phase 2B — Batch D
+  "MicroLoader",
+  "LowerThird",
+  "ChapterCard",
+  "HookBanner",
+  "WordHighlightCaptions",
+  "ProgressRibbon",
+  "PiPFrame",
+  "SplitScreenClip",
+  "SocialProofCard",
+  "WatermarkBadge",
 ] as const;
 
 export const VALID_ASPECT_RATIOS: readonly AspectRatio[] = [
@@ -233,6 +337,16 @@ export const VALID_TRANSITIONS: readonly TransitionType[] = [
   "rgb-glitch-cut",
   "page-flip-3d",
   "card-push",
+  "shared-morph",
+  "swiss-grid-wipe",
+  "liquid-blob-wipe",
+  "clock-wipe",
+  "cube-spin-3d",
+  "film-burn",
+  "portal-zoom",
+  "tile-flip",
+  "accordion-fold",
+  "glitch-slices",
 ] as const;
 
 export const VALID_ENTER_ANIMS: readonly EnterAnim[] = [
@@ -254,6 +368,16 @@ export const VALID_ENTER_ANIMS: readonly EnterAnim[] = [
   "word-stagger-pop",
   "svg-draw-on",
   "beat-pulse",
+  "glow-type",
+  "neon-trace",
+  "spring-drop",
+  "elastic-pop",
+  "blur-zoom-in",
+  "split-line-rise",
+  "mask-circle-open",
+  "card-deal",
+  "ripple-in",
+  "kinetic-skew",
 ] as const;
 
 export const VALID_EXIT_ANIMS: readonly ExitAnim[] = [
@@ -294,6 +418,18 @@ export const VALID_SCENE_EFFECTS: readonly SceneEffect[] = [
   "light-leak",
   "crt-scanlines",
   "vignette-pulse",
+  "neon-bloom",
+  "directional-motion-blur",
+  "liquid-glass",
+  "anamorphic-flare",
+  "film-halation",
+  "film-gate-weave",
+  "dither-bitmap",
+  "prism-refract",
+  "grid-stagger-mask",
+  "split-tone-grade",
+  "lens-vignette-breathe",
+  "radial-zoom-blur",
 ] as const;
 
 export const VALID_SEMANTIC_POINTS: readonly SemanticPoint[] = [
@@ -451,9 +587,20 @@ export interface BaseComponentProps {
   exit?: ExitAnim;
   exitDuration?: number;
   idle?: IdleAnim;
+  morphId?: string;
   sfx?: string;
   sfxVolume?: number;
   sfxAt?: number;
+}
+
+export interface CameraKeyframe {
+  at: number;
+  x?: number;
+  y?: number;
+  zoom?: number;
+  rotate?: number;
+  blur?: number;
+  ease?: "linear" | "ease-in-out" | "spring" | "cubic";
 }
 
 export interface CameraNode {
@@ -486,6 +633,11 @@ export interface CameraNode {
   followFrom?: number;
   followDuration?: number;
   followEasing?: "linear" | "ease-in-out" | "spring" | "cubic";
+  keyframes?: CameraKeyframe[];
+  deadZone?: number;
+  damping?: number;
+  spotlight?: boolean;
+  spotlightDim?: number;
 }
 
 export type BackdropVariant =
@@ -729,10 +881,47 @@ export interface GlowOrbNode extends BaseComponentProps {
   pulse: boolean;
 }
 
+export interface VideoSpeedRampStop {
+  at: number;
+  speed: number;
+}
+
+export interface VideoClipCrop {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export type VideoMaskShape =
+  | "none"
+  | "rounded"
+  | "circle"
+  | "squircle"
+  | "phone"
+  | "browser";
+
+export type VideoPipCorner =
+  | "none"
+  | "top-left"
+  | "top-right"
+  | "bottom-left"
+  | "bottom-right";
+
 export interface VideoClipNode extends BaseComponentProps {
   kind: "VideoClip";
   src: string;
   trimStart: number;
+  trimEnd?: number;
+  speed?: number;
+  speedRamp?: VideoSpeedRampStop[];
+  freezeAt?: number;
+  freezeDuration?: number;
+  crop?: VideoClipCrop;
+  maskShape?: VideoMaskShape;
+  pip?: VideoPipCorner;
+  pipScale?: number;
+  volume?: number;
   fit: "cover" | "contain";
   muted: boolean;
   blur: number;
@@ -1040,6 +1229,414 @@ export interface AudioCueNode extends BaseComponentProps {
   duckGroup: "none" | "vo";
 }
 
+/* --- v3.4.7 Phase 2A — Batch A (Neon / AI / SaaS UI) --- */
+
+export interface NeonBorderBoxNode extends BaseComponentProps {
+  kind: "NeonBorderBox";
+  colors: string[];
+  speed: number;
+  glowIntensity: number;
+  traceDuration: number;
+  radius: number;
+  children: ComponentNode[];
+}
+
+export interface AIGlowPromptNode extends BaseComponentProps {
+  kind: "AIGlowPrompt";
+  prompt: string;
+  typingStart: number;
+  cps: number;
+  glowColor?: string;
+  showToolbar: boolean;
+  pills: string[];
+}
+
+export interface SparkleMorphNode extends BaseComponentProps {
+  kind: "SparkleMorph";
+  from: SemanticPoint;
+  to: SemanticPoint;
+  morphAt?: number;
+  morphTarget: "pill" | "cursor";
+  morphLabel?: string;
+  color?: string;
+  trailColor?: string;
+}
+
+export interface HorizonBeamNode extends BaseComponentProps {
+  kind: "HorizonBeam";
+  orientation: "horizontal" | "vertical";
+  colors: string[];
+  sweepSpeed: number;
+  bloom: number;
+}
+
+export interface ChecklistItem {
+  label: string;
+  checkAt?: number;
+  strikeAt?: number;
+}
+
+export interface ChecklistCardNode extends BaseComponentProps {
+  kind: "ChecklistCard";
+  title?: string;
+  cardTheme: "dark" | "light" | "auto";
+  items: ChecklistItem[];
+}
+
+export interface ContextActionItem {
+  id: string;
+  icon: string;
+  label: string;
+  accent?: string;
+}
+
+export interface ContextActionBarNode extends BaseComponentProps {
+  kind: "ContextActionBar";
+  actions: ContextActionItem[];
+  hoverId?: string;
+  hoverAt?: number;
+  clickAt?: number;
+}
+
+export interface CTABannerNode extends BaseComponentProps {
+  kind: "CTABanner";
+  title: string;
+  subtitle?: string;
+  icon?: string;
+  gradient?: string;
+  shimmerSpeed: number;
+  sparkleCount: number;
+  flipInAt?: number;
+}
+
+export interface GlassCardNode extends BaseComponentProps {
+  kind: "GlassCard";
+  blur: number;
+  specularAngle: number;
+  tint?: string;
+  borderOpacity: number;
+  noiseOpacity: number;
+  children: ComponentNode[];
+}
+
+/* --- v3.4.7 Phase 2A — Batch B (3D Spatial & Carousels) --- */
+
+export interface OrbitCarouselItem {
+  title?: string;
+  image?: string;
+  src?: string;
+  color?: string;
+  label?: string;
+}
+
+export interface OrbitCarouselNode extends BaseComponentProps {
+  kind: "OrbitCarousel";
+  centerTitle?: string;
+  items: OrbitCarouselItem[];
+  rpm: number;
+  focalAngle: number;
+  minScale: number;
+  maxScale: number;
+}
+
+export interface CylinderCarouselItem {
+  title?: string;
+  subtitle?: string;
+  image?: string;
+  src?: string;
+  color?: string;
+  label?: string;
+}
+
+export interface CylinderCarouselNode extends BaseComponentProps {
+  kind: "CylinderCarousel";
+  items: CylinderCarouselItem[];
+  radius: number;
+  tiltX: number;
+  rpm: number;
+  perspective: number;
+  specularLight: boolean;
+  showBackface: boolean;
+}
+
+export interface InspectorControl {
+  type: "slider" | "toggle" | "select" | "color" | "number";
+  label: string;
+  value: string | number | boolean;
+  animateTo?: string | number | boolean;
+  at?: number;
+  min?: number;
+  max?: number;
+  unit?: string;
+}
+
+export interface InspectorSection {
+  label: string;
+  controls: InspectorControl[];
+}
+
+export interface InspectorPanelNode extends BaseComponentProps {
+  kind: "InspectorPanel";
+  title: string;
+  sections: InspectorSection[];
+  cardTheme: "dark" | "light" | "auto";
+}
+
+export interface CardFanItem {
+  title: string;
+  subtitle?: string;
+  color?: string;
+  image?: string;
+  src?: string;
+  label?: string;
+}
+
+export interface CardFan3DNode extends BaseComponentProps {
+  kind: "CardFan3D";
+  cards: CardFanItem[];
+  spreadDeg: number;
+  activeIndex: number;
+  switchAt?: number[];
+}
+
+export interface ParallaxLayerNode extends BaseComponentProps {
+  kind: "ParallaxLayer";
+  depth: number;
+  strength: number;
+  children: ComponentNode[];
+}
+
+export interface TiltStage3DNode extends BaseComponentProps {
+  kind: "TiltStage3D";
+  rotateX: number;
+  rotateY: number;
+  rotateZ: number;
+  perspective: number;
+  animateTilt: boolean;
+  children: ComponentNode[];
+}
+
+/* --- v3.4.7 Phase 2B — Batch C (Kinetic Typography & Swiss Editorial) --- */
+
+export interface VariableTypeNode extends BaseComponentProps {
+  kind: "VariableType";
+  text: string;
+  weightFrom: number;
+  weightTo: number;
+  widthFrom: number;
+  widthTo: number;
+  slantFrom: number;
+  slantTo: number;
+  waveDelay: number;
+  mode: "char" | "word" | "line";
+  color?: string;
+}
+
+export interface EchoTypeStackNode extends BaseComponentProps {
+  kind: "EchoTypeStack";
+  text: string;
+  copies: number;
+  offsetY: number;
+  gradientColors?: string[];
+  stagger: number;
+  outlineAlternating: boolean;
+}
+
+export interface WaveTextNode extends BaseComponentProps {
+  kind: "WaveText";
+  text: string;
+  amplitude: number;
+  frequency: number;
+  speed: number;
+  fontSize: number;
+  color?: string;
+}
+
+export interface MaskRevealTextNode extends BaseComponentProps {
+  kind: "MaskRevealText";
+  text: string;
+  maskStyle: "line-up" | "box-wipe" | "split-center" | "curtain";
+  lineStagger: number;
+  highlightWord?: string;
+  color?: string;
+}
+
+export interface MotionTrailShapeNode extends BaseComponentProps {
+  kind: "MotionTrailShape";
+  shape: "pill" | "circle" | "capsule";
+  path: "arc" | "orbit" | "wave" | "bounce";
+  color?: string;
+  count: number;
+  blurLength: number;
+}
+
+export interface SwissGridFrameNode extends BaseComponentProps {
+  kind: "SwissGridFrame";
+  columns: number;
+  rows: number;
+  hairlineOpacity: number;
+  indexLabels: boolean;
+  cornerMeta?: string[];
+  children: ComponentNode[];
+}
+
+export interface KineticCounterNode extends BaseComponentProps {
+  kind: "KineticCounter";
+  from: number;
+  to: number;
+  prefix?: string;
+  suffix?: string;
+  decimals: number;
+  rollDuration: number;
+  staggerDigits: number;
+  color?: string;
+}
+
+export interface StaggeredGridMaskNode extends BaseComponentProps {
+  kind: "StaggeredGridMask";
+  cols: number;
+  rows: number;
+  pattern: "diagonal" | "random-det" | "spiral" | "rows";
+  children: ComponentNode[];
+}
+
+/* --- v3.4.7 Phase 2B — Batch D (Pro Video Editor, YouTube, Ads & Micro-Icons) --- */
+
+export type MicroLoaderVariant =
+  | "ring-arc"
+  | "ring-dash"
+  | "ring-split"
+  | "dots-wave"
+  | "dots-orbit"
+  | "dots-pulse"
+  | "fade-rings"
+  | "ball-bounce"
+  | "ball-squash"
+  | "clock-sweep"
+  | "hourglass"
+  | "pendulum"
+  | "wifi-pulse"
+  | "signal-bars"
+  | "radar-ping"
+  | "search-scan"
+  | "mail-open"
+  | "upload-arrow"
+  | "download-arrow"
+  | "truck-move"
+  | "book-flip"
+  | "spark-spin"
+  | "check-draw"
+  | "lock-click"
+  | "sync-arrows"
+  | "play-pulse"
+  | "mic-level"
+  | "bell-ring"
+  | "heart-beat"
+  | "code-blink";
+
+export interface MicroLoaderNode extends BaseComponentProps {
+  kind: "MicroLoader";
+  variant: MicroLoaderVariant;
+  size: number;
+  color?: string;
+  speed: number;
+  strokeWidth: number;
+}
+
+export interface LowerThirdNode extends BaseComponentProps {
+  kind: "LowerThird";
+  name: string;
+  role?: string;
+  accentColor?: string;
+  ltStyle: "minimal" | "broadcast" | "glass" | "editorial";
+  align: "left" | "right";
+}
+
+export interface ChapterCardNode extends BaseComponentProps {
+  kind: "ChapterCard";
+  number: string;
+  title: string;
+  subtitle?: string;
+  durationLabel?: string;
+  cardStyle: "minimal" | "bold" | "terminal";
+}
+
+export interface HookBannerNode extends BaseComponentProps {
+  kind: "HookBanner";
+  text: string;
+  subtext?: string;
+  badge?: string;
+  emphasis: "urgent" | "clean" | "neon";
+}
+
+export interface WordCaptionCue {
+  text: string;
+  start: number;
+  end: number;
+  emphasis?: boolean;
+}
+
+export interface WordHighlightCaptionsNode extends BaseComponentProps {
+  kind: "WordHighlightCaptions";
+  words: WordCaptionCue[];
+  capStyle: "hormozi" | "clean-pill" | "karaoke-bar" | "neon-pop" | "editorial";
+  maxWordsPerLine: number;
+  position: "bottom" | "center";
+}
+
+export interface ProgressChapter {
+  label: string;
+  start: number;
+  end: number;
+}
+
+export interface ProgressRibbonNode extends BaseComponentProps {
+  kind: "ProgressRibbon";
+  chapters?: ProgressChapter[];
+  position: "top" | "bottom";
+  thickness: number;
+  showTimestamp: boolean;
+}
+
+export interface PiPFrameNode extends BaseComponentProps {
+  kind: "PiPFrame";
+  src: string;
+  trimStart: number;
+  shape: "circle" | "squircle" | "rounded";
+  corner: "bottom-right" | "bottom-left" | "top-right" | "top-left";
+  borderGlow: boolean;
+  speakingWave: boolean;
+}
+
+export interface SplitScreenClipNode extends BaseComponentProps {
+  kind: "SplitScreenClip";
+  layout: "left-right" | "top-bottom";
+  ratio: number;
+  dividerStyle: "line" | "glow" | "none";
+  topLabel?: string;
+  bottomLabel?: string;
+  children: ComponentNode[];
+}
+
+export interface SocialProofCardNode extends BaseComponentProps {
+  kind: "SocialProofCard";
+  platform: "x" | "youtube" | "producthunt" | "review";
+  author: string;
+  handle?: string;
+  avatar?: string;
+  quote: string;
+  rating?: number;
+  metric?: string;
+}
+
+export interface WatermarkBadgeNode extends BaseComponentProps {
+  kind: "WatermarkBadge";
+  logoText: string;
+  icon?: string;
+  position: "top-left" | "top-right" | "bottom-left" | "bottom-right";
+  opacity: number;
+}
+
 export type ComponentNode =
   | CameraNode
   | BackdropNode
@@ -1079,7 +1676,39 @@ export type ComponentNode =
   | DepthStackNode
   | CalloutNode
   | MediaBgNode
-  | AudioCueNode;
+  | AudioCueNode
+  | NeonBorderBoxNode
+  | AIGlowPromptNode
+  | SparkleMorphNode
+  | HorizonBeamNode
+  | ChecklistCardNode
+  | ContextActionBarNode
+  | CTABannerNode
+  | GlassCardNode
+  | OrbitCarouselNode
+  | CylinderCarouselNode
+  | InspectorPanelNode
+  | CardFan3DNode
+  | ParallaxLayerNode
+  | TiltStage3DNode
+  | VariableTypeNode
+  | EchoTypeStackNode
+  | WaveTextNode
+  | MaskRevealTextNode
+  | MotionTrailShapeNode
+  | SwissGridFrameNode
+  | KineticCounterNode
+  | StaggeredGridMaskNode
+  | MicroLoaderNode
+  | LowerThirdNode
+  | ChapterCardNode
+  | HookBannerNode
+  | WordHighlightCaptionsNode
+  | ProgressRibbonNode
+  | PiPFrameNode
+  | SplitScreenClipNode
+  | SocialProofCardNode
+  | WatermarkBadgeNode;
 
 /* ============================================================================
  * Compiled Timeline Output (Consumed by Player, Renderer, Audio & Exporter)
@@ -1114,6 +1743,8 @@ export interface CompiledScene {
   backdrop?: BackdropNode;
   sfx?: string;
   sfxVolume?: number;
+  autoSfx?: boolean;
+  autoSfxIntensity?: number;
   subtitles?: SubtitleTrackNode;
   children: ComponentNode[];
   isPlaceholder?: boolean;
@@ -1139,6 +1770,16 @@ export interface VideoClipRef {
   id: string;
   src: string;
   trimStart: number;
+  trimEnd?: number;
+  speed?: number;
+  speedRamp?: VideoSpeedRampStop[];
+  freezeAt?: number;
+  freezeDuration?: number;
+  crop?: VideoClipCrop;
+  maskShape?: VideoMaskShape;
+  pip?: VideoPipCorner;
+  pipScale?: number;
+  volume?: number;
   muted: boolean;
   fit: "cover" | "contain";
   blur: number;
@@ -1167,6 +1808,8 @@ export interface CompiledTimeline {
   title?: string;
   bgm?: string;
   bgmVolume: number;
+  autoSfx?: boolean;
+  autoSfxIntensity?: number;
   postFx?: PostFxConfig;
   scenes: CompiledScene[];
   subtitles?: SubtitleTrackNode;

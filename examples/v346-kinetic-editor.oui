@@ -1,0 +1,213 @@
+// Kintax v3.4.6 — Clean Swiss Editorial & Pro Editor Pack (Light studio aesthetic · Batch C + Batch D)
+
+root = Video("16:9", "swiss-minimal", [s1, s2, s3, s4, s5, s6], {
+  fps: 60,
+  title: "v3.4.6 Kinetic & Editor",
+  bgm: "digital_lemonade",
+  bgmVolume: 0.22,
+  autoSfx: true,
+  autoSfxIntensity: 0.5,
+  postFx: { vignette: 0.08, grain: 0.015 }
+})
+
+s1 = Scene(3.8, [
+  Camera("push-in", 0.18),
+  Backdrop("paper-grain", { vignette: false }),
+  CenterStack([hookHead, varTitle, waveLine], { gap: "md" }),
+  wmBadge,
+  ribbon
+], { transition: "cut", effects: ["lens-vignette-breathe"], effectRamp: "in", autoSfx: true })
+
+hookHead = HookBanner("NEW IN v3.4.6", "Clean editorial typography & pro video blocks", { badge: "EDITION 02", emphasis: "clean", enter: "fade-blur", delay: 0.05 })
+varTitle = VariableType("SWISS MOTION", {
+  weightFrom: 400,
+  weightTo: 800,
+  widthFrom: 90,
+  widthTo: 108,
+  slantFrom: -4,
+  slantTo: 0,
+  waveDelay: 0.06,
+  mode: "char",
+  enter: "split-line-rise",
+  delay: 0.1
+})
+waveLine = WaveText("QUIET PRECISION • DETERMINISTIC F(T) • STUDIO GRADE •", {
+  amplitude: 8,
+  frequency: 1.8,
+  speed: 1.1,
+  fontSize: 22,
+  color: "#475569"
+})
+wmBadge = WatermarkBadge("Kintax v3.4.6", { icon: "Sparkles", position: "top-right", opacity: 0.65 })
+ribbon = ProgressRibbon({
+  position: "bottom",
+  thickness: 4,
+  showTimestamp: true,
+  chapters: [
+    { label: "Intro", start: 0, end: 3.8 },
+    { label: "Grid", start: 3.8, end: 7.2 },
+    { label: "Score", start: 7.2, end: 10.6 },
+    { label: "Edit", start: 10.6, end: 14.2 },
+    { label: "Proof", start: 14.2, end: 17.6 },
+    { label: "Outro", start: 17.6, end: 21.0 }
+  ]
+})
+
+s2 = Scene(3.8, [
+  Backdrop("swiss-grid", { vignette: false }),
+  swissFrame,
+  wmBadge,
+  ribbon
+], { transition: "swiss-grid-wipe", transitionDuration: 0.42, effects: ["vignette-pulse"], effectRamp: "in", autoSfx: true })
+
+swissFrame = SwissGridFrame([echoPoster, maskReveal], {
+  columns: 2,
+  rows: 1,
+  hairlineOpacity: 0.22,
+  indexLabels: true,
+  cornerMeta: ["INDEX 02", "SWISS GRID", "v3.4.6", "EDITORIAL"]
+})
+echoPoster = EchoTypeStack("FORM", {
+  copies: 4,
+  offsetY: 14,
+  gradientColors: ["#0F172A", "#2563EB", "#64748B"],
+  stagger: 0.07,
+  outlineAlternating: true,
+  enter: "card-deal",
+  delay: 0.1
+})
+maskReveal = MaskRevealText("Every frame lands clean.", "split-center", {
+  lineStagger: 0.12,
+  highlightWord: "clean.",
+  color: "#0F172A",
+  enter: "mask-circle-open",
+  delay: 0.14
+})
+
+s3 = Scene(3.8, [
+  Backdrop("dot-grid", { vignette: false }),
+  staggerGrid,
+  trailOrbit,
+  wmBadge,
+  ribbon
+], { transition: "morph-blur", transitionDuration: 0.42, effects: ["lens-vignette-breathe"], effectRamp: "out", autoSfx: true })
+
+staggerGrid = StaggeredGridMask([odoCard], {
+  cols: 4,
+  rows: 3,
+  pattern: "diagonal",
+  enter: "ripple-in",
+  delay: 0.08
+})
+odoCard = CenterStack([odoLabel, odoCounter], { gap: "sm" })
+odoLabel = Badge("DETERMINISTIC ACCURACY", "neutral", { enter: "fade-blur", delay: 0.12 })
+odoCounter = KineticCounter(100, {
+  from: 0,
+  suffix: "%",
+  decimals: 0,
+  rollDuration: 1.4,
+  staggerDigits: 0.07,
+  color: "#0F172A"
+})
+trailOrbit = MotionTrailShape("capsule", "orbit", { color: "#2563EB", count: 3, blurLength: 6 })
+
+s4 = Scene(4.0, [
+  Backdrop("paper-grain", { patternOpacity: 0.12 }),
+  CenterStack([chapterCard, splitClips], { gap: "md" }),
+  pipCam,
+  lowerSpeaker,
+  wmBadge,
+  ribbon
+], { transition: "wipe-up", transitionDuration: 0.42, effects: ["film-halation"], effectRamp: "in", autoSfx: true })
+
+chapterCard = ChapterCard("04", "Editorial Video Suite", {
+  subtitle: "Split comparisons, speaker cards & clean captions",
+  durationLabel: "03:40",
+  style: "minimal",
+  enter: "split-line-rise",
+  delay: 0.06
+})
+splitClips = SplitScreenClip([leftSide, rightSide], "left-right", {
+  ratio: 0.5,
+  dividerStyle: "line",
+  topLabel: "DRAFT",
+  bottomLabel: "MASTER",
+  enter: "card-deal",
+  delay: 0.14
+})
+leftSide = MetricCounter(30, "Draft FPS", { from: 0, suffix: " fps", delay: 0.2 })
+rightSide = MetricCounter(60, "Master FPS", { from: 0, suffix: " fps", delay: 0.28 })
+pipCam = PiPFrame("minimalist industrial audio controller hardware", {
+  shape: "squircle",
+  corner: "bottom-right",
+  borderGlow: false,
+  speakingWave: true,
+  enter: "ripple-in",
+  delay: 0.2
+})
+lowerSpeaker = LowerThird("Aarav Patel", "Motion Systems", {
+  accentColor: "#2563EB",
+  style: "glass",
+  align: "left",
+  enter: "fade-blur",
+  delay: 0.18
+})
+
+s5 = Scene(3.8, [
+  Backdrop("paper-grain", { patternOpacity: 0.08 }),
+  CenterStack([socialRow, loaderGrid], { gap: "md" }),
+  wordCaps,
+  wmBadge,
+  ribbon
+], { transition: "card-push", transitionDuration: 0.42, effects: ["lens-vignette-breathe"], effectRamp: "in", autoSfx: true })
+
+socialRow = Split([socialX], [socialPH], { ratio: "50-50", direction: "auto", gap: "md" })
+socialX = SocialProofCard("x", "Riya Verma", "Zero messy timelines. Clean Swiss grids and smooth motion on every aspect ratio.", {
+  handle: "@riyaverma",
+  metric: "14.2K views",
+  rating: 5,
+  enter: "card-deal",
+  delay: 0.1
+})
+socialPH = SocialProofCard("producthunt", "Kintax v3.4.6", "Editorial typography and modern frosted cards rendered at 60fps.", {
+  handle: "#1 Product of the Day",
+  metric: "942 upvotes",
+  rating: 5,
+  enter: "card-deal",
+  delay: 0.2
+})
+loaderGrid = BentoGrid([ld1, ld2, ld3, ld4, ld5, ld6], 6, { gap: "sm", stagger: 0.06, surface: "glass" })
+ld1 = MicroLoader("ring-arc", { size: 38, color: "#0F172A", speed: 1.0 })
+ld2 = MicroLoader("dots-orbit", { size: 38, color: "#2563EB", speed: 1.0 })
+ld3 = MicroLoader("radar-ping", { size: 38, color: "#475569", speed: 0.9 })
+ld4 = MicroLoader("signal-bars", { size: 38, color: "#0F172A", speed: 1.1 })
+ld5 = MicroLoader("check-draw", { size: 38, color: "#2563EB", speed: 0.9 })
+ld6 = MicroLoader("spark-spin", { size: 38, color: "#64748B", speed: 1.0 })
+wordCaps = WordHighlightCaptions([
+  { text: "Clean", start: 0.2, end: 0.7 },
+  { text: "editorial", start: 0.7, end: 1.25 },
+  { text: "captions", start: 1.25, end: 1.85, emphasis: true },
+  { text: "that", start: 1.85, end: 2.2 },
+  { text: "breathe.", start: 2.2, end: 2.9, emphasis: true }
+], "clean-pill", { maxWordsPerLine: 5, position: "bottom" })
+
+s6 = Scene(3.4, [
+  Backdrop("swiss-grid", { vignette: false }),
+  CenterStack([endMask, endOdo], { gap: "md" }),
+  wmBadge,
+  ribbon
+], { transition: "wipe-left", transitionDuration: 0.42, effects: ["lens-vignette-breathe"], effectRamp: "out", sfx: "chime_warm" })
+
+endMask = MaskRevealText("18 Editorial Blocks Ready", "box-wipe", {
+  highlightWord: "Ready",
+  color: "#0F172A",
+  enter: "mask-circle-open",
+  delay: 0.08
+})
+endOdo = KineticCounter(73, {
+  from: 41,
+  prefix: "Library: ",
+  suffix: " blocks",
+  rollDuration: 1.2,
+  color: "#2563EB"
+})

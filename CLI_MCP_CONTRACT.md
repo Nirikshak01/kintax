@@ -1,4 +1,4 @@
-# Kintax v3.4.2 — CLI & MCP Bridge Contract (`CLI_MCP_CONTRACT.md`)
+# Kintax v3.4.7 — CLI & MCP Bridge Contract (`CLI_MCP_CONTRACT.md`)
 
 Technical specification and reference worker contract for Phase 2 CLI (`kintax render`, `kintax inspect`, `kintax mcp`) and MCP tool integrations.
 
@@ -303,17 +303,20 @@ Instead of encoding all `duration * fps` frames, `kintax inspect` seeks **8 even
 ## 7. CLI Commands & MCP Tool Contracts
 
 ### CLI Subcommands
-- `kintax render <script.oui> -o <out.mp4> [--aspect 16:9|9:16|1:1] [--manifest audio.json] [--assets assets.json]`
-  - Compiles `.oui`, fetches missing `imageAssets` queries, resolves `audioCues` + `bgm`, runs `renderOuiToMp4()`.
+- `kintax render <script.oui> -o <out.mp4> [--aspect 16:9|9:16|1:1] [--chunked] [--resume] [--cache <dir>] [--voiceover <audio>] [--fit-policy pad-audio|pad-video|trim|strict]`
+  - Compiles `.oui`, resolves `imageAssets` + `audioCues` + `bgm` + unmuted `VideoClip` audio, and renders via zero-disk MJPEG pipe (auto-enables chunked scene caching to `.kintax/cache/scenes` for durations `> 45s`).
+- `kintax clip <input.mp4> -o <out.oui> [--render <out.mp4>] [--aspect 9:16|16:9|1:1] [--caption-style hormozi|clean-pill|neon-pop|karaoke-bar|editorial] [--trim-silence] [--auto-zoom] [--theme <name>]`
+  - Probes media via `ffprobe`, optionally trims dead air via `silencedetect`, transcribes word-level timings into `WordHighlightCaptions`, optionally adds `Camera` auto-zoom keyframes + `autoSfx: true`, writes editable `.oui`, and optionally renders immediately.
 - `kintax inspect <script.oui> -o <sheet.jpg> [--frames 8] [--aspect 16:9|9:16|1:1]`
   - Renders the 8-frame QA contact sheet for visual verification.
 - `kintax mcp [--stage-url http://localhost:3000] [--manifest audio.json]`
-  - Starts stdio MCP server with a warm persistent Chromium worker tab exposing the 3 tools below.
+  - Starts stdio MCP server with 16 tools (including `kintax_clip`) and embedded `v3.4.7` schema prompt.
 
-### MCP Tool Definitions
+### MCP Tool Definitions (Key Tools)
 
 | Tool Name | Input Schema | Output Contract |
 | --- | --- | --- |
 | `kintax_validate` | `{ ouiSource: string }` | `{ valid: boolean, duration, fps, aspect, theme, scenesCount, audioCues, imageAssets, errors, warnings }` |
 | `kintax_inspect` | `{ ouiSource: string, aspect?: "16:9" \| "9:16" \| "1:1", frames?: number }` | Base64 JPEG `4x2` contact sheet (`image/jpeg`) + per-frame timestamps `t1..t8` and active `sceneId`s |
 | `kintax_render` | `{ ouiSource: string, outputPath: string, aspect?: "16:9" \| "9:16" \| "1:1", assetMap?: Record<string, string> }` | `{ outputPath, duration, totalFrames, width, height, audioCuesMixed, renderTimeMs }` |
+| `kintax_clip` | `{ inputPath: string, outputOuiPath?: string, renderOutPath?: string, aspect?: "9:16" \| "16:9" \| "1:1", captionStyle?: string, trimSilence?: boolean, autoZoom?: boolean }` | `{ inputPath, outputOuiPath, sourceDuration, outputDuration, segmentCount, wordCount, segments, warnings }` |

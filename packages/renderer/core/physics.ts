@@ -331,6 +331,76 @@ export function getEnterStyle(
           filter: "none",
           clipPath: "none",
         };
+      case "glow-type":
+        return {
+          opacity: 0,
+          transform: "translate3d(0, 0.8cqh, 0)",
+          filter: "brightness(1.45) blur(4px)",
+          clipPath: "inset(0 100% 0 0)",
+        };
+      case "neon-trace":
+        return {
+          opacity: 0,
+          transform: "scale(0.96)",
+          filter: "brightness(1.35)",
+          clipPath: "inset(0 100% 0 0)",
+        };
+      case "spring-drop":
+        return {
+          opacity: 0,
+          transform: "translate3d(0, -10cqh, 0) scale(0.96)",
+          filter: "none",
+          clipPath: "none",
+        };
+      case "elastic-pop":
+        return {
+          opacity: 0,
+          transform: "scale(0.45)",
+          filter: "none",
+          clipPath: "none",
+        };
+      case "blur-zoom-in":
+        return {
+          opacity: 0,
+          transform: "scale(1.38)",
+          filter: "blur(20px)",
+          clipPath: "none",
+        };
+      case "split-line-rise":
+        return {
+          opacity: 0,
+          transform: "translate3d(0, 110%, 0)",
+          filter: "none",
+          clipPath: "inset(0 0 100% 0)",
+        };
+      case "mask-circle-open":
+        return {
+          opacity: 0,
+          transform: "scale(1.04)",
+          filter: "none",
+          clipPath: "circle(0% at 50% 50%)",
+        };
+      case "card-deal":
+        return {
+          opacity: 0,
+          transform: "translate3d(-12cqw, 6cqh, 0) rotate(-14deg) scale(0.88)",
+          filter: "none",
+          clipPath: "none",
+        };
+      case "ripple-in":
+        return {
+          opacity: 0,
+          transform: "scale(0.86)",
+          filter: "blur(6px)",
+          clipPath: "circle(12% at 50% 50%)",
+        };
+      case "kinetic-skew":
+        return {
+          opacity: 0,
+          transform: "translate3d(-6cqw, 0, 0) skewX(-22deg)",
+          filter: "none",
+          clipPath: "none",
+        };
     }
   }
 
@@ -564,6 +634,136 @@ export function getEnterStyle(
       return {
         opacity: Number(enterE.toFixed(4)),
         transform: `scale(${scale.toFixed(4)})`,
+        filter: "none",
+        clipPath: "none",
+      };
+    }
+
+    case "glow-type": {
+      const e = easeOutExpo(p);
+      const rightInset = lerp(100, 0, e);
+      const blur = lerp(4, 0, e);
+      const bright = lerp(1.45, 1, e);
+      return {
+        opacity: Number(clamp(p * 3.2, 0, 1).toFixed(4)),
+        transform: e >= 0.999 ? "none" : `translate3d(0, ${lerp(0.8, 0, e).toFixed(3)}cqh, 0)`,
+        filter: e >= 0.995 ? "none" : `brightness(${bright.toFixed(2)}) blur(${blur.toFixed(2)}px)`,
+        clipPath: rightInset <= 0.1 ? "none" : `inset(0 ${rightInset.toFixed(2)}% 0 0)`,
+      };
+    }
+
+    case "neon-trace": {
+      const e = easeOutExpo(p);
+      const rightInset = lerp(100, 0, e);
+      const bright = lerp(1.35, 1, e);
+      return {
+        opacity: Number(clamp(p * 3.0, 0, 1).toFixed(4)),
+        transform: e >= 0.999 ? "none" : `scale(${lerp(0.96, 1, e).toFixed(4)})`,
+        filter: e >= 0.995 ? "none" : `brightness(${bright.toFixed(2)})`,
+        clipPath: rightInset <= 0.1 ? "none" : `inset(0 ${rightInset.toFixed(2)}% 0 0)`,
+      };
+    }
+
+    case "spring-drop": {
+      const s = spring(localT, { preset: "bouncy", delay });
+      const opacity = clamp(remap(elapsed, 0, 0.18, 0, 1, easeOutCubic), 0, 1);
+      const y = lerp(-10, 0, s);
+      const scale = lerp(0.96, 1, s);
+      return {
+        opacity,
+        transform: Math.abs(y) < 0.01 ? "none" : `translate3d(0, ${y.toFixed(3)}cqh, 0) scale(${scale.toFixed(4)})`,
+        filter: "none",
+        clipPath: "none",
+      };
+    }
+
+    case "elastic-pop": {
+      const s = spring(localT, { preset: "bouncy", delay });
+      const opacity = clamp(remap(elapsed, 0, 0.14, 0, 1, easeOutCubic), 0, 1);
+      const scale = lerp(0.45, 1, s);
+      return {
+        opacity,
+        transform: Math.abs(scale - 1) < 0.0004 ? "none" : `scale(${scale.toFixed(4)})`,
+        filter: "none",
+        clipPath: "none",
+      };
+    }
+
+    case "blur-zoom-in": {
+      const e = easeOutExpo(p);
+      const scale = lerp(1.38, 1, e);
+      const blur = lerp(20, 0, e);
+      return {
+        opacity: Number(clamp(p * 2.6, 0, 1).toFixed(4)),
+        transform: Math.abs(scale - 1) < 0.0004 ? "none" : `scale(${scale.toFixed(4)})`,
+        filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+        clipPath: "none",
+      };
+    }
+
+    case "split-line-rise": {
+      const e = easeOutExpo(p);
+      const yPct = lerp(110, 0, e);
+      const insetBot = lerp(100, 0, e);
+      return {
+        opacity: Number(clamp(p * 3.0, 0, 1).toFixed(4)),
+        transform: yPct < 0.1 ? "none" : `translate3d(0, ${yPct.toFixed(2)}%, 0)`,
+        filter: "none",
+        clipPath: insetBot <= 0.1 ? "none" : `inset(0 0 ${insetBot.toFixed(2)}% 0)`,
+      };
+    }
+
+    case "mask-circle-open": {
+      const e = easeOutExpo(p);
+      const radius = lerp(0, 145, e);
+      return {
+        opacity: Number(clamp(p * 3.2, 0, 1).toFixed(4)),
+        transform: e >= 0.999 ? "none" : `scale(${lerp(1.04, 1, e).toFixed(4)})`,
+        filter: "none",
+        clipPath: radius >= 140 ? "none" : `circle(${radius.toFixed(2)}% at 50% 50%)`,
+      };
+    }
+
+    case "card-deal": {
+      const s = spring(localT, { preset: "snappy", delay });
+      const opacity = clamp(remap(elapsed, 0, 0.2, 0, 1, easeOutCubic), 0, 1);
+      const x = lerp(-12, 0, s);
+      const y = lerp(6, 0, s);
+      const rot = lerp(-14, 0, s);
+      const scale = lerp(0.88, 1, s);
+      const settled = Math.abs(x) < 0.01 && Math.abs(y) < 0.01 && Math.abs(rot) < 0.05;
+      return {
+        opacity,
+        transform: settled
+          ? "none"
+          : `translate3d(${x.toFixed(2)}cqw, ${y.toFixed(2)}cqh, 0) rotate(${rot.toFixed(2)}deg) scale(${scale.toFixed(4)})`,
+        filter: "none",
+        clipPath: "none",
+      };
+    }
+
+    case "ripple-in": {
+      const e = easeOutExpo(p);
+      const radius = lerp(12, 145, e);
+      const blur = lerp(6, 0, e);
+      const scale = lerp(0.86, 1, e);
+      return {
+        opacity: Number(clamp(p * 2.8, 0, 1).toFixed(4)),
+        transform: Math.abs(scale - 1) < 0.0004 ? "none" : `scale(${scale.toFixed(4)})`,
+        filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+        clipPath: radius >= 140 ? "none" : `circle(${radius.toFixed(2)}% at 50% 50%)`,
+      };
+    }
+
+    case "kinetic-skew": {
+      const s = spring(localT, { preset: "snappy", delay });
+      const opacity = clamp(remap(elapsed, 0, 0.16, 0, 1, easeOutCubic), 0, 1);
+      const x = lerp(-6, 0, s);
+      const skew = lerp(-22, 0, s);
+      const settled = Math.abs(x) < 0.01 && Math.abs(skew) < 0.08;
+      return {
+        opacity,
+        transform: settled ? "none" : `translate3d(${x.toFixed(2)}cqw, 0, 0) skewX(${skew.toFixed(2)}deg)`,
         filter: "none",
         clipPath: "none",
       };

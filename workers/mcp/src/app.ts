@@ -11,6 +11,8 @@ import {
   compileOpenUI,
   getOpenUISchemaCatalog,
 } from "../../../packages/lang";
+import { KINTAX_ICON_SVG } from "./icon";
+export { KINTAX_ICON_SVG };
 
 export interface JsonRpcRequest {
   jsonrpc?: string;
@@ -27,26 +29,10 @@ export interface JsonRpcResponse {
 }
 
 export const SERVER_NAME = "kintax-remote-mcp";
-export const SERVER_VERSION = "3.4.2";
+export const SERVER_VERSION = "3.4.7";
 const MCP_PROTOCOL_VERSION = "2025-03-26";
 const WEBSITE_URL = "https://kintax.pages.dev";
 const WORKER_ICON_URL = "https://kintax-mcp.kintax-mcp.workers.dev/icon.svg";
-
-/**
- * Official Kintax brand icon (synced with /public/favicon.svg).
- */
-export const KINTAX_ICON_SVG = `<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="32" height="32" rx="8" fill="#F7F5F0" />
-  <rect x="2.25" y="2.25" width="27.5" height="27.5" rx="7" stroke="#141413" stroke-width="2.2" />
-  <path
-    d="M10.5 9.5V22.5M10.5 16L18.5 9.5M14.2 13L21.5 22.5"
-    stroke="#141413"
-    stroke-width="2.2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  />
-  <circle cx="22.5" cy="10.2" r="2.6" fill="#D97757" />
-</svg>`;
 
 const VALID_BACKDROPS = [
   "solid",
@@ -315,13 +301,16 @@ function buildRootLandingHtml(): string {
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+<link rel="shortcut icon" type="image/svg+xml" href="/icon.svg" />
+<link rel="apple-touch-icon" href="/icon.svg" />
+<meta property="og:image" content="${WORKER_ICON_URL}" />
 <title>Kintax Remote MCP v${SERVER_VERSION}</title>
 </head>
 <body style="margin:0;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif;background:#0B0D14;color:#F8FAFC;padding:32px 20px;">
   <main style="max-width:640px;margin:0 auto;border:1px solid rgba(255,255,255,0.14);border-radius:18px;padding:24px;background:linear-gradient(155deg,rgba(255,255,255,0.07),rgba(255,255,255,0.02));">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
       <div style="display:flex;align-items:center;gap:10px;">
-        ${KINTAX_ICON_SVG}
+        <img src="/icon.svg" alt="Kintax" width="38" height="38" style="width:38px;height:38px;display:block;flex-shrink:0;" />
         <span style="font-size:20px;font-weight:700;letter-spacing:-0.02em;">Kintax Remote MCP</span>
         <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(217,119,87,0.2);color:#FDBA74;border:1px solid rgba(217,119,87,0.4);">v${SERVER_VERSION}</span>
       </div>
@@ -365,13 +354,16 @@ function buildHomeHtmlCard(): string {
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+<link rel="shortcut icon" type="image/svg+xml" href="/icon.svg" />
+<link rel="apple-touch-icon" href="/icon.svg" />
+<meta property="og:image" content="${WORKER_ICON_URL}" />
 <title>Kintax Remote MCP v${SERVER_VERSION}</title>
 </head>
 <body style="margin:0;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif;background:#0B0D14;color:#F8FAFC;padding:20px;">
   <div style="max-width:680px;margin:0 auto;border:1px solid rgba(255,255,255,0.14);border-radius:18px;padding:20px;background:linear-gradient(155deg,rgba(255,255,255,0.07),rgba(255,255,255,0.02));">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
       <div style="display:flex;align-items:center;gap:10px;">
-        ${KINTAX_ICON_SVG}
+        <img src="${WORKER_ICON_URL}" alt="Kintax" width="36" height="36" style="width:36px;height:36px;display:block;flex-shrink:0;" />
         <span style="font-size:18px;font-weight:700;letter-spacing:-0.02em;">Kintax</span>
         <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(217,119,87,0.2);color:#FDBA74;border:1px solid rgba(217,119,87,0.4);">v${SERVER_VERSION}</span>
       </div>
@@ -470,7 +462,7 @@ export const MCP_TOOLS = [
   {
     name: "kintax_home",
     description:
-      "Return the Kintax v3.4.2 onboarding home card with 4 quick-start templates and local-only Monid API key guidance (never sent/stored on Cloudflare).",
+      "Return the Kintax v3.4.7 onboarding home card with 4 quick-start templates and local-only Monid API key guidance (never sent/stored on Cloudflare).",
     annotations: READ_ONLY_TOOL_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -481,7 +473,7 @@ export const MCP_TOOLS = [
   {
     name: "kintax_schema",
     description:
-      "Return the live Kintax v3.4.2 OpenUI Lang schema catalog, 5-key PART_MAP sub-targets, 19 backdrops, 11 effects, exit/idle/surface enums, transition mood matrix, and 7 Golden Recipes.",
+      "Return the live Kintax v3.4.7 OpenUI Lang schema catalog (73 components, 23 effects, 32 transitions, 28 enter anims, 19 backdrops, Camera v2, morphId, VideoClip v2, autoSfx), 5-key PART_MAP sub-targets, transition mood matrix, and 7 Golden Recipes.",
     annotations: READ_ONLY_TOOL_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -566,12 +558,21 @@ export function executeToolCall(
         themes: VALID_THEMES,
         backdrops: VALID_BACKDROPS,
         transitions: VALID_TRANSITIONS,
+        transitionCount: VALID_TRANSITIONS.length,
         enterAnims: VALID_ENTER_ANIMS,
+        enterAnimCount: VALID_ENTER_ANIMS.length,
         exitAnims: VALID_EXIT_ANIMS,
         surfaceStyles: VALID_SURFACE_STYLES,
         idleAnims: VALID_IDLE_ANIMS,
         sceneEffects: VALID_SCENE_EFFECTS,
+        sceneEffectCount: VALID_SCENE_EFFECTS.length,
         effectRamps: VALID_EFFECT_RAMPS,
+        proFeatures: {
+          cameraV2: ["keyframes", "follow", "deadZone", "damping", "spotlight", "spotlightDim"],
+          sharedMorph: ["morphId", "shared-morph"],
+          videoClipV2: ["trimStart", "trimEnd", "speed", "speedRamp", "freezeAt", "freezeDuration", "crop", "maskShape", "pip", "pipScale", "volume"],
+          autoSfx: ["autoSfx", "autoSfxIntensity"],
+        },
         partMap: serializePartMap(),
         transitionMoodMatrix: TRANSITION_MOOD_MATRIX,
         goldenRecipes: GOLDEN_RECIPES,
@@ -609,8 +610,11 @@ export function executeToolCall(
           transition: s.transition,
           effects: s.effects ?? [],
           effectRamp: s.effectRamp ?? "none",
+          autoSfx: s.autoSfx ?? compiled.autoSfx ?? false,
           childCount: s.children.length,
         })),
+        autoSfx: compiled.autoSfx ?? false,
+        audioCueCount: compiled.audioCues.length,
         errors: compiled.errors,
         warnings: compiled.warnings,
         unresolved: compiled.unresolved,
@@ -758,7 +762,13 @@ export async function handleWorkerRequest(request: Request): Promise<Response> {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
   }
 
-  if (request.method === "GET" && (url.pathname === "/icon.svg" || url.pathname === "/favicon.ico")) {
+  if (
+    request.method === "GET" &&
+    (url.pathname === "/icon.svg" ||
+      url.pathname === "/favicon.ico" ||
+      url.pathname === "/favicon.svg" ||
+      url.pathname === "/apple-touch-icon.svg")
+  ) {
     return new Response(KINTAX_ICON_SVG, {
       status: 200,
       headers: {
@@ -826,6 +836,13 @@ export async function handleWorkerRequest(request: Request): Promise<Response> {
         version: SERVER_VERSION,
         websiteUrl: WEBSITE_URL,
         icon: WORKER_ICON_URL,
+        icons: [
+          {
+            src: WORKER_ICON_URL,
+            mimeType: "image/svg+xml",
+            sizes: ["any"],
+          },
+        ],
         transport: "streamable-http",
         tools: MCP_TOOLS.map((t) => t.name),
       }),

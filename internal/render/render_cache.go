@@ -199,6 +199,38 @@ func ComputeSceneCacheKey(seg SceneRenderSegment, aspect string, fps int, scale 
 	return hex.EncodeToString(h.Sum(nil))[:24]
 }
 
+// AutoChunkedDurationThreshold enables per-scene chunked rendering automatically for long-form videos (>45s).
+const AutoChunkedDurationThreshold = 45.0
+
+// ShouldUseChunkedRender determines whether the render pipeline should render each scene
+// independently to a content-hashed MP4 chunk and concatenate via FFmpeg concat demuxer.
+func ShouldUseChunkedRender(opts RenderOptions, targetDur float64, sceneCount int) bool {
+	if sceneCount <= 0 {
+		return false
+	}
+	if strings.TrimSpace(opts.Scene) != "" || strings.TrimSpace(opts.Range) != "" {
+		return false
+	}
+	if opts.Chunked || opts.Resume || strings.TrimSpace(opts.CacheDir) != "" {
+		return true
+	}
+	return targetDur > AutoChunkedDurationThreshold
+}
+
+// BuildConcatListContent formats an FFmpeg concat demuxer file list with single-quote escaping.
+func BuildConcatListContent(chunkPaths []string) string {
+	var listBuf strings.Builder
+	for _, p := range chunkPaths {
+		abs, err := filepath.Abs(p)
+		if err != nil {
+			abs = p
+		}
+		escaped := strings.ReplaceAll(abs, "'", "'\\''")
+		listBuf.WriteString(fmt.Sprintf("file '%s'\n", escaped))
+	}
+	return listBuf.String()
+}
+
 // ConcatCachedChunksWithAudio concatenates silent H.264 scene MP4 chunks via FFmpeg's concat demuxer
 // and muxes the mixed audio bus in a single pass.
 func ConcatCachedChunksWithAudio(chunkPaths []string, outputPath string, audio AudioMixSpec) error {
@@ -217,16 +249,8 @@ func ConcatCachedChunksWithAudio(chunkPaths []string, outputPath string, audio A
 	listPath := tmpListFile.Name()
 	defer os.Remove(listPath)
 
-	var listBuf strings.Builder
-	for _, p := range chunkPaths {
-		abs, err := filepath.Abs(p)
-		if err != nil {
-			abs = p
-		}
-		escaped := strings.ReplaceAll(abs, "'", "'\\''")
-		listBuf.WriteString(fmt.Sprintf("file '%s'\n", escaped))
-	}
-	if _, err := tmpListFile.WriteString(listBuf.String()); err != nil {
+	listContent := BuildConcatListContent(chunkPaths)
+	if _, err := tmpListFile.WriteString(listContent); err != nil {
 		_ = tmpListFile.Close()
 		return fmt.Errorf("write concat list: %w", err)
 	}

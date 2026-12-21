@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import type { CSSProperties } from "react";
 import { computeGridItemTiming } from "../../lang/targets";
 import type {
@@ -23,6 +23,10 @@ import {
   lerp,
 } from "../core/physics";
 import { useClock } from "../core/clock";
+import {
+  computeMorphTransform,
+  computeOutgoingMorphTransform,
+} from "../core/morph";
 import { BackdropRenderer } from "./Backdrop";
 import { CalloutView } from "./Callout";
 import { CameraRig } from "./Camera";
@@ -239,10 +243,10 @@ export function getTransitionStyles(
         };
       }
       case "page-flip-3d": {
-        const e = easeInOutQuint(clampedP);
+        const e = clampedP < 0.5 ? 4 * clampedP * clampedP * clampedP : 1 - Math.pow(-2 * clampedP + 2, 3) / 2;
         return {
-          opacity: Number(lerp(1, 0.85, e).toFixed(4)),
-          transform: `perspective(1200px) rotateY(${lerp(0, -88, e).toFixed(2)}deg)`,
+          opacity: Number(clamp(1 - Math.pow(clampedP, 1.35) * 1.15, 0, 1).toFixed(4)),
+          transform: `perspective(1400px) translate3d(${lerp(0, -14, e).toFixed(2)}%, 0, ${lerp(0, -90, e).toFixed(1)}px) rotateY(${lerp(0, -56, e).toFixed(2)}deg) scale(${lerp(1, 0.94, e).toFixed(4)})`,
           filter: "none",
           clipPath: "none",
           maskImage: "none",
@@ -272,6 +276,90 @@ export function getTransitionStyles(
           WebkitMaskImage: "none",
         };
       }
+      case "shared-morph": {
+        const e = easeInOutQuint(clampedP);
+        return {
+          opacity: Number(lerp(1, 0.86, e).toFixed(4)),
+          transform: `scale(${lerp(1, 0.97, e).toFixed(4)})`,
+          filter: "none",
+          clipPath: "none",
+          maskImage: "none",
+          WebkitMaskImage: "none",
+        };
+      }
+      case "cube-spin-3d": {
+        const e = clampedP < 0.5 ? 4 * clampedP * clampedP * clampedP : 1 - Math.pow(-2 * clampedP + 2, 3) / 2;
+        return {
+          opacity: Number(lerp(1, 0.12, e).toFixed(4)),
+          transform: `perspective(1400px) translate3d(${lerp(0, -52, e).toFixed(2)}%, 0, ${lerp(0, -80, e).toFixed(1)}px) rotateY(${lerp(0, -48, e).toFixed(2)}deg) scale(${lerp(1, 0.9, e).toFixed(4)})`,
+          filter: "none",
+          clipPath: "none",
+          maskImage: "none",
+          WebkitMaskImage: "none",
+        };
+      }
+      case "tile-flip": {
+        const e = clampedP < 0.5 ? 4 * clampedP * clampedP * clampedP : 1 - Math.pow(-2 * clampedP + 2, 3) / 2;
+        return {
+          opacity: Number(clamp(1 - Math.pow(clampedP, 1.25) * 1.15, 0, 1).toFixed(4)),
+          transform: `perspective(1200px) rotateX(${lerp(0, 44, e).toFixed(2)}deg) scale(${lerp(1, 0.93, e).toFixed(4)})`,
+          filter: "none",
+          clipPath: "none",
+          maskImage: "none",
+          WebkitMaskImage: "none",
+        };
+      }
+      case "accordion-fold": {
+        const e = clampedP < 0.5 ? 4 * clampedP * clampedP * clampedP : 1 - Math.pow(-2 * clampedP + 2, 3) / 2;
+        return {
+          opacity: Number(lerp(1, 0.15, e).toFixed(4)),
+          transform: `translate3d(${lerp(0, -6, e).toFixed(2)}%, 0, 0) scale(${lerp(1, 0.95, e).toFixed(4)})`,
+          filter: "none",
+          clipPath: "none",
+          maskImage: "none",
+          WebkitMaskImage: "none",
+        };
+      }
+      case "portal-zoom": {
+        const e = easeOutCubic(clampedP);
+        const blur = lerp(0, 10, e);
+        return {
+          opacity: Number(lerp(1, 0.55, e).toFixed(4)),
+          transform: `scale(${lerp(1, 1.28, e).toFixed(4)})`,
+          filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+          clipPath: "none",
+          maskImage: "none",
+          WebkitMaskImage: "none",
+        };
+      }
+      case "film-burn": {
+        const e = easeOutCubic(clampedP);
+        return {
+          opacity: Number(lerp(1, 0.35, e).toFixed(4)),
+          transform: "none",
+          filter:
+            e < 0.01
+              ? "none"
+              : `brightness(${lerp(1, 1.55, e).toFixed(2)}) sepia(${(0.32 * e).toFixed(2)})`,
+          clipPath: "none",
+          maskImage: "none",
+          WebkitMaskImage: "none",
+        };
+      }
+      case "swiss-grid-wipe": {
+        const e = easeOutCubic(clampedP);
+        return {
+          opacity: Number(lerp(1, 0.65, e).toFixed(4)),
+          transform: `scale(${lerp(1, 0.975, e).toFixed(4)})`,
+          filter: "none",
+          clipPath: "none",
+          maskImage: "none",
+          WebkitMaskImage: "none",
+        };
+      }
+      case "liquid-blob-wipe":
+      case "clock-wipe":
+      case "glitch-slices":
       case "diagonal-slash":
       case "split-curtain":
       case "shutter-slice":
@@ -282,7 +370,7 @@ export function getTransitionStyles(
       default: {
         const e = easeOutCubic(clampedP);
         return {
-          opacity: Number(lerp(1, 0.88, e).toFixed(4)),
+          opacity: Number(lerp(1, 0.72, e).toFixed(4)),
           transform: `scale(${lerp(1, 0.97, e).toFixed(4)})`,
           filter: "none",
           clipPath: "none",
@@ -564,12 +652,149 @@ export function getTransitionStyles(
     }
 
     case "page-flip-3d": {
-      const e = easeInOutQuint(clampedP);
+      const e = clampedP < 0.5 ? 4 * clampedP * clampedP * clampedP : 1 - Math.pow(-2 * clampedP + 2, 3) / 2;
       return {
-        opacity: Number(clamp(0.25 + clampedP * 3.0, 0, 1).toFixed(4)),
-        transform: `perspective(1200px) rotateY(${lerp(88, 0, e).toFixed(2)}deg)`,
+        opacity: Number(easeOutCubic(clamp((clampedP - 0.06) / 0.84, 0, 1)).toFixed(4)),
+        transform: `perspective(1400px) translate3d(${lerp(14, 0, e).toFixed(2)}%, 0, ${lerp(-90, 0, e).toFixed(1)}px) rotateY(${lerp(56, 0, e).toFixed(2)}deg) scale(${lerp(0.94, 1, e).toFixed(4)})`,
         filter: "none",
         clipPath: "none",
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
+
+    case "shared-morph": {
+      const e = easeInOutQuint(clampedP);
+      return {
+        opacity: Number(e.toFixed(4)),
+        transform: `scale(${lerp(1.02, 1, e).toFixed(4)})`,
+        filter: "none",
+        clipPath: "none",
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
+
+    case "swiss-grid-wipe": {
+      const e = easeInOutQuint(clampedP);
+      const stops: string[] = [];
+      for (let i = 0; i < 4; i++) {
+        const cellP = easeOutExpo(clamp((e - i * 0.1) / 0.7, 0, 1));
+        const a = i * 25;
+        const fill = a + cellP * 25;
+        stops.push(`#000 ${a}%`, `#000 ${fill.toFixed(2)}%`, `transparent ${fill.toFixed(2)}%`, `transparent ${(i + 1) * 25}%`);
+      }
+      const mask = `linear-gradient(90deg, ${stops.join(", ")})`;
+      return {
+        opacity: 1,
+        transform: "none",
+        filter: "none",
+        clipPath: "none",
+        maskImage: e >= 0.995 ? "none" : mask,
+        WebkitMaskImage: e >= 0.995 ? "none" : mask,
+      };
+    }
+
+    case "liquid-blob-wipe": {
+      const e = easeOutExpo(clampedP);
+      const r = lerp(2, 145, e);
+      const rx = (50 + Math.sin(clampedP * Math.PI * 3) * 8).toFixed(1);
+      const ry = (50 + Math.cos(clampedP * Math.PI * 3) * 6).toFixed(1);
+      return {
+        opacity: 1,
+        transform: `scale(${lerp(1.06, 1, e).toFixed(4)})`,
+        filter: "none",
+        clipPath: e >= 0.995 ? "none" : `ellipse(${r.toFixed(2)}% ${(r * 1.15).toFixed(2)}% at ${rx}% ${ry}%)`,
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
+
+    case "clock-wipe": {
+      const deg = (easeInOutQuint(clampedP) * 360).toFixed(1);
+      const mask = `conic-gradient(from 0deg at 50% 50%, #000 0deg ${deg}deg, transparent ${deg}deg 360deg)`;
+      return {
+        opacity: 1,
+        transform: "none",
+        filter: "none",
+        clipPath: "none",
+        maskImage: clampedP >= 0.995 ? "none" : mask,
+        WebkitMaskImage: clampedP >= 0.995 ? "none" : mask,
+      };
+    }
+
+    case "cube-spin-3d": {
+      const e = clampedP < 0.5 ? 4 * clampedP * clampedP * clampedP : 1 - Math.pow(-2 * clampedP + 2, 3) / 2;
+      return {
+        opacity: Number(clamp(e * 1.35, 0, 1).toFixed(4)),
+        transform: `perspective(1400px) translate3d(${lerp(52, 0, e).toFixed(2)}%, 0, ${lerp(-80, 0, e).toFixed(1)}px) rotateY(${lerp(48, 0, e).toFixed(2)}deg) scale(${lerp(0.9, 1, e).toFixed(4)})`,
+        filter: "none",
+        clipPath: "none",
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
+
+    case "film-burn": {
+      const e = easeOutCubic(clampedP);
+      const flare = Math.sin(clampedP * Math.PI);
+      return {
+        opacity: Number(clamp(e * 1.2, 0, 1).toFixed(4)),
+        transform: "none",
+        filter: flare < 0.02 ? "none" : `brightness(${(1 + flare * 0.55).toFixed(2)}) saturate(${(1 + flare * 0.25).toFixed(2)})`,
+        clipPath: "none",
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
+
+    case "portal-zoom": {
+      const e = easeOutExpo(clampedP);
+      const r = lerp(10, 150, e);
+      return {
+        opacity: Number(clamp(0.15 + clampedP * 2.2, 0, 1).toFixed(4)),
+        transform: `scale(${lerp(0.84, 1, e).toFixed(4)})`,
+        filter: e >= 0.98 ? "none" : `blur(${lerp(8, 0, e).toFixed(2)}px)`,
+        clipPath: e >= 0.995 ? "none" : `circle(${r.toFixed(2)}% at 50% 50%)`,
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
+
+    case "tile-flip": {
+      const e = clampedP < 0.5 ? 4 * clampedP * clampedP * clampedP : 1 - Math.pow(-2 * clampedP + 2, 3) / 2;
+      return {
+        opacity: Number(easeOutCubic(clamp(clampedP * 1.25, 0, 1)).toFixed(4)),
+        transform: `perspective(1200px) rotateX(${lerp(-44, 0, e).toFixed(2)}deg) scale(${lerp(0.93, 1, e).toFixed(4)})`,
+        filter: "none",
+        clipPath: "none",
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
+
+    case "accordion-fold": {
+      const e = easeOutExpo(clampedP);
+      return {
+        opacity: Number(easeOutCubic(clamp(clampedP * 1.35, 0, 1)).toFixed(4)),
+        transform: `perspective(1200px) translate3d(${lerp(8, 0, e).toFixed(2)}%, 0, 0) scaleX(${lerp(0.72, 1, e).toFixed(4)})`,
+        filter: "none",
+        clipPath: "none",
+        maskImage: "none",
+        WebkitMaskImage: "none",
+      };
+    }
+
+    case "glitch-slices": {
+      const step = Math.floor(clampedP * 16);
+      const dx = (deterministicUnit("gslice-x", step) - 0.5) * 9 * (1 - clampedP);
+      const bandTop = Math.round(deterministicUnit("gslice-t", step) * 20 * (1 - clampedP));
+      const bandBot = Math.round(deterministicUnit("gslice-b", step) * 18 * (1 - clampedP));
+      return {
+        opacity: Number(clamp(0.5 + clampedP * 2.0, 0, 1).toFixed(4)),
+        transform: `translate3d(${dx.toFixed(2)}%, 0, 0)`,
+        filter: clampedP > 0.9 ? "none" : "contrast(1.22) saturate(1.3)",
+        clipPath: bandTop > 0 || bandBot > 0 ? `inset(${bandTop}% 0 ${bandBot}% 0)` : "none",
         maskImage: "none",
         WebkitMaskImage: "none",
       };
@@ -585,6 +810,7 @@ export interface SceneViewProps {
   hasGlobalSubtitles?: boolean;
   hasLetterbox?: boolean;
   zIndex?: number;
+  sharedMorphIds?: readonly string[];
 }
 
 export const SceneView: React.FC<SceneViewProps> = ({
@@ -595,11 +821,113 @@ export const SceneView: React.FC<SceneViewProps> = ({
   hasGlobalSubtitles = false,
   hasLetterbox = false,
   zIndex = 1,
+  sharedMorphIds,
 }) => {
   const { t } = useClock();
+  const layerRef = useRef<HTMLDivElement>(null);
   const localT = t - scene.startTime;
   const hasSubtitles =
     hasGlobalSubtitles || Boolean(scene.subtitles && scene.subtitles.cues.length > 0);
+
+  // Deterministic cross-scene FLIP interpolation for matching `morphId` nodes
+  useLayoutEffect(() => {
+    const layerEl = layerRef.current;
+    if (!layerEl || typeof document === "undefined") return;
+    if (
+      role === "sole" ||
+      transitionProgress >= 1 ||
+      !sharedMorphIds ||
+      sharedMorphIds.length === 0
+    ) {
+      return;
+    }
+    const stageEl = layerEl.closest("[data-kintax-stage]") as HTMLElement | null;
+    if (!stageEl) return;
+
+    const outgoingLayer = stageEl.querySelector(
+      '[data-scene-role="outgoing"]'
+    ) as HTMLElement | null;
+    const incomingLayer = stageEl.querySelector(
+      '[data-scene-role="incoming"]'
+    ) as HTMLElement | null;
+    if (!outgoingLayer || !incomingLayer) return;
+
+    const cleanups: Array<() => void> = [];
+    for (const morphId of sharedMorphIds) {
+      const fromEl = outgoingLayer.querySelector(
+        `[data-morph-id="${morphId}"]`
+      ) as HTMLElement | null;
+      const toEl = incomingLayer.querySelector(
+        `[data-morph-id="${morphId}"]`
+      ) as HTMLElement | null;
+      if (!fromEl || !toEl) continue;
+
+      const prevFromT = fromEl.style.transform;
+      const prevToT = toEl.style.transform;
+      const prevFromOp = fromEl.style.opacity;
+      const prevToOp = toEl.style.opacity;
+
+      fromEl.style.transform = "none";
+      toEl.style.transform = "none";
+      const fRect = fromEl.getBoundingClientRect();
+      const tRect = toEl.getBoundingClientRect();
+      const fBr = parseFloat(window.getComputedStyle(fromEl).borderRadius || "0") || 0;
+      const tBr = parseFloat(window.getComputedStyle(toEl).borderRadius || "0") || 0;
+
+      const fromMorph = {
+        x: fRect.left,
+        y: fRect.top,
+        width: fRect.width,
+        height: fRect.height,
+        borderRadius: fBr,
+      };
+      const toMorph = {
+        x: tRect.left,
+        y: tRect.top,
+        width: tRect.width,
+        height: tRect.height,
+        borderRadius: tBr,
+      };
+
+      if (role === "outgoing") {
+        const res = computeOutgoingMorphTransform(
+          fromMorph,
+          toMorph,
+          transitionProgress
+        );
+        fromEl.style.transform = res.transform;
+        fromEl.style.transformOrigin = "center center";
+        fromEl.style.opacity = String(res.outgoingOpacity);
+        fromEl.style.borderRadius = `${res.borderRadius}px`;
+        toEl.style.transform = prevToT;
+        toEl.style.opacity = prevToOp;
+        cleanups.push(() => {
+          fromEl.style.transform = prevFromT;
+          fromEl.style.opacity = prevFromOp;
+        });
+      } else {
+        const res = computeMorphTransform(
+          fromMorph,
+          toMorph,
+          transitionProgress
+        );
+        toEl.style.transform = res.transform;
+        toEl.style.transformOrigin = "center center";
+        toEl.style.opacity = String(res.incomingOpacity);
+        toEl.style.borderRadius = `${res.borderRadius}px`;
+        fromEl.style.transform = prevFromT;
+        fromEl.style.opacity = prevFromOp;
+        cleanups.push(() => {
+          toEl.style.transform = prevToT;
+          toEl.style.opacity = prevToOp;
+        });
+      }
+    }
+
+    return () => {
+      for (const fn of cleanups) fn();
+    };
+  }, [role, transitionProgress, sharedMorphIds]);
 
   const transStyle = getTransitionStyles(
     transitionType,
@@ -640,11 +968,23 @@ export const SceneView: React.FC<SceneViewProps> = ({
     .filter(Boolean)
     .join(" ");
 
+  const is3DTransition =
+    role !== "sole" &&
+    transitionProgress < 1 &&
+    (transitionType === "page-flip-3d" ||
+      transitionType === "cube-spin-3d" ||
+      transitionType === "tile-flip" ||
+      transitionType === "accordion-fold");
+
   const layerStyle: CSSProperties = {
     zIndex,
     backgroundColor: "var(--kx-bg)",
     opacity: transStyle.opacity,
     transform: transStyle.transform,
+    transformOrigin: "center center",
+    backfaceVisibility: is3DTransition ? "hidden" : undefined,
+    WebkitBackfaceVisibility: is3DTransition ? "hidden" : undefined,
+    willChange: role !== "sole" && transitionProgress < 1 ? "transform, opacity" : undefined,
     filter: combinedLayerFilter || "none",
     clipPath:
       transStyle.clipPath !== "none"
@@ -713,7 +1053,14 @@ export const SceneView: React.FC<SceneViewProps> = ({
         n.kind === "SelectionBox" ||
         n.kind === "Overlay" ||
         n.kind === "Pin" ||
-        n.kind === "SafeZone"
+        n.kind === "SafeZone" ||
+        n.kind === "NeonBorderBox" ||
+        n.kind === "GlassCard" ||
+        n.kind === "ParallaxLayer" ||
+        n.kind === "TiltStage3D" ||
+        n.kind === "SwissGridFrame" ||
+        n.kind === "StaggeredGridMask" ||
+        n.kind === "SplitScreenClip"
       ) {
         out.push(...collectSceneCursors(n.children, effDelay));
       }
@@ -832,6 +1179,7 @@ export const SceneView: React.FC<SceneViewProps> = ({
         }}
       >
         <div
+          ref={layerRef}
           className="kx-scene-layer"
           data-scene-id={scene.id}
           data-scene-role={role}
@@ -872,7 +1220,9 @@ export const SceneView: React.FC<SceneViewProps> = ({
             </div>
           )}
           {scene.camera ? (
-            <CameraRig node={scene.camera}>{innerContent}</CameraRig>
+            <CameraRig node={scene.camera} sceneCursors={sceneCursors}>
+              {innerContent}
+            </CameraRig>
           ) : (
             innerContent
           )}

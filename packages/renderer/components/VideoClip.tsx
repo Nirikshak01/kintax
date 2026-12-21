@@ -2,6 +2,12 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { VideoClipNode } from "../../lang/types";
 import { enterStyleToCss, getEnterStyle } from "../core/physics";
+import {
+  computeClipCropStyle,
+  computeClipMaskStyle,
+  computeClipPipStyle,
+  computeClipTime,
+} from "../core/video";
 import { resolveAssetSrc, useSceneTime } from "./context";
 
 export interface VideoClipViewProps {
@@ -10,11 +16,11 @@ export interface VideoClipViewProps {
 }
 
 const OfflineVideoPoster: React.FC<{
-  trimStart: number;
-  localT: number;
+  mappedTime: number;
+  freezeActive: boolean;
   dim: number;
-}> = ({ trimStart, localT, dim }) => {
-  const playhead = Math.max(0, trimStart + localT);
+}> = ({ mappedTime, freezeActive, dim }) => {
+  const playhead = Math.max(0, mappedTime);
   const progressPhase = (playhead * 0.28) % 1;
 
   return (
@@ -94,10 +100,10 @@ const OfflineVideoPoster: React.FC<{
           alignItems: "center",
           fontFamily: "var(--kx-font-mono)",
           fontSize: "var(--kx-text-caption)",
-          opacity: 0.75,
+          opacity: 0.78,
         }}
       >
-        <span>VIDEO CLIP</span>
+        <span>{freezeActive ? "FREEZE FRAME" : "VIDEO CLIP"}</span>
         <span style={{ fontVariantNumeric: "tabular-nums" }}>
           {playhead.toFixed(2)}s
         </span>
@@ -125,12 +131,25 @@ export const VideoClipView: React.FC<VideoClipViewProps> = ({
     setVideoFailed(false);
   }, [resolvedSrc]);
 
-  const targetVideoTime = Math.max(0, node.trimStart + Math.max(0, localT));
+  const { time: targetVideoTime, freezeActive } = computeClipTime(
+    Math.max(0, localT),
+    {
+      trimStart: node.trimStart,
+      trimEnd: node.trimEnd,
+      speed: node.speed,
+      speedRamp: node.speedRamp,
+      freezeAt: node.freezeAt,
+      freezeDuration: node.freezeDuration,
+    }
+  );
 
   // Synchronous layout seek so flushSync + waitForStageMediaReady awaits seeked
   useLayoutEffect(() => {
     const vid = videoRef.current;
     if (!vid || !resolvedSrc || videoFailed) return;
+    if (node.volume !== undefined) {
+      vid.volume = Math.max(0, Math.min(1, node.volume));
+    }
     const boundedTime =
       Number.isFinite(vid.duration) && vid.duration > 0
         ? Math.min(targetVideoTime, Math.max(0, vid.duration - 0.01))
@@ -143,32 +162,38 @@ export const VideoClipView: React.FC<VideoClipViewProps> = ({
         // Ignore seek errors prior to metadata availability
       }
     }
-  }, [targetVideoTime, resolvedSrc, videoFailed]);
+  }, [targetVideoTime, resolvedSrc, videoFailed, node.volume]);
 
   const isPortrait = aspect === "9:16";
   const showFallback = !resolvedSrc || videoFailed;
+  const maskStyle = computeClipMaskStyle(node.maskShape, node.rounded);
+  const pipStyle = computeClipPipStyle(node.pip, node.pipScale, isPortrait);
+  const cropStyle = computeClipCropStyle(node.crop);
+  const isFullBg = fullBleed && !pipStyle;
 
-  const containerStyle: CSSProperties = fullBleed
+  const containerStyle: CSSProperties = isFullBg
     ? {
         position: "absolute",
         inset: 0,
         width: "100%",
         height: "100%",
         overflow: "hidden",
-        borderRadius: node.rounded ? "var(--kx-radius-media)" : "0px",
+        borderRadius: maskStyle.borderRadius,
+        ...(maskStyle.border ? { border: maskStyle.border } : {}),
         ...enterCss,
       }
     : {
-        position: "relative",
+        position: pipStyle ? "absolute" : "relative",
         width: isPortrait ? "min(78cqw, 100%)" : "min(64cqw, 100%)",
-        aspectRatio: "16 / 9",
-        maxHeight: isPortrait ? "38cqh" : "60cqh",
-        margin: "0 auto",
+        aspectRatio: maskStyle.aspectRatio ?? "16 / 9",
+        maxHeight: pipStyle ? undefined : isPortrait ? "38cqh" : "60cqh",
+        margin: pipStyle ? undefined : "0 auto",
         overflow: "hidden",
-        borderRadius: node.rounded ? "var(--kx-radius-media)" : "0px",
-        border: "1px solid var(--kx-surface-border)",
+        borderRadius: maskStyle.borderRadius,
+        border: maskStyle.border ?? "1px solid var(--kx-surface-border)",
         boxShadow: "var(--kx-shadow-card)",
         ...enterCss,
+        ...(pipStyle ?? {}),
       };
 
   const mediaFilter =
@@ -182,13 +207,20 @@ export const VideoClipView: React.FC<VideoClipViewProps> = ({
     <div
       data-component="VideoClip"
       data-trim-start={node.trimStart}
-      data-audit-ignore={fullBleed ? "true" : undefined}
+      data-trim-end={node.trimEnd}
+      data-speed={node.speed ?? 1}
+      data-kintax-video-time={targetVideoTime.toFixed(4)}
+      data-freeze-active={freezeActive ? "true" : "false"}
+      data-mask-shape={node.maskShape ?? (node.rounded ? "rounded" : "none")}
+      data-pip={node.pip && node.pip !== "none" ? node.pip : undefined}
+      data-volume={node.volume}
+      data-audit-ignore={isFullBg ? "true" : undefined}
       style={containerStyle}
     >
       {showFallback ? (
         <OfflineVideoPoster
-          trimStart={node.trimStart}
-          localT={Math.max(0, localT)}
+          mappedTime={targetVideoTime}
+          freezeActive={freezeActive}
           dim={node.dim}
         />
       ) : (
@@ -216,6 +248,7 @@ export const VideoClipView: React.FC<VideoClipViewProps> = ({
               objectFit: node.fit,
               display: "block",
               filter: mediaFilter,
+              ...cropStyle,
             }}
           />
           {node.dim > 0 && (

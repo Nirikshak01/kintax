@@ -26,7 +26,7 @@ test("v3.4 Phase B enums expose exit/surface/idle/effectRamp and 11 pro scene ef
   assert.deepEqual(VALID_SURFACE_STYLES, ["solid", "glass", "outline"]);
   assert.deepEqual(VALID_IDLE_ANIMS, ["none", "float", "pulse", "breathe"]);
   assert.deepEqual(VALID_EFFECT_RAMPS, ["none", "in", "out"]);
-  assert.equal(VALID_SCENE_EFFECTS.length, 11);
+  assert.equal(VALID_SCENE_EFFECTS.length, 23);
   assert.ok(VALID_SCENE_EFFECTS.includes("chromatic-aberration"));
   assert.ok(VALID_SCENE_EFFECTS.includes("light-leak"));
   assert.ok(VALID_SCENE_EFFECTS.includes("crt-scanlines"));

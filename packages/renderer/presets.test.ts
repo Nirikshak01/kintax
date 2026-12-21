@@ -5,8 +5,8 @@ import { resolve } from "node:path";
 import { compileAst, isRule5Valid, parseOpenUIWithCore } from "../lang";
 import { PRESETS } from "./presets";
 
-test("all 9 showcase presets pass Rule 5 and compile with zero errors and zero warnings", () => {
-  assert.equal(PRESETS.length, 9);
+test("all 12 showcase presets pass Rule 5 and compile with zero errors and zero warnings", () => {
+  assert.equal(PRESETS.length, 12);
 
   const examplePath = resolve(process.cwd(), "examples/agent-live-workflow.oui");
   const exampleSource = readFileSync(examplePath, "utf8").trim();
@@ -35,6 +35,27 @@ test("all 9 showcase presets pass Rule 5 and compile with zero errors and zero w
   assert.equal(ninth.id, "v342-director-cut");
   assert.equal(ninth.name, "v3.4.2 Director Cut");
   assert.equal(ninth.source.trim(), v342ExampleSource);
+
+  const v344ExamplePath = resolve(process.cwd(), "examples/v344-neon-spatial.oui");
+  const v344ExampleSource = readFileSync(v344ExamplePath, "utf8").trim();
+  const tenth = PRESETS[9];
+  assert.equal(tenth.id, "v344-neon-spatial");
+  assert.equal(tenth.name, "v3.4.4 Neon & 3D Lab");
+  assert.equal(tenth.source.trim(), v344ExampleSource);
+
+  const v346ExamplePath = resolve(process.cwd(), "examples/v346-kinetic-editor.oui");
+  const v346ExampleSource = readFileSync(v346ExamplePath, "utf8").trim();
+  const eleventh = PRESETS[10];
+  assert.equal(eleventh.id, "v346-kinetic-editor");
+  assert.equal(eleventh.name, "v3.4.6 Kinetic & Editor");
+  assert.equal(eleventh.source.trim(), v346ExampleSource);
+
+  const v347ExamplePath = resolve(process.cwd(), "examples/v347-director-cut.oui");
+  const v347ExampleSource = readFileSync(v347ExamplePath, "utf8").trim();
+  const twelfth = PRESETS[11];
+  assert.equal(twelfth.id, "v347-director-cut");
+  assert.equal(twelfth.name, "v3.4.7 Director Cut");
+  assert.equal(twelfth.source.trim(), v347ExampleSource);
 
   for (const preset of PRESETS) {
     const { coreResult, program } = parseOpenUIWithCore(preset.source);

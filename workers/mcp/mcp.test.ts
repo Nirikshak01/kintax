@@ -32,8 +32,17 @@ describe("Kintax Cloudflare Workers Remote MCP", () => {
     assert.equal(iconRes.headers.get("Cache-Control"), "public, max-age=86400");
     assert.equal(iconRes.headers.get("Access-Control-Allow-Origin"), "*");
     const iconSvg = await iconRes.text();
-    assert.match(iconSvg, /#F7F5F0/);
-    assert.match(iconSvg, /#D97757/);
+    assert.match(iconSvg, /Kintax mascot logo/);
+    assert.match(iconSvg, /#FD6468/);
+    assert.match(iconSvg, /#F9C637/);
+
+    const favSvgRes = await handleWorkerRequest(
+      new Request("https://kintax-mcp.example.workers.dev/favicon.svg", {
+        method: "GET",
+      })
+    );
+    assert.equal(favSvgRes.status, 200);
+    assert.match(favSvgRes.headers.get("Content-Type") ?? "", /image\/svg\+xml/);
 
     const favRes = await handleWorkerRequest(
       new Request("https://kintax-mcp.example.workers.dev/favicon.ico", {
@@ -52,7 +61,7 @@ describe("Kintax Cloudflare Workers Remote MCP", () => {
     assert.equal(healthRes.status, 200);
     const body = (await healthRes.json()) as Record<string, unknown>;
     assert.equal(body.ok, true);
-    assert.equal(body.version, "3.4.2");
+    assert.equal(body.version, "3.4.7");
     assert.equal(body.storage, "none");
   });
 
@@ -73,7 +82,7 @@ describe("Kintax Cloudflare Workers Remote MCP", () => {
         icons: Array<{ src: string; mimeType: string; sizes: string[] }>;
       };
     };
-    assert.equal(initResult.serverInfo.version, "3.4.2");
+    assert.equal(initResult.serverInfo.version, "3.4.7");
     assert.equal(initResult.serverInfo.title, "Kintax");
     assert.equal(initResult.serverInfo.websiteUrl, "https://kintax.pages.dev");
     assert.equal(
@@ -151,10 +160,13 @@ describe("Kintax Cloudflare Workers Remote MCP", () => {
         html: string;
       };
     };
-    assert.equal(out.structuredContent.version, "3.4.2");
+    assert.equal(out.structuredContent.version, "3.4.7");
     assert.equal(out.structuredContent.templates.length, 4);
-    assert.match(out.structuredContent.html, /v3\.4\.2/);
-    assert.match(out.structuredContent.html, /#F7F5F0/);
+    assert.match(out.structuredContent.html, /v3\.4\.7/);
+    assert.match(
+      out.structuredContent.html,
+      /<img src="https:\/\/kintax-mcp\.kintax-mcp\.workers\.dev\/icon\.svg" alt="Kintax"/
+    );
     assert.match(out.structuredContent.html, /never sent to or stored on Cloudflare/i);
     assert.match(out.structuredContent.html, /Skip \/ Use my own assets/);
 
@@ -170,7 +182,7 @@ describe("Kintax Cloudflare Workers Remote MCP", () => {
     }
   });
 
-  it("kintax_schema returns 5-key partMap, 19 backdrops, 11 effects, and 7 compilable Golden Recipes", () => {
+  it("kintax_schema returns 5-key partMap, 73 components, 19 backdrops, 23 effects, 32 transitions, 28 enters, and 7 compilable Golden Recipes", () => {
     const res = handleJsonRpc({
       jsonrpc: "2.0",
       id: 4,
@@ -183,16 +195,23 @@ describe("Kintax Cloudflare Workers Remote MCP", () => {
         schemaVersion: string;
         componentCount: number;
         sceneEffects: string[];
+        transitions: string[];
+        enterAnims: string[];
         backdrops: string[];
+        proFeatures: Record<string, string[]>;
         partMap: Record<string, string[]>;
         goldenRecipes: Array<{ name: string; oui: string }>;
         transitionMoodMatrix: Array<{ mood: string; transitions: string[] }>;
       };
     };
-    assert.equal(out.structuredContent.schemaVersion, "3.4.2");
-    assert.equal(out.structuredContent.componentCount, 41);
-    assert.equal(out.structuredContent.sceneEffects.length, 11);
+    assert.equal(out.structuredContent.schemaVersion, "3.4.7");
+    assert.equal(out.structuredContent.componentCount, 73);
+    assert.equal(out.structuredContent.sceneEffects.length, 23);
+    assert.equal(out.structuredContent.transitions.length, 32);
+    assert.equal(out.structuredContent.enterAnims.length, 28);
     assert.equal(out.structuredContent.backdrops.length, 19);
+    assert.ok(out.structuredContent.proFeatures.cameraV2.includes("spotlight"));
+    assert.ok(out.structuredContent.proFeatures.autoSfx.includes("autoSfx"));
 
     // Verify JSON serialization preserves all 5 partMap keys
     const roundTripped = JSON.parse(JSON.stringify(out.structuredContent.partMap)) as Record<

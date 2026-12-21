@@ -279,3 +279,73 @@ func TestSceneCachePartitionInvalidationAndConcat(t *testing.T) {
 		t.Fatalf("unexpected merged video meter: %+v", meter)
 	}
 }
+
+func TestV347ChunkedRenderAndClipAudioPassThrough(t *testing.T) {
+	if ShouldUseChunkedRender(RenderOptions{}, 12.0, 3) {
+		t.Fatalf("expected short render without flags to skip chunked cache")
+	}
+	if !ShouldUseChunkedRender(RenderOptions{Chunked: true}, 12.0, 3) {
+		t.Fatalf("expected Chunked:true to enable chunked render")
+	}
+	if !ShouldUseChunkedRender(RenderOptions{Resume: true}, 12.0, 3) {
+		t.Fatalf("expected Resume:true to enable chunked render")
+	}
+	if !ShouldUseChunkedRender(RenderOptions{}, 46.0, 3) {
+		t.Fatalf("expected targetDur > 45s to auto-enable chunked render")
+	}
+	if ShouldUseChunkedRender(RenderOptions{Chunked: true, Scene: "s1"}, 60.0, 3) {
+		t.Fatalf("expected --scene to disable chunked render")
+	}
+	if ShouldUseChunkedRender(RenderOptions{Chunked: true, Range: "0:5"}, 60.0, 3) {
+		t.Fatalf("expected --range to disable chunked render")
+	}
+
+	concatList := BuildConcatListContent([]string{"/tmp/it's a scene.mp4"})
+	if !strings.Contains(concatList, `file '/tmp/it'\''s a scene.mp4'`) {
+		t.Fatalf("unexpected concat list escaping: %q", concatList)
+	}
+
+	for _, tc := range []struct {
+		speed float64
+		want  string
+	}{
+		{1.0, ""},
+		{1.5, "atempo=1.500"},
+		{3.0, "atempo=2.0,atempo=1.500"},
+		{0.3, "atempo=0.5,atempo=0.600"},
+	} {
+		got := BuildAtTempoChain(tc.speed)
+		if got != tc.want {
+			t.Fatalf("BuildAtTempoChain(%.2f) = %q, want %q", tc.speed, got, tc.want)
+		}
+	}
+
+	args := BuildAudioFilterArgs(AudioMixSpec{
+		DurationSec: 6.0,
+		ClipAudioTracks: []VideoClipAudioTrack{
+			{
+				FilePath:    "/tmp/clip.mp4",
+				StartSec:    1.0,
+				DurationSec: 3.0,
+				TrimStart:   0.5,
+				TrimEnd:     5.0,
+				Speed:       1.5,
+				Volume:      0.8,
+			},
+		},
+	})
+	joined := strings.Join(args, " ")
+	for _, want := range []string{
+		"atrim=0.500:5.000",
+		"asetpts=PTS-STARTPTS",
+		"atempo=1.500",
+		"aformat=channel_layouts=stereo",
+		"adelay=1000|1000",
+		"volume=0.80",
+		"[clipa0]",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("expected %q in clip audio filter graph:\n%s", want, joined)
+		}
+	}
+}

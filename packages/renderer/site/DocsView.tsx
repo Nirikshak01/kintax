@@ -194,6 +194,9 @@ curl -fsSL https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.sh 
 # Windows (PowerShell):
 irm https://raw.githubusercontent.com/Nirikshak01/kintax/main/install.ps1 | iex
 
+# Web MCP (Remote Connector URL):
+https://kintax-mcp.kintax-mcp.workers.dev/mcp
+
 # Verify environment & connect Monid (optional):
 kintax doctor --json
 kintax setup monid`;
