@@ -93,9 +93,20 @@ test("LandingView and DocsView render v3.4 copy, OS installer tabs, v3.4 highlig
   );
   assert.equal(/stream[^<]{0,25}live|live[^<]{0,25}stream/i.test(landingHtml), false);
 
+  assert.equal(landingHtml.includes("Upvote Kintax"), false);
+  assert.equal(landingHtml.includes("Burn The Chat OpenUI Buildathon"), false);
+
+  const headerMatch = landingHtml.match(/<header[\s\S]*?<\/header>/);
+  assert.ok(headerMatch, "Expected <header> in LandingView");
+  assert.equal(headerMatch[0].includes("border-b"), false, "Expected no bottom border on header");
+  assert.equal(headerMatch[0].includes("Kintax<"), false, "Expected logo only without Kintax text in header");
+  assert.ok(headerMatch[0].includes("rounded-full bg-white/95"), "Expected floating pill nav box");
+
   const docsHtml = renderToStaticMarkup(
     React.createElement(DocsView, { onNavigate: noop })
   );
+  assert.equal(docsHtml.includes("Upvote Kintax"), false);
+  assert.equal(docsHtml.includes("Burn The Chat OpenUI Buildathon"), false);
   assert.ok(docsHtml.includes("Kintax v3.4.8 Documentation"));
   assert.ok(docsHtml.includes("https://kintax-mcp.kintax-mcp.workers.dev/mcp"));
   assert.ok(docsHtml.includes("OpenUI Lang v3.4 Reference"));
