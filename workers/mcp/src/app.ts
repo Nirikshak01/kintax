@@ -477,7 +477,7 @@ export const MCP_TOOLS = [
   {
     name: "kintax_schema",
     description:
-      "Return the live Kintax v3.4.8 OpenUI Lang schema catalog (73 components, 14 themes, 23 effects, 32 transitions, 28 enter anims, 19 backdrops, 3 motion presets, brand tokens, Camera v2, morphId, VideoClip v2, autoSfx), 5-key PART_MAP sub-targets, transition mood matrix, and 7 Golden Recipes.",
+      "Return the live Kintax v3.4.8 OpenUI Lang schema catalog (73 components, 14 themes, 23 effects, 32 transitions, 28 enter anims, 19 backdrops, 3 motion presets, brand tokens, Camera v2, morphId, VideoClip v2, autoSfx), 5-key PART_MAP sub-targets, 73-component componentParts, transition mood matrix, and 7 Golden Recipes.",
     annotations: READ_ONLY_TOOL_ANNOTATIONS,
     inputSchema: {
       type: "object",

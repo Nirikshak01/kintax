@@ -22,7 +22,7 @@ import (
 const (
 	protocolVersion = "2024-11-05"
 	skillURI        = "kintax://skill"
-	serverVersion   = "3.4.7"
+	serverVersion   = "3.4.8"
 )
 
 type rpcRequest struct {
@@ -848,7 +848,7 @@ func toolDefinitions() []map[string]any {
 	return []map[string]any{
 		{
 			"name":        "kintax_schema",
-			"description": "Returns the OpenUI Lang v3.4.7 specification, 73-component cheat-sheet (23 effects, 32 transitions, 28 enters, Camera v2, morphId, VideoClip v2, autoSfx), or JSON catalog + minimum version.",
+			"description": "Returns the OpenUI Lang v3.4.8 specification, 73-component cheat-sheet (23 effects, 32 transitions, 28 enters, Camera v2, morphId, VideoClip v2, autoSfx, unified parts), or JSON catalog + minimum version.",
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{

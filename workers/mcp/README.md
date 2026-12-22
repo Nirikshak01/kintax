@@ -9,8 +9,8 @@ Zero-storage, zero-database, zero-Chromium **Streamable HTTP MCP server** that r
 > **Live Web MCP URL:** `https://kintax-mcp.kintax-mcp.workers.dev/mcp`
 
 Bundles `packages/lang` directly to serve:
-- `kintax_home` — Onboarding HTML card with Kintax logo, `v3.4.7` badge, 4 quick-start templates, and optional local-only Monid API key guidance (never sent/stored on Cloudflare).
-- `kintax_schema` — Live v3.4.7 OpenUI Lang schema catalog (73 components, 23 effects, 32 transitions, 28 enter anims, 19 backdrops, Camera v2, `morphId`, `VideoClip` v2, `autoSfx`), 5-key `PART_MAP`, transition mood matrix, and 7 Golden Recipes.
+- `kintax_home` — Onboarding HTML card with Kintax logo, `v3.4.8` badge, 4 quick-start templates, and optional local-only Monid API key guidance (never sent/stored on Cloudflare).
+- `kintax_schema` — Live v3.4.8 OpenUI Lang schema catalog (73 components, 14 themes, 23 effects, 32 transitions, 28 enter anims, 19 backdrops, 3 motion presets, brand tokens, Camera v2, `morphId`, `VideoClip` v2, `autoSfx`), 5-key `PART_MAP`, 73-component `componentParts`, transition mood matrix, and 7 Golden Recipes.
 - `kintax_compile` — Real `packages/lang` compiler & linter diagnostics.
 - `kintax_preview` — Self-contained HTML/CSS/JS preview snippet + 1-line local `kintax render` command.
 

@@ -48,5 +48,9 @@ Upstream compared: `https://github.com/Nirikshak01/3.4.7` (HEAD `a1e16e0`)
   - Fixed bottom badge crowding subtitle pill: `Scene.tsx` now includes bottom `WordHighlightCaptions` in `hasSubtitles` safeBottom reserve (`max(14.5cqh, ...)`). Reordered `examples/v346-kinetic-editor.oui` s6 (`CenterStack([outroTag, outroMask])` + `padding: "lg"`).
   - Synced `InspectorPanel` sliders with `CursorDrag`: added `DragTargetsContext` (`context.tsx` + `Scene.tsx`), synced knob + bar + numeric readout via `easeInOutQuint` matching `CursorDrag`'s exact curve, and stamped `data-part="slider"`, `data-part="knob"`, `data-part="value"`, `data-slider-progress`, `data-slider-value`, `data-knob-pct`.
   - Added `packages/renderer/core/v348_bugfixes.test.ts` (wired into `package.json` `"test"`). Verified `5/5` passed.
-- [ ] **Step 4: Release health** (lockfile version sync + `npm ci` verification, version `3.4.8` everywhere including MCP worker & docs/tests, verify no-auth MCP tools intact).
+- [x] **Step 4: Release health**
+  - Confirmed `Nirikshak01/3.4.7` CI run `50992397721` failed solely due to missing `package-lock.json` (`npm ci`); `Kintax_global` already commits `package-lock.json` and `npm ci --dry-run` exited 0 (`up to date in 1s`).
+  - Synced version to `3.4.8` everywhere: `package.json`, `package-lock.json`, `workers/mcp/package.json`, `workers/mcp/package-lock.json`, `workers/mcp/src/app.ts`, `workers/mcp/README.md`, `cmd/kintax/main.go`, `internal/mcp/server.go`, `internal/render/clip.go`, `CLI_MCP_CONTRACT.md`.
+  - Confirmed MCP worker stays no-auth and preserves lazy dynamic import in `workers/mcp/src/index.ts` (CF error 10021 fix).
+  - Did NOT deploy live MCP worker (held until user approval).
 - [ ] **Step 5: SKILL.md, prompt.ts, and full verification** (update `SKILL.md` + `prompt.ts` with tested examples, run `npm run lint`, `npm test`, `npm run build`, `make build`, `make test`, capture & inspect transition stills one render at a time, report exact verified vs unverified list).

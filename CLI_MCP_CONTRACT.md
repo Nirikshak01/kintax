@@ -1,4 +1,4 @@
-# Kintax v3.4.7 — CLI & MCP Bridge Contract (`CLI_MCP_CONTRACT.md`)
+# Kintax v3.4.8 — CLI & MCP Bridge Contract (`CLI_MCP_CONTRACT.md`)
 
 Technical specification and reference worker contract for Phase 2 CLI (`kintax render`, `kintax inspect`, `kintax mcp`) and MCP tool integrations.
 
@@ -310,7 +310,7 @@ Instead of encoding all `duration * fps` frames, `kintax inspect` seeks **8 even
 - `kintax inspect <script.oui> -o <sheet.jpg> [--frames 8] [--aspect 16:9|9:16|1:1]`
   - Renders the 8-frame QA contact sheet for visual verification.
 - `kintax mcp [--stage-url http://localhost:3000] [--manifest audio.json]`
-  - Starts stdio MCP server with 16 tools (including `kintax_clip`) and embedded `v3.4.7` schema prompt.
+  - Starts stdio MCP server with 16 tools (including `kintax_clip`) and embedded `v3.4.8` schema prompt.
 
 ### MCP Tool Definitions (Key Tools)
 
