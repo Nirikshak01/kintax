@@ -3538,7 +3538,7 @@ function compileComponent(
       const rpm = asNumber(getArg(ctx, call, "rpm", undefined, visited)) ?? 6;
       const perspective = Math.max(400, asNumber(getArg(ctx, call, "perspective", undefined, visited)) ?? 1100);
       const specularLight = asBoolean(getArg(ctx, call, "specularLight", undefined, visited)) ?? true;
-      const showBackface = asBoolean(getArg(ctx, call, "showBackface", undefined, visited)) ?? true;
+      const showBackface = asBoolean(getArg(ctx, call, "showBackface", undefined, visited)) ?? false;
       const itemsArg = getArg(ctx, call, "items", 0, visited);
       const items: CylinderCarouselItem[] = [];
       if (itemsArg?.kind === "array") {

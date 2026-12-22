@@ -73,7 +73,7 @@ export const CylinderCarouselView: React.FC<{ node: CylinderCarouselNode }> = ({
   const rpm = node.rpm ?? 6;
   const perspective = Math.max(400, node.perspective ?? 1100);
   const specularLight = node.specularLight ?? true;
-  const showBackface = node.showBackface ?? true;
+  const showBackface = node.showBackface ?? false;
   const drumRotY = Number((((elapsed * rpm * 6) % 360) + 360) % 360);
 
   const stageStyle: CSSProperties = {

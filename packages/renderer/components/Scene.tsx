@@ -34,8 +34,10 @@ import { CameraRig } from "./Camera";
 import { ComponentListRenderer } from "./ComponentRenderer";
 import {
   ClickTargetsContext,
+  DragTargetsContext,
   SceneContext,
   type ClickTargetTiming,
+  type DragTargetTiming,
 } from "./context";
 import { CursorClickView } from "./CursorClick";
 import { CursorDragView } from "./CursorDrag";
@@ -886,8 +888,13 @@ export const SceneView: React.FC<SceneViewProps> = ({
   const isPreload = role === "preload";
   const layerRef = useRef<HTMLDivElement>(null);
   const localT = t - scene.startTime;
+  const hasBottomWordCaptions = scene.children.some(
+    (c) => c.kind === "WordHighlightCaptions" && c.position !== "center"
+  );
   const hasSubtitles =
-    hasGlobalSubtitles || Boolean(scene.subtitles && scene.subtitles.cues.length > 0);
+    hasGlobalSubtitles ||
+    hasBottomWordCaptions ||
+    Boolean(scene.subtitles && scene.subtitles.cues.length > 0);
 
   // Deterministic cross-scene FLIP interpolation for matching `morphId` nodes
   useLayoutEffect(() => {
@@ -1209,6 +1216,54 @@ export const SceneView: React.FC<SceneViewProps> = ({
       clickAt: c.parentDelay + c.node.clickAt,
       label: c.node.label,
     }));
+  const dragTargets: DragTargetTiming[] = sceneCursors
+    .filter(
+      (c): c is { node: CursorDragNode; parentDelay: number } =>
+        c.node.kind === "CursorDrag" && Boolean(c.node.target)
+    )
+    .map((c) => ({
+      targetId: c.node.target!,
+      grabAt: c.parentDelay + c.node.grabAt,
+      releaseAt: Math.max(
+        c.parentDelay + c.node.grabAt + 0.05,
+        c.parentDelay + c.node.releaseAt
+      ),
+      dx: c.node.dx,
+      dy: c.node.dy,
+    }));
+
+  // Guarantee at most one visible cursor per `name` at any instant (sequential handoff).
+  const activeSceneCursors = (() => {
+    if (sceneCursors.length <= 1) return sceneCursors;
+    const byName = new Map<string, Array<{ idx: number; start: number; end: number }>>();
+    sceneCursors.forEach(({ node: cn, parentDelay }, idx) => {
+      const nameKey = (cn.name ?? "__default__").trim().toLowerCase();
+      const start =
+        cn.kind === "CursorDrag"
+          ? Math.max(0, parentDelay + cn.grabAt - 0.65)
+          : Math.max(0, parentDelay + cn.clickAt - 0.8);
+      const end =
+        cn.kind === "CursorDrag"
+          ? parentDelay + Math.max(cn.grabAt + 0.05, cn.releaseAt) + 0.55
+          : parentDelay + cn.clickAt + 0.85;
+      const arr = byName.get(nameKey) ?? [];
+      arr.push({ idx, start, end });
+      byName.set(nameKey, arr);
+    });
+    const hiddenIndices = new Set<number>();
+    byName.forEach((entries) => {
+      if (entries.length <= 1) return;
+      entries.sort((a, b) => a.start - b.start);
+      // Among cursors of the same name whose window covers localT, keep only the latest started one.
+      const covering = entries.filter((e) => localT >= e.start && localT <= e.end);
+      if (covering.length > 1) {
+        for (let k = 0; k < covering.length - 1; k++) {
+          hiddenIndices.add(covering[k].idx);
+        }
+      }
+    });
+    return sceneCursors.filter((_, idx) => !hiddenIndices.has(idx));
+  })();
   const hasOverlayContent = foregroundChildren.length > 0;
 
   const innerContent = (
@@ -1267,6 +1322,7 @@ export const SceneView: React.FC<SceneViewProps> = ({
 
   return (
     <ClickTargetsContext.Provider value={clickTargets}>
+      <DragTargetsContext.Provider value={dragTargets}>
       <SceneContext.Provider
         value={{
           sceneId: scene.id,
@@ -1339,7 +1395,7 @@ export const SceneView: React.FC<SceneViewProps> = ({
           {screenOverlays.map((ov) => (
             <OverlayView key={ov.id} node={ov} />
           ))}
-          {sceneCursors.length > 0 && (
+          {activeSceneCursors.length > 0 && (
             <div
               data-cursor-overlay="true"
               data-audit-ignore="true"
@@ -1350,7 +1406,7 @@ export const SceneView: React.FC<SceneViewProps> = ({
                 pointerEvents: "none",
               }}
             >
-              {sceneCursors.map(({ node: curNode, parentDelay }) => (
+              {activeSceneCursors.map(({ node: curNode, parentDelay }) => (
                 <SceneContext.Provider
                   key={curNode.id}
                   value={{
@@ -1392,6 +1448,7 @@ export const SceneView: React.FC<SceneViewProps> = ({
           )}
         </div>
       </SceneContext.Provider>
+      </DragTargetsContext.Provider>
     </ClickTargetsContext.Provider>
   );
 };

@@ -143,17 +143,17 @@ speakerThird = LowerThird("Aarav Patel", "Editorial Systems", {
 
 s6 = Scene(3.4, [
   Backdrop("swiss-grid", { vignette: false }),
-  CenterStack([outroMask, outroTag], { gap: "md" }),
+  CenterStack([outroTag, outroMask], { gap: "md" }),
   wordCaps
-], { transition: "fade", transitionDuration: 0.34, sfx: "notif_bell_ding" })
+], { transition: "fade", transitionDuration: 0.34, padding: "lg", sfx: "notif_bell_ding" })
 
+outroTag = Badge("MOTION · SNAPPY", "accent", { enter: "spring-scale", delay: 0.06 })
 outroMask = MaskRevealText("Zero glow. Pure structure.", "box-wipe", {
   highlightWord: "Pure",
   color: "#111111",
   enter: "mask-circle-open",
-  delay: 0.08
+  delay: 0.16
 })
-outroTag = Badge("MOTION · SNAPPY", "accent", { enter: "spring-scale", delay: 0.22 })
 wordCaps = WordHighlightCaptions([
   { text: "Clean", start: 0.2, end: 0.7 },
   { text: "editorial", start: 0.7, end: 1.25 },

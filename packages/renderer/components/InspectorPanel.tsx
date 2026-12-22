@@ -1,8 +1,8 @@
 import React from "react";
 import type { CSSProperties } from "react";
 import type { InspectorControl, InspectorPanelNode } from "../../lang/types";
-import { clamp, easeOutCubic, enterStyleToCss, getEnterStyle, lerp } from "../core/physics";
-import { useSceneTime } from "./context";
+import { clamp, easeInOutQuint, easeOutCubic, enterStyleToCss, getEnterStyle, lerp } from "../core/physics";
+import { useDragTargets, useSceneTime } from "./context";
 
 /**
  * Pure f(t) evaluator for animated InspectorPanel control values.
@@ -19,6 +19,10 @@ export const InspectorPanelView: React.FC<{ node: InspectorPanelNode }> = ({
   node,
 }) => {
   const { localT, parentDelay, themeTokens, inGrid } = useSceneTime();
+  const dragTargets = useDragTargets();
+  const activeDrag = dragTargets.find(
+    (d) => d.targetId === node.id || d.targetId.startsWith(`${node.id}:slider`)
+  );
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
     getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration)
@@ -145,6 +149,16 @@ export const InspectorPanelView: React.FC<{ node: InspectorPanelNode }> = ({
               };
 
               if (ctrl.type === "slider") {
+                const sliderProg = activeDrag
+                  ? easeInOutQuint(
+                      clamp(
+                        (localT - activeDrag.grabAt) /
+                          Math.max(0.05, activeDrag.releaseAt - activeDrag.grabAt),
+                        0,
+                        1
+                      )
+                    )
+                  : prog;
                 const startNum = typeof ctrl.value === "number" ? ctrl.value : Number(ctrl.value) || 0;
                 const targetNum =
                   typeof ctrl.animateTo === "number"
@@ -154,14 +168,23 @@ export const InspectorPanelView: React.FC<{ node: InspectorPanelNode }> = ({
                       : startNum;
                 const min = ctrl.min ?? 0;
                 const max = ctrl.max ?? 100;
-                const current = lerp(startNum, targetNum, prog);
+                const current = lerp(startNum, targetNum, sliderProg);
                 const pct = clamp(((current - min) / Math.max(0.0001, max - min)) * 100, 0, 100);
+                const displayVal = `${Math.round(current * 10) / 10}${ctrl.unit ?? ""}`;
 
                 return (
-                  <div key={`${node.id}-c-${sIdx}-${cIdx}`} style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                  <div
+                    key={`${node.id}-c-${sIdx}-${cIdx}`}
+                    data-part="slider"
+                    data-slider-progress={sliderProg.toFixed(4)}
+                    data-slider-value={displayVal}
+                    data-drag-synced={activeDrag ? "true" : undefined}
+                    style={{ display: "flex", flexDirection: "column", gap: "6px" }}
+                  >
                     <div style={rowStyle}>
                       <span style={{ color: textMuted }}>{ctrl.label}</span>
                       <span
+                        data-part="value"
                         style={{
                           fontFamily: themeTokens.fonts.mono,
                           fontVariantNumeric: "tabular-nums",
@@ -169,8 +192,7 @@ export const InspectorPanelView: React.FC<{ node: InspectorPanelNode }> = ({
                           color: textPrimary,
                         }}
                       >
-                        {Math.round(current * 10) / 10}
-                        {ctrl.unit ?? ""}
+                        {displayVal}
                       </span>
                     </div>
                     <div
@@ -193,6 +215,8 @@ export const InspectorPanelView: React.FC<{ node: InspectorPanelNode }> = ({
                         }}
                       />
                       <div
+                        data-part="knob"
+                        data-knob-pct={pct.toFixed(2)}
                         style={{
                           position: "absolute",
                           top: "50%",

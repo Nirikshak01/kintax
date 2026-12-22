@@ -17,6 +17,14 @@ export interface ClickTargetTiming {
   label?: string;
 }
 
+export interface DragTargetTiming {
+  targetId: string;
+  grabAt: number;
+  releaseAt: number;
+  dx: number;
+  dy: number;
+}
+
 export interface TargetBoundsRegistryValue {
   registerBounds: (id: string, bounds: NormalizedBounds | null) => void;
   getBounds: (id: string) => NormalizedBounds | undefined;
@@ -106,6 +114,12 @@ export const ClickTargetsContext = createContext<ClickTargetTiming[]>([]);
 
 export function useClickTargets(): ClickTargetTiming[] {
   return useContext(ClickTargetsContext);
+}
+
+export const DragTargetsContext = createContext<DragTargetTiming[]>([]);
+
+export function useDragTargets(): DragTargetTiming[] {
+  return useContext(DragTargetsContext);
 }
 
 /**

@@ -117,6 +117,8 @@ export const CardFan3DView: React.FC<{ node: CardFan3DNode }> = ({ node }) => {
               ? "0 28px 64px rgba(0, 0, 0, 0.3), 0 8px 20px rgba(0, 0, 0, 0.14)"
               : "0 14px 30px rgba(0, 0, 0, 0.18)",
           transformOrigin: "50% 92%",
+          backfaceVisibility: "hidden",
+          WebkitBackfaceVisibility: "hidden",
           transform: `translate3d(${translateX.toFixed(1)}%, ${translateY.toFixed(
             1
           )}px, ${(-absDist * 45).toFixed(1)}px) rotateY(${rotateY.toFixed(
