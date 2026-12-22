@@ -45,7 +45,7 @@ test("SKILL.md matches live schema counts and lists", () => {
 test("All openui recipes in SKILL.md compile with 0 errors and 0 warnings", () => {
   const md = readFileSync(resolve(process.cwd(), "SKILL.md"), "utf8");
   const matches = [...md.matchAll(/```openui\s*([\s\S]*?)```/g)];
-  assert.equal(matches.length, 6, `Expected 6 openui recipes in SKILL.md, got ${matches.length}`);
+  assert.equal(matches.length, 8, `Expected 8 openui recipes in SKILL.md, got ${matches.length}`);
 
   matches.forEach((m, i) => {
     const tl = compileOpenUI(m[1]);

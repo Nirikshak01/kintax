@@ -1016,7 +1016,7 @@ s4 = Scene(3.9, [
   }),
   Backdrop("swiss-grid", { vignette: true }),
   Split([cylDrum], [opticsInspector], { ratio: "60-40", direction: "auto", gap: "lg" }),
-  inspClick
+  inspDrag
 ], { transition: "card-push", transitionDuration: 0.42, sfx: "ui_pop_button" })
 
 cylDrum = CylinderCarousel([
@@ -1024,19 +1024,23 @@ cylDrum = CylinderCarousel([
   { title: "Depth Camera", subtitle: "Smooth track", color: "#1E293B", label: "02" },
   { title: "Low Glow", subtitle: "Calm optics", color: "#60A5FA", label: "03" },
   { title: "3D Stage", subtitle: "Pure CSS", color: "#0F172A", label: "04" }
-], { radius: 220, tiltX: -5, rpm: 6, perspective: 1100, specularLight: true })
+], { radius: 220, tiltX: -5, rpm: 6, perspective: 1100, specularLight: true, showBackface: false })
 opticsInspector = InspectorPanel("Optics", [
   {
     label: "Surface",
     controls: [
       { type: "slider", label: "Frost", value: 14, animateTo: 24, at: 0.65, min: 0, max: 40, unit: "px" },
-      { type: "toggle", label: "Specular", value: false, animateTo: true, at: 1.35 },
-      { type: "select", label: "Motion", value: "snappy", animateTo: "calm", at: 1.9 }
+      { type: "toggle", label: "Specular", value: false, animateTo: true, at: 1.65 },
+      { type: "select", label: "Motion", value: "snappy", animateTo: "calm", at: 2.1 }
     ]
   }
 ], { theme: "dark", delay: 0.1 })
-inspClick = CursorClick("opticsInspector", 2.1, "Applied", {
+inspDrag = CursorDrag("opticsInspector", {
+  grabAt: 0.65,
+  releaseAt: 1.55,
   from: "bottom-right",
+  dx: 6,
+  dy: 0,
   name: "Maya",
   color: "#60A5FA",
   sfx: "ui_click_crisp"
@@ -1218,17 +1222,17 @@ speakerThird = LowerThird("Aarav Patel", "Editorial Systems", {
 
 s6 = Scene(3.4, [
   Backdrop("swiss-grid", { vignette: false }),
-  CenterStack([outroMask, outroTag], { gap: "md" }),
+  CenterStack([outroTag, outroMask], { gap: "md" }),
   wordCaps
-], { transition: "fade", transitionDuration: 0.34, sfx: "notif_bell_ding" })
+], { transition: "fade", transitionDuration: 0.34, padding: "lg", sfx: "notif_bell_ding" })
 
+outroTag = Badge("MOTION · SNAPPY", "accent", { enter: "spring-scale", delay: 0.06 })
 outroMask = MaskRevealText("Zero glow. Pure structure.", "box-wipe", {
   highlightWord: "Pure",
   color: "#111111",
   enter: "mask-circle-open",
-  delay: 0.08
+  delay: 0.16
 })
-outroTag = Badge("MOTION · SNAPPY", "accent", { enter: "spring-scale", delay: 0.22 })
 wordCaps = WordHighlightCaptions([
   { text: "Clean", start: 0.2, end: 0.7 },
   { text: "editorial", start: 0.7, end: 1.25 },

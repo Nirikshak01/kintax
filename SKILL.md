@@ -280,3 +280,64 @@ Neon overload when the user asked for clean/modern · inventing components/props
 - **Idle animations (4):** `none`, `float`, `pulse`, `breathe`
 - **Backdrops (19):** `solid`, `grid`, `swiss-grid`, `dots`, `dot-grid`, `gradient`, `halftone`, `noise`, `paper-grain`, `aurora`, `mesh-glow`, `radial-spot`, `scanlines`, `paper`, `image`, `perspective-grid`, `bokeh-particles`, `spotlight-sweep`, `flash-strobe`
 - **Sub-targets (`PART_MAP`):** `CommandPill:copy` · `PromptBox:input|submit|chips` · `SelectionBox:box|handle-tl|handle-tr|handle-bl|handle-br` · `NodeFlow:node-0..node-4` · `BentoGrid:card-0..card-N`
+
+---
+
+## v3.4.8 Final Hardening — Agent Controls, Cursors, Transitions & Assets
+
+### Unified `parts` Control (All 73 Components)
+Every component accepts `parts: { ... }` to hide (`false`), show (`true`), or restyle (`{ show, background, border, shadow, color, opacity, radius, padding, gap, fontSize, fontWeight, variant, label, text, icon, scale, x, y }`) its parts without changing defaults:
+- **Common parts on every visual component:** `box`, `background`, `border`, `shadow`, `button`, `label`, `icon` (plus component-specific parts exposed in `kintax_schema.componentParts`).
+- **Lint errors:** unknown part names emit `UNKNOWN_PART` listing valid parts; unknown options inside a part object emit `UNKNOWN_PART_OPTION` listing valid options.
+- **Universal base controls:** `delay`, `duration`, `enter`, `exit`, `exitAt`, `exitDuration`, `idle`, `morphId`, `sfx`, `sfxVolume`, `sfxAt`, `parts`, `color`, `opacity`, `background`, `border`, `shadow`, `position: { x, y, scale, zIndex }`.
+
+### Tested `parts` Example (Icon-Only Prompt Submit + Chrome-Free Orbit)
+```openui
+root = Video("16:9", "linear-obsidian", [s1, s2], {
+  fps: 30,
+  motion: "snappy",
+  brand: { bg: "#0B0F17", ink: "#F1F5F9", accent: "#60A5FA", glow: 0.1 }
+})
+s1 = Scene(3.0, [Backdrop("radial-spot"), CenterStack([prompt])], { transition: "cut" })
+prompt = PromptBox("Ship a clean launch reel", {
+  chips: ["60fps", "Glass"],
+  buttonLabel: "Send",
+  parts: {
+    submit: { variant: "icon", icon: "send" },
+    chips: false
+  }
+})
+s2 = Scene(3.0, [Backdrop("dot-grid"), CenterStack([orb])], { transition: "card-push", transitionDuration: 0.35 })
+orb = OrbitCarousel([{ title: "01" }, { title: "02" }, { title: "03" }], {
+  centerTitle: "Core",
+  parts: { box: false, background: false, border: false, shadow: false }
+})
+```
+
+### Cursor, 3D & Caption Rules
+- **One cursor per action:** Never stack two cursors with the same `name`. The renderer automatically hides an earlier cursor with the same `name` once a later action begins.
+- **Synced slider dragging:** Target `InspectorPanel` with `CursorDrag(target, { grabAt, releaseAt, dx, dy, name })` (2-arg signature). The slider knob, track fill, and numeric readout move together on the exact drag curve (`easeInOutQuint`).
+- **3D back faces:** `CylinderCarousel` defaults to `showBackface: false` and `CardFan3D` sets `backface-visibility: hidden` so mirrored text never renders on rotated back faces.
+- **Bottom captions:** Bottom `WordHighlightCaptions` reserves safe bottom padding automatically; place badges **above** headline text when captions are active.
+
+### Tested Slider-Drag Example
+```openui
+root = Video("16:9", "linear-obsidian", [s1], { fps: 30, motion: "calm" })
+s1 = Scene(3.2, [Backdrop("swiss-grid"), Split([cyl], [insp]), drag], { transition: "cut" })
+cyl = CylinderCarousel([{ title: "Glass" }, { title: "Optics" }, { title: "Depth" }], { radius: 220 })
+insp = InspectorPanel("Optics", [
+  { label: "Surface", controls: [{ type: "slider", label: "Frost", value: 12, animateTo: 28, min: 0, max: 40, unit: "px" }] }
+], { theme: "dark" })
+drag = CursorDrag("insp", { grabAt: 0.65, releaseAt: 1.65, dx: 6, name: "Maya", color: "#60A5FA" })
+```
+
+### Transitions (Studio Preview vs Final MP4)
+- **Studio preview (`previewMode: true`):** animates GPU-composited `transform` + `opacity` (strips heavy full-scene CSS `blur()`, SVG `feGaussianBlur` `#kx-blur-x/#kx-blur-y`, and `#kx-chromatic`) for stutter-free playback.
+- **Final MP4 / still render (`previewMode: false`):** preserves full high-quality blur and SVG filters.
+- **Scene pre-mounting:** upcoming scenes mount off-visibility (`role="preload"`) `0.65s` before their transition begins and reuse the same DOM key.
+- **Snappy defaults:** non-cut `transitionDuration` stays in `0.25–0.45s` (`0.35s` default).
+
+### Asset Sources
+- **Bundled SFX/BGM:** use exact IDs from `assets-manifest.json` (e.g., `whoosh_crisp_short`, `transition_soft_slide`, `ui_click_crisp`, `digital_lemonade`, `inspired`).
+- **Media assets:** reference local files or `asset://` URIs resolved from `assets.lock.json`.
+- **Optional external discovery:** Monid API keys stay strictly local (`~/.kintax/monid.json` / `.kintax/monid.json`); remote Cloudflare MCP is stateless and requires no auth or API keys.

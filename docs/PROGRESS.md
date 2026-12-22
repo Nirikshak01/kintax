@@ -53,4 +53,18 @@ Upstream compared: `https://github.com/Nirikshak01/3.4.7` (HEAD `a1e16e0`)
   - Synced version to `3.4.8` everywhere: `package.json`, `package-lock.json`, `workers/mcp/package.json`, `workers/mcp/package-lock.json`, `workers/mcp/src/app.ts`, `workers/mcp/README.md`, `cmd/kintax/main.go`, `internal/mcp/server.go`, `internal/render/clip.go`, `CLI_MCP_CONTRACT.md`.
   - Confirmed MCP worker stays no-auth and preserves lazy dynamic import in `workers/mcp/src/index.ts` (CF error 10021 fix).
   - Did NOT deploy live MCP worker (held until user approval).
-- [ ] **Step 5: SKILL.md, prompt.ts, and full verification** (update `SKILL.md` + `prompt.ts` with tested examples, run `npm run lint`, `npm test`, `npm run build`, `make build`, `make test`, capture & inspect transition stills one render at a time, report exact verified vs unverified list).
+- [x] **Step 5: SKILL.md, prompt.ts, and full verification**
+  - Updated `packages/lang/prompt.ts`: exposed `componentParts`, `partOptions`, `baseControlOptions` in `getOpenUISchemaCatalog()` and added system prompt rules for unified `parts`, cursor single-action handoff, slider drag sync, 3D backface hiding, preview/render transitions, bottom caption spacing, and asset sources.
+  - Updated `SKILL.md`: added v3.4.8 hardening section documenting unified `parts`, lint error codes, cursor/3D/caption rules, transitions (preview vs final MP4), asset sources, and 2 tested `openui` recipes (`skill-sync.test.ts` updated from 6 to 8 recipes; all 8 compile with 0 errors and 0 warnings).
+  - Synced `packages/renderer/presets.ts` with the fixed `v344-neon-spatial.oui` and `v346-kinetic-editor.oui` scripts.
+  - **Verified (passed):**
+    - `npm run lint` (`tsc --noEmit`): 0 errors.
+    - `npm test`: **139 / 139 passed, 0 failed** (22 test files including `parts.test.ts`, `v348_bugfixes.test.ts`, `motion-presets.test.ts`, `skill-sync.test.ts`, `brand.test.ts`, `no-hardcoded-colors.test.ts`, `presets.test.ts`, `workers/mcp/mcp.test.ts`).
+    - `npm run build` (`vite build`): succeeded in 1.47s (`dist/assets/index-BNLwJsPH.js` 1,045.98 kB).
+    - `npm ci --dry-run`: exit 0 (`up to date in 1s`).
+    - `make build`: succeeded (`./kintax --version` -> `kintax v3.4.8`).
+    - `make test` (`go test -v ./...`): all 8 Go packages with tests PASSED (0 failures).
+    - `sh -n install.sh`: exit 0.
+  - **Not verified in this container (honest limitations):**
+    - Headless Chromium/Chrome MP4 renders, real Studio GPU frame times, and PNG stills of transitions at start/middle/end: **no `chromium`, `chromium-browser`, `google-chrome`, or `firefox` installed** in this container.
+    - Remote push, git tag, GitHub Release, and live Cloudflare MCP worker deploy: **intentionally NOT run** (awaiting user approval; live worker still reports `3.4.7` until deployed).

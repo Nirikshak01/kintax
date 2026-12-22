@@ -1,5 +1,10 @@
 import { kintaxLibrary } from "./library";
 import {
+  COMPONENT_PARTS_MAP,
+  VALID_BASE_CONTROL_OPTIONS,
+  VALID_PART_STYLE_OPTIONS,
+} from "./parts";
+import {
   SUPPORTED_COMPONENTS,
   VALID_ASPECT_RATIOS,
   VALID_ENTER_ANIMS,
@@ -89,6 +94,11 @@ export function getOpenUISystemPrompt(
       "Safe Area & Scale: keep main content `60-80%` width inside a `6%` safe area, reserve the bottom `14%` strictly for captions when active, and keep all body/label/code text legible (>= `2.6cqmin`).",
       `Catalog coverage: ${SUPPORTED_COMPONENTS.length} components, ${VALID_THEMES.length} themes, ${VALID_SCENE_EFFECTS.length} SceneEffects, ${VALID_TRANSITIONS.length} transitions, ${VALID_ENTER_ANIMS.length} enter animations, and ${VALID_MOTION_PRESETS.length} motion presets (${VALID_MOTION_PRESETS.join(", ")}).`,
       "v3.4.8 Brand & Motion: pass optional `brand: { bg, ink, accent, secondary, fontDisplay, fontBody, fontMono, radius, glow }` on `Video` or override per `Scene` (keep `Scene.accent` working). `glow` is `0..1` and defaults to `0` when `brand` is provided. Use `motion: \"calm\" | \"snappy\" | \"bouncy\"` on `Video` or `Scene` to scale spring physics, enter durations, and stagger cadence.",
+      "v3.4.8 Brand & Motion: pass optional `brand: { bg, ink, accent, secondary, fontDisplay, fontBody, fontMono, radius, glow }` on `Video` or override per `Scene` (keep `Scene.accent` working). `glow` is `0..1` and defaults to `0` when `brand` is provided. Use `motion: \"calm\" | \"snappy\" | \"bouncy\"` on `Video` or `Scene` to scale spring physics, enter durations, and stagger cadence.",
+      "v3.4.8 Unified `parts` Control: every component accepts `parts: { box, background, border, shadow, button, label, icon, ... }` (boolean `false` to hide or style object `{ show, background, border, shadow, color, opacity, radius, padding, variant, label, icon }`). Examples: `PromptBox` icon-only submit button uses `parts: { submit: { variant: \"icon\", icon: \"send\" } }`; `OrbitCarousel` without card chrome uses `parts: { box: false, background: false, border: false, shadow: false }`. Unknown part or option names fail lint with `UNKNOWN_PART` / `UNKNOWN_PART_OPTION`. Defaults are unchanged.",
+      "v3.4.8 Cursor & 3D Rules: use one cursor per action — never overlap two cursors sharing the same `name` (sequential handoff hides any earlier cursor with that name). Use `CursorDrag(target, { grabAt, releaseAt, dx, dy, name })` to drag `InspectorPanel` sliders so knob and value move together. `CylinderCarousel` and `CardFan3D` hide back faces by default (`showBackface: false`) so mirrored text never appears.",
+      "v3.4.8 Transitions & Captions: Studio preview automatically runs a transform/opacity fast path (heavy CSS/SVG blurs run in final MP4/still render) and pre-mounts the upcoming scene `0.65s` early. Keep non-cut `transitionDuration` snappy (`0.25-0.45s`). Bottom `WordHighlightCaptions` reserves safe bottom padding; keep badges above hero text rather than crowding the caption pill.",
+      "Asset Sources: reference SFX/BGM by manifest ID from `assets-manifest.json`, local files or `asset://` URIs for media, and keep optional Monid API keys strictly local (never send keys to Cloudflare MCP).",
       "v3.4.7+ Pro features: Camera v2 supports `keyframes`, `follow` (`\"cursor\"` or nodeId), `deadZone`, `damping`, and `spotlight`; consecutive scenes share element morphs via `morphId` + `transition: \"shared-morph\"`; VideoClip v2 supports `speedRamp`, `freezeAt`, `crop`, `maskShape`, `pip`, and `volume`; enable `autoSfx: true` (and `autoSfxIntensity`) on Video or Scene to synthesize deduplicated micro-foley cues.",
       `Available SFX & BGM tags: ${resolvedSfx}.`,
     ],
@@ -110,6 +120,9 @@ export interface OpenUISchemaCatalog {
   enterAnims: readonly string[];
   sceneEffects: readonly string[];
   motionPresets: readonly string[];
+  componentParts: Record<string, readonly string[]>;
+  partOptions: readonly string[];
+  baseControlOptions: readonly string[];
 }
 
 /**
@@ -141,5 +154,8 @@ export function getOpenUISchemaCatalog(): OpenUISchemaCatalog {
     enterAnims: VALID_ENTER_ANIMS,
     sceneEffects: VALID_SCENE_EFFECTS,
     motionPresets: VALID_MOTION_PRESETS,
+    componentParts: COMPONENT_PARTS_MAP,
+    partOptions: VALID_PART_STYLE_OPTIONS,
+    baseControlOptions: VALID_BASE_CONTROL_OPTIONS,
   };
 }
