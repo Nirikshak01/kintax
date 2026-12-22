@@ -215,16 +215,40 @@ export function resolveActiveScenes(
   ];
 }
 
+/**
+ * Returns the upcoming scene that should be pre-mounted off-visibility before its
+ * transition begins so frame 1 of the transition has zero mount/layout spike.
+ */
+export function resolvePreloadScene(
+  scenes: CompiledScene[],
+  t: number,
+  activeEntries: ActiveSceneEntry[],
+  leadSec = 0.65
+): CompiledScene | null {
+  if (scenes.length < 2) return null;
+  const activeIds = new Set(activeEntries.map((e) => e.scene.id));
+  for (let i = 0; i < scenes.length; i++) {
+    const s = scenes[i];
+    if (activeIds.has(s.id)) continue;
+    const untilStart = s.startTime - t;
+    if (untilStart > 0 && untilStart <= leadSec) {
+      return s;
+    }
+  }
+  return null;
+}
+
 export interface StageProps {
   className?: string;
 }
 
 export const Stage: React.FC<StageProps> = ({ className = "" }) => {
-  const { t, aspect, theme, themeTokens, timeline } = useClock();
+  const { t, aspect, theme, themeTokens, timeline, previewMode } = useClock();
 
   const scenes = timeline?.scenes ?? [];
   const postFx = timeline?.postFx;
   const activeEntries = resolveActiveScenes(scenes, t);
+  const preloadScene = resolvePreloadScene(scenes, t, activeEntries);
   const sharedMorphIds =
     activeEntries.length === 2
       ? findSharedMorphIds(activeEntries[0].scene, activeEntries[1].scene)
@@ -239,33 +263,35 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
   let flashPeak = 0;
   let glitchTransPx = 0;
 
-  for (const entry of activeEntries) {
-    if (entry.role === "incoming" && entry.transitionProgress < 1) {
-      const p = entry.transitionProgress;
-      if (
-        entry.transitionType === "whip-left" ||
-        entry.transitionType === "whip-right"
-      ) {
-        blurX = Math.max(blurX, getVelocityBlur(p));
-      } else if (
-        entry.transitionType === "whip-up" ||
-        entry.transitionType === "whip-down"
-      ) {
-        blurY = Math.max(blurY, getVelocityBlur(p));
-      } else if (
-        entry.transitionType === "flash-slam" &&
-        p >= 0.35 &&
-        p <= 0.65
-      ) {
-        flashPeak = Math.max(
-          flashPeak,
-          Math.sin(((p - 0.35) / 0.3) * Math.PI)
-        );
-      } else if (entry.transitionType === "rgb-glitch-cut") {
-        glitchTransPx = Math.max(
-          glitchTransPx,
-          Math.sin(Math.PI * p) * 5.2
-        );
+  if (!previewMode) {
+    for (const entry of activeEntries) {
+      if (entry.role === "incoming" && entry.transitionProgress < 1) {
+        const p = entry.transitionProgress;
+        if (
+          entry.transitionType === "whip-left" ||
+          entry.transitionType === "whip-right"
+        ) {
+          blurX = Math.max(blurX, getVelocityBlur(p));
+        } else if (
+          entry.transitionType === "whip-up" ||
+          entry.transitionType === "whip-down"
+        ) {
+          blurY = Math.max(blurY, getVelocityBlur(p));
+        } else if (
+          entry.transitionType === "flash-slam" &&
+          p >= 0.35 &&
+          p <= 0.65
+        ) {
+          flashPeak = Math.max(
+            flashPeak,
+            Math.sin(((p - 0.35) / 0.3) * Math.PI)
+          );
+        } else if (entry.transitionType === "rgb-glitch-cut") {
+          glitchTransPx = Math.max(
+            glitchTransPx,
+            Math.sin(Math.PI * p) * 5.2
+          );
+        }
       }
     }
   }
@@ -288,7 +314,7 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
   const chromaticPx = Number(
     (baseChromatic * 3.5 + flashPeak * 4.5 + glitchTransPx + burstPx).toFixed(2)
   );
-  const chromaticActive = chromaticPx > 0.05;
+  const chromaticActive = !previewMode && chromaticPx > 0.05;
   const globalWrapperEffect = computeProEffectWrapperStyle(
     postFx?.effects,
     t,
@@ -308,6 +334,7 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
       data-kintax-stage=""
       data-theme={theme}
       data-glow={String(themeTokens.glow ?? 1)}
+      data-preview-mode={previewMode ? "true" : undefined}
       data-aspect={aspect}
       data-letterbox={hasLetterbox ? "true" : "false"}
       data-has-captions={hasGlobalSubtitles ? "true" : "false"}
@@ -401,19 +428,33 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
             <span>No scenes compiled yet</span>
           </div>
         ) : (
-          activeEntries.map((entry) => (
-            <SceneView
-              key={entry.scene.id}
-              scene={entry.scene}
-              role={entry.role}
-              transitionProgress={entry.transitionProgress}
-              transitionType={entry.transitionType}
-              hasGlobalSubtitles={hasGlobalSubtitles}
-              hasLetterbox={hasLetterbox}
-              zIndex={entry.zIndex}
-              sharedMorphIds={sharedMorphIds}
-            />
-          ))
+          <>
+            {preloadScene && (
+              <SceneView
+                key={preloadScene.id}
+                scene={preloadScene}
+                role="preload"
+                transitionProgress={0}
+                transitionType="cut"
+                hasGlobalSubtitles={hasGlobalSubtitles}
+                hasLetterbox={hasLetterbox}
+                zIndex={0}
+              />
+            )}
+            {activeEntries.map((entry) => (
+              <SceneView
+                key={entry.scene.id}
+                scene={entry.scene}
+                role={entry.role}
+                transitionProgress={entry.transitionProgress}
+                transitionType={entry.transitionType}
+                hasGlobalSubtitles={hasGlobalSubtitles}
+                hasLetterbox={hasLetterbox}
+                zIndex={entry.zIndex}
+                sharedMorphIds={sharedMorphIds}
+              />
+            ))}
+          </>
         )}
       </div>
 

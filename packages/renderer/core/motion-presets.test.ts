@@ -7,7 +7,7 @@ import { VALID_MOTION_PRESETS, VALID_TRANSITIONS } from "../../lang/types";
 import { StageClockProvider } from "../core/clock";
 import { MOTION_PRESETS, getEnterStyle, resolveMotionPreset } from "./physics";
 import { getTransitionStyles } from "../components/Scene";
-import { Stage } from "../components/Stage";
+import { Stage, resolveActiveScenes, resolvePreloadScene } from "../components/Stage";
 
 test("MOTION_PRESETS defines calm, snappy, and bouncy with distinct physics", () => {
   assert.deepEqual(VALID_MOTION_PRESETS, ["calm", "snappy", "bouncy"]);
@@ -119,4 +119,60 @@ root = Video("${aspect}", "editorial-light", [s1, s2])
     assert.ok(html.includes('data-scene-role="outgoing"'));
     assert.ok(html.includes('data-scene-role="incoming"'));
   }
+});
+
+test("Preview mode removes heavy CSS/SVG blur filters while final render preserves them", () => {
+  for (const tr of VALID_TRANSITIONS) {
+    for (const p of [0.25, 0.5, 0.75]) {
+      for (const role of ["incoming", "outgoing"] as const) {
+        const fast = getTransitionStyles(tr, p, role, { preview: true });
+        assert.equal(
+          fast.filter,
+          "none",
+          `Preview mode should strip heavy filter for ${tr} (${role}@${p}), got: ${fast.filter}`
+        );
+      }
+    }
+  }
+  // Final render preserves high-quality filters
+  assert.equal(getTransitionStyles("whip-left", 0.5, "incoming", { preview: false }).filter, "url(#kx-blur-x)");
+  assert.equal(getTransitionStyles("whip-up", 0.5, "incoming", { preview: false }).filter, "url(#kx-blur-y)");
+  assert.ok(getTransitionStyles("morph-blur", 0.5, "incoming", { preview: false }).filter.startsWith("blur("));
+  assert.ok(getTransitionStyles("crash-zoom-blur", 0.5, "incoming", { preview: false }).filter.startsWith("blur("));
+
+  // No edge gap on card-push outgoing, wipe defaults, or glitch jitter
+  assert.ok(!getTransitionStyles("card-push", 0.5, "outgoing").transform.includes("-100%"));
+  assert.equal(getTransitionStyles("wipe-up", 0.5, "outgoing").transform, "none");
+  assert.equal(getTransitionStyles("iris", 0.5, "outgoing").transform, "none");
+  assert.ok(getTransitionStyles("rgb-glitch-cut", 0.4, "incoming").transform.includes("scale(1.06)"));
+  assert.equal(getTransitionStyles("blinds", 0.998, "incoming").maskImage, "none");
+  assert.equal(getTransitionStyles("shutter-slice", 0.998, "incoming").maskImage, "none");
+
+  // Preload scene mounts before transition starts without polluting active scene list
+  const tl = compileOpenUI(`
+a = KineticText("One", "headline")
+b = KineticText("Two", "headline")
+s1 = Scene(2.0, [a])
+s2 = Scene(2.0, [b], { transition: "whip-left", transitionDuration: 0.35 })
+root = Video("16:9", "editorial-light", [s1, s2])
+`);
+  assert.equal(tl.errors.length, 0);
+  const s2Start = tl.scenes[1].startTime;
+  const before = resolveActiveScenes(tl.scenes, s2Start - 0.3);
+  assert.equal(before.length, 1);
+  assert.equal(resolvePreloadScene(tl.scenes, s2Start - 0.3, before)?.id, tl.scenes[1].id);
+  assert.equal(resolvePreloadScene(tl.scenes, s2Start - 1.2, before), null);
+
+  const previewHtml = renderToStaticMarkup(
+    React.createElement(StageClockProvider, {
+      timeline: tl,
+      t: s2Start - 0.25,
+      registerCdpBridge: false,
+      previewMode: true,
+      children: React.createElement(Stage),
+    })
+  );
+  assert.ok(previewHtml.includes('data-preview-mode="true"'));
+  assert.ok(previewHtml.includes('data-scene-role="preload"'));
+  assert.ok(previewHtml.includes('visibility:hidden'));
 });

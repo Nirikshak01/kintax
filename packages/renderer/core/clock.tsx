@@ -87,6 +87,7 @@ export interface ClockContextValue {
   width: number;
   height: number;
   annotate: boolean;
+  previewMode: boolean;
 }
 
 declare global {
@@ -148,6 +149,7 @@ const ClockContext = createContext<ClockContextValue>({
   width: 1920,
   height: 1080,
   annotate: false,
+  previewMode: false,
 });
 
 export function useClock(): ClockContextValue {
@@ -229,6 +231,7 @@ export interface StageClockProviderProps {
   aspectOverride?: AspectRatio;
   themeOverride?: ThemeName;
   registerCdpBridge?: boolean;
+  previewMode?: boolean;
   onCdpLoad?: (
     ouiSource: string,
     compiled: CompiledTimeline,
@@ -246,6 +249,7 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
   aspectOverride,
   themeOverride,
   registerCdpBridge = true,
+  previewMode = false,
   onCdpLoad,
   onCdpSeek,
 }) => {
@@ -578,6 +582,7 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
       width,
       height,
       annotate,
+      previewMode,
     }),
     [
       currentT,
@@ -594,6 +599,7 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
       width,
       height,
       annotate,
+      previewMode,
     ]
   );
 

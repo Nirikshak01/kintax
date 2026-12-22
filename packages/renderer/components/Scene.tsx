@@ -50,7 +50,16 @@ import {
 import { SubtitleTrackView } from "./SubtitleTrack";
 import { VideoClipView } from "./VideoClip";
 
-export type SceneRole = "sole" | "incoming" | "outgoing";
+export type SceneRole = "sole" | "incoming" | "outgoing" | "preload";
+
+export interface TransitionStyleOptions {
+  /**
+   * Studio preview fast path: replaces heavy full-scene CSS blur, SVG feGaussianBlur,
+   * and per-frame color filters with GPU-composited transform/opacity animation.
+   * Final MP4/still render passes preview: false (default).
+   */
+  preview?: boolean;
+}
 
 export interface TransitionStyleResult {
   opacity: number;
@@ -92,15 +101,28 @@ function buildShutterSliceMask(p: number): string {
 }
 
 /**
- * Pure mathematical transition style calculator f(transition, p, role).
+ * Pure mathematical transition style calculator f(transition, p, role, options).
  * Guarantees zero ghost opacity / clip / blur once p >= 1 or role === "sole".
  */
 export function getTransitionStyles(
   transition: TransitionType,
   p: number,
-  role: SceneRole
+  role: SceneRole,
+  options?: TransitionStyleOptions
 ): TransitionStyleResult {
+  const preview = options?.preview === true;
   const clampedP = clamp(p, 0, 1);
+
+  if (role === "preload") {
+    return {
+      opacity: 0,
+      transform: "translate3d(0, 0, 0)",
+      filter: "none",
+      clipPath: "none",
+      maskImage: "none",
+      WebkitMaskImage: "none",
+    };
+  }
 
   if (role === "sole" || clampedP >= 1 || transition === "cut") {
     return {
@@ -112,6 +134,11 @@ export function getTransitionStyles(
       WebkitMaskImage: "none",
     };
   }
+
+  const blurCss = (px: number): string =>
+    preview || px < 0.05 ? "none" : `blur(${px.toFixed(2)}px)`;
+  const blurSvg = (px: number, id: string): string =>
+    preview || px <= 0.05 ? "none" : `url(#${id})`;
 
   if (role === "outgoing") {
     switch (transition) {
@@ -130,7 +157,7 @@ export function getTransitionStyles(
         return {
           opacity: Number(lerp(1, 0.85, e).toFixed(4)),
           transform: `scale(${lerp(1, 1.18, e).toFixed(4)})`,
-          filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+          filter: blurCss(blur),
           clipPath: "none",
           maskImage: "none",
           WebkitMaskImage: "none",
@@ -142,7 +169,7 @@ export function getTransitionStyles(
         return {
           opacity: Number(lerp(1, 0.85, e).toFixed(4)),
           transform: `scale(${lerp(1, 1.05, e).toFixed(4)})`,
-          filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+          filter: blurCss(blur),
           clipPath: "none",
           maskImage: "none",
           WebkitMaskImage: "none",
@@ -153,8 +180,8 @@ export function getTransitionStyles(
         const blur = getVelocityBlur(clampedP);
         return {
           opacity: 1,
-          transform: `translate3d(${lerp(0, -100, e).toFixed(2)}%, 0, 0)`,
-          filter: blur > 0.05 ? "url(#kx-blur-x)" : "none",
+          transform: `translate3d(${lerp(0, -100, e).toFixed(2)}%, 0, 0) scale(1.004)`,
+          filter: blurSvg(blur, "kx-blur-x"),
           clipPath: "none",
           maskImage: "none",
           WebkitMaskImage: "none",
@@ -165,8 +192,8 @@ export function getTransitionStyles(
         const blur = getVelocityBlur(clampedP);
         return {
           opacity: 1,
-          transform: `translate3d(${lerp(0, 100, e).toFixed(2)}%, 0, 0)`,
-          filter: blur > 0.05 ? "url(#kx-blur-x)" : "none",
+          transform: `translate3d(${lerp(0, 100, e).toFixed(2)}%, 0, 0) scale(1.004)`,
+          filter: blurSvg(blur, "kx-blur-x"),
           clipPath: "none",
           maskImage: "none",
           WebkitMaskImage: "none",
@@ -177,8 +204,8 @@ export function getTransitionStyles(
         const blur = getVelocityBlur(clampedP);
         return {
           opacity: 1,
-          transform: `translate3d(0, ${lerp(0, -100, e).toFixed(2)}%, 0)`,
-          filter: blur > 0.05 ? "url(#kx-blur-y)" : "none",
+          transform: `translate3d(0, ${lerp(0, -100, e).toFixed(2)}%, 0) scale(1.004)`,
+          filter: blurSvg(blur, "kx-blur-y"),
           clipPath: "none",
           maskImage: "none",
           WebkitMaskImage: "none",
@@ -189,8 +216,8 @@ export function getTransitionStyles(
         const blur = getVelocityBlur(clampedP);
         return {
           opacity: 1,
-          transform: `translate3d(0, ${lerp(0, 100, e).toFixed(2)}%, 0)`,
-          filter: blur > 0.05 ? "url(#kx-blur-y)" : "none",
+          transform: `translate3d(0, ${lerp(0, 100, e).toFixed(2)}%, 0) scale(1.004)`,
+          filter: blurSvg(blur, "kx-blur-y"),
           clipPath: "none",
           maskImage: "none",
           WebkitMaskImage: "none",
@@ -200,7 +227,7 @@ export function getTransitionStyles(
         const e = easeInOutQuint(clampedP);
         return {
           opacity: 1,
-          transform: `translate3d(${lerp(0, -100, e).toFixed(2)}%, 0, 0) scale(${lerp(1, 0.94, e).toFixed(4)})`,
+          transform: `translate3d(${lerp(0, -32, e).toFixed(2)}%, 0, 0) scale(${lerp(1, 0.96, e).toFixed(4)})`,
           filter: "none",
           clipPath: "none",
           maskImage: "none",
@@ -213,7 +240,7 @@ export function getTransitionStyles(
         return {
           opacity: Number(lerp(1, 0.85, e).toFixed(4)),
           transform: `scale(${lerp(1, 1.35, e).toFixed(4)})`,
-          filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+          filter: blurCss(blur),
           clipPath: "none",
           maskImage: "none",
           WebkitMaskImage: "none",
@@ -225,7 +252,7 @@ export function getTransitionStyles(
         return {
           opacity: Number(lerp(1, 0.85, e).toFixed(4)),
           transform: `scale(${lerp(1, 0.72, e).toFixed(4)})`,
-          filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+          filter: blurCss(blur),
           clipPath: "none",
           maskImage: "none",
           WebkitMaskImage: "none",
@@ -237,7 +264,7 @@ export function getTransitionStyles(
         return {
           opacity: Number(lerp(1, 0.82, e).toFixed(4)),
           transform: `scale(${lerp(1, 1.55, e).toFixed(4)})`,
-          filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+          filter: blurCss(blur),
           clipPath: "none",
           maskImage: "none",
           WebkitMaskImage: "none",
@@ -259,7 +286,7 @@ export function getTransitionStyles(
         const dx = (deterministicUnit("rgb-out-x", step) - 0.5) * 4;
         return {
           opacity: Number(lerp(1, 0.86, clampedP).toFixed(4)),
-          transform: `translate3d(${dx.toFixed(2)}%, 0, 0)`,
+          transform: `translate3d(${dx.toFixed(2)}%, 0, 0) scale(1.05)`,
           filter: "none",
           clipPath: "none",
           maskImage: "none",
@@ -327,7 +354,7 @@ export function getTransitionStyles(
         return {
           opacity: Number(lerp(1, 0.55, e).toFixed(4)),
           transform: `scale(${lerp(1, 1.28, e).toFixed(4)})`,
-          filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+          filter: blurCss(blur),
           clipPath: "none",
           maskImage: "none",
           WebkitMaskImage: "none",
@@ -339,7 +366,7 @@ export function getTransitionStyles(
           opacity: Number(lerp(1, 0.35, e).toFixed(4)),
           transform: "none",
           filter:
-            e < 0.01
+            preview || e < 0.01
               ? "none"
               : `brightness(${lerp(1, 1.55, e).toFixed(2)}) sepia(${(0.32 * e).toFixed(2)})`,
           clipPath: "none",
@@ -350,8 +377,8 @@ export function getTransitionStyles(
       case "swiss-grid-wipe": {
         const e = easeOutCubic(clampedP);
         return {
-          opacity: Number(lerp(1, 0.65, e).toFixed(4)),
-          transform: `scale(${lerp(1, 0.975, e).toFixed(4)})`,
+          opacity: Number(lerp(1, 0.88, e).toFixed(4)),
+          transform: "none",
           filter: "none",
           clipPath: "none",
           maskImage: "none",
@@ -371,8 +398,8 @@ export function getTransitionStyles(
       default: {
         const e = easeOutCubic(clampedP);
         return {
-          opacity: Number(lerp(1, 0.72, e).toFixed(4)),
-          transform: `scale(${lerp(1, 0.97, e).toFixed(4)})`,
+          opacity: Number(lerp(1, 0.88, e).toFixed(4)),
+          transform: "none",
           filter: "none",
           clipPath: "none",
           maskImage: "none",
@@ -437,7 +464,7 @@ export function getTransitionStyles(
     }
 
     case "blinds": {
-      const mask = buildBlindsMask(clampedP);
+      const mask = clampedP >= 0.995 ? "none" : buildBlindsMask(clampedP);
       return {
         opacity: 1,
         transform: "none",
@@ -454,7 +481,7 @@ export function getTransitionStyles(
       return {
         opacity: Number(clamp(0.15 + clampedP * 2.8, 0, 1).toFixed(4)),
         transform: `scale(${lerp(1.22, 1, e).toFixed(4)})`,
-        filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+        filter: blurCss(blur),
         clipPath: "none",
         maskImage: "none",
         WebkitMaskImage: "none",
@@ -467,7 +494,7 @@ export function getTransitionStyles(
       return {
         opacity: Number(e.toFixed(4)),
         transform: `scale(${lerp(0.96, 1, e).toFixed(4)})`,
-        filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+        filter: blurCss(blur),
         clipPath: "none",
         maskImage: "none",
         WebkitMaskImage: "none",
@@ -480,7 +507,7 @@ export function getTransitionStyles(
       return {
         opacity: 1,
         transform: `translate3d(${lerp(100, 0, e).toFixed(2)}%, 0, 0)`,
-        filter: blur > 0.05 ? "url(#kx-blur-x)" : "none",
+        filter: blurSvg(blur, "kx-blur-x"),
         clipPath: "none",
         maskImage: "none",
         WebkitMaskImage: "none",
@@ -493,7 +520,7 @@ export function getTransitionStyles(
       return {
         opacity: 1,
         transform: `translate3d(${lerp(-100, 0, e).toFixed(2)}%, 0, 0)`,
-        filter: blur > 0.05 ? "url(#kx-blur-x)" : "none",
+        filter: blurSvg(blur, "kx-blur-x"),
         clipPath: "none",
         maskImage: "none",
         WebkitMaskImage: "none",
@@ -506,7 +533,7 @@ export function getTransitionStyles(
       return {
         opacity: 1,
         transform: `translate3d(0, ${lerp(100, 0, e).toFixed(2)}%, 0)`,
-        filter: blur > 0.05 ? "url(#kx-blur-y)" : "none",
+        filter: blurSvg(blur, "kx-blur-y"),
         clipPath: "none",
         maskImage: "none",
         WebkitMaskImage: "none",
@@ -542,7 +569,7 @@ export function getTransitionStyles(
     }
 
     case "shutter-slice": {
-      const mask = buildShutterSliceMask(clampedP);
+      const mask = clampedP >= 0.995 ? "none" : buildShutterSliceMask(clampedP);
       return {
         opacity: 1,
         transform: "none",
@@ -559,7 +586,7 @@ export function getTransitionStyles(
       return {
         opacity: 1,
         transform: `translate3d(0, ${lerp(-100, 0, e).toFixed(2)}%, 0)`,
-        filter: blur > 0.05 ? "url(#kx-blur-y)" : "none",
+        filter: blurSvg(blur, "kx-blur-y"),
         clipPath: "none",
         maskImage: "none",
         WebkitMaskImage: "none",
@@ -584,7 +611,7 @@ export function getTransitionStyles(
       return {
         opacity: Number(clamp(0.2 + clampedP * 2.8, 0, 1).toFixed(4)),
         transform: `scale(${lerp(0.78, 1, e).toFixed(4)})`,
-        filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+        filter: blurCss(blur),
         clipPath: "none",
         maskImage: "none",
         WebkitMaskImage: "none",
@@ -597,7 +624,7 @@ export function getTransitionStyles(
       return {
         opacity: Number(clamp(0.2 + clampedP * 2.8, 0, 1).toFixed(4)),
         transform: `scale(${lerp(1.35, 1, e).toFixed(4)})`,
-        filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+        filter: blurCss(blur),
         clipPath: "none",
         maskImage: "none",
         WebkitMaskImage: "none",
@@ -610,7 +637,7 @@ export function getTransitionStyles(
       return {
         opacity: Number(clamp(0.25 + clampedP * 2.6, 0, 1).toFixed(4)),
         transform: `scale(${lerp(1.45, 1, e).toFixed(4)})`,
-        filter: blur < 0.05 ? "none" : `blur(${blur.toFixed(2)}px)`,
+        filter: blurCss(blur),
         clipPath: "none",
         maskImage: "none",
         WebkitMaskImage: "none",
@@ -652,9 +679,9 @@ export function getTransitionStyles(
       const sliceBot = Math.round(deterministicUnit("rgb-in-b", step) * 12 * decay);
       return {
         opacity: Number(clamp(0.45 + clampedP * 2.2, 0, 1).toFixed(4)),
-        transform: `translate3d(${dx.toFixed(2)}%, 0, 0)`,
+        transform: `translate3d(${dx.toFixed(2)}%, 0, 0) scale(1.06)`,
         filter:
-          decay > 0.15
+          !preview && decay > 0.15
             ? `contrast(${(1 + 0.18 * decay).toFixed(2)}) saturate(${(1 + 0.25 * decay).toFixed(2)})`
             : "none",
         clipPath:
@@ -756,7 +783,10 @@ export function getTransitionStyles(
       return {
         opacity: Number(clamp(e * 1.2, 0, 1).toFixed(4)),
         transform: "none",
-        filter: flare < 0.02 ? "none" : `brightness(${(1 + flare * 0.55).toFixed(2)}) saturate(${(1 + flare * 0.25).toFixed(2)})`,
+        filter:
+          preview || flare < 0.02
+            ? "none"
+            : `brightness(${(1 + flare * 0.55).toFixed(2)}) saturate(${(1 + flare * 0.25).toFixed(2)})`,
         clipPath: "none",
         maskImage: "none",
         WebkitMaskImage: "none",
@@ -769,7 +799,7 @@ export function getTransitionStyles(
       return {
         opacity: Number(clamp(0.15 + clampedP * 2.2, 0, 1).toFixed(4)),
         transform: `scale(${lerp(0.84, 1, e).toFixed(4)})`,
-        filter: e >= 0.98 ? "none" : `blur(${lerp(8, 0, e).toFixed(2)}px)`,
+        filter: e >= 0.98 ? "none" : blurCss(lerp(8, 0, e)),
         clipPath: e >= 0.995 ? "none" : `circle(${r.toFixed(2)}% at 50% 50%)`,
         maskImage: "none",
         WebkitMaskImage: "none",
@@ -818,9 +848,9 @@ export function getTransitionStyles(
       const bandBot = Math.round(deterministicUnit("gslice-b", step) * 18 * decay);
       return {
         opacity: Number(clamp(0.5 + clampedP * 2.0, 0, 1).toFixed(4)),
-        transform: `translate3d(${dx.toFixed(2)}%, 0, 0)`,
+        transform: `translate3d(${dx.toFixed(2)}%, 0, 0) scale(1.06)`,
         filter:
-          decay > 0.15
+          !preview && decay > 0.15
             ? `contrast(${(1 + 0.22 * decay).toFixed(2)}) saturate(${(1 + 0.3 * decay).toFixed(2)})`
             : "none",
         clipPath: bandTop > 0 || bandBot > 0 ? `inset(${bandTop}% 0 ${bandBot}% 0)` : "none",
@@ -852,7 +882,8 @@ export const SceneView: React.FC<SceneViewProps> = ({
   zIndex = 1,
   sharedMorphIds,
 }) => {
-  const { t, theme, themeTokens, timeline } = useClock();
+  const { t, theme, themeTokens, timeline, previewMode } = useClock();
+  const isPreload = role === "preload";
   const layerRef = useRef<HTMLDivElement>(null);
   const localT = t - scene.startTime;
   const hasSubtitles =
@@ -864,6 +895,7 @@ export const SceneView: React.FC<SceneViewProps> = ({
     if (!layerEl || typeof document === "undefined") return;
     if (
       role === "sole" ||
+      role === "preload" ||
       transitionProgress >= 1 ||
       !sharedMorphIds ||
       sharedMorphIds.length === 0
@@ -990,10 +1022,12 @@ export const SceneView: React.FC<SceneViewProps> = ({
   const transStyle = getTransitionStyles(
     transitionType,
     transitionProgress,
-    role
+    role,
+    { preview: previewMode }
   );
 
   const showFlashSlamOverlay =
+    !isPreload &&
     transitionType === "flash-slam" &&
     role === "incoming" &&
     transitionProgress >= 0.35 &&
@@ -1043,9 +1077,14 @@ export const SceneView: React.FC<SceneViewProps> = ({
     opacity: transStyle.opacity,
     transform: transStyle.transform,
     transformOrigin: "center center",
-    backfaceVisibility: is3DTransition ? "hidden" : undefined,
-    WebkitBackfaceVisibility: is3DTransition ? "hidden" : undefined,
-    willChange: role !== "sole" && transitionProgress < 1 ? "transform, opacity" : undefined,
+    visibility: isPreload ? "hidden" : undefined,
+    pointerEvents: isPreload ? "none" : undefined,
+    backfaceVisibility: is3DTransition || isPreload ? "hidden" : undefined,
+    WebkitBackfaceVisibility: is3DTransition || isPreload ? "hidden" : undefined,
+    willChange:
+      role !== "sole" && (isPreload || transitionProgress < 1)
+        ? "transform, opacity"
+        : undefined,
     filter: combinedLayerFilter || "none",
     clipPath:
       transStyle.clipPath !== "none"
@@ -1247,6 +1286,7 @@ export const SceneView: React.FC<SceneViewProps> = ({
           data-scene-role={role}
           data-scene-has-captions={hasSubtitles ? "true" : "false"}
           data-audit-ignore={role !== "sole" ? "true" : undefined}
+          aria-hidden={isPreload ? "true" : undefined}
           style={layerStyle}
         >
           <BackdropRenderer node={scene.backdrop} />

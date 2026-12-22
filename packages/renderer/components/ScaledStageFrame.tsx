@@ -10,6 +10,7 @@ export interface ScaledStageFrameProps {
   themeOverride?: ThemeName;
   assets?: Record<string, string>;
   registerCdpBridge?: boolean;
+  previewMode?: boolean;
   className?: string;
   style?: React.CSSProperties;
 }
@@ -27,6 +28,7 @@ export const ScaledStageFrame: React.FC<ScaledStageFrameProps> = ({
   themeOverride,
   assets,
   registerCdpBridge = false,
+  previewMode = true,
   className = "",
   style,
 }) => {
@@ -89,6 +91,7 @@ export const ScaledStageFrame: React.FC<ScaledStageFrameProps> = ({
           themeOverride={themeOverride}
           assets={assets}
           registerCdpBridge={registerCdpBridge}
+          previewMode={previewMode}
         >
           <Stage />
         </StageClockProvider>
