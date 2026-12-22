@@ -1,7 +1,8 @@
 import React from "react";
 import type { CSSProperties } from "react";
-import { ArrowUp, Check, Sparkles } from "lucide-react";
+import { ArrowUp, Check, Send, Sparkles } from "lucide-react";
 import type { PromptBoxNode } from "../../lang/types";
+import { isPartVisible, mergePartStyle, partOverrideToCss } from "../../lang/parts";
 import {
   clamp,
   enterStyleToCss,
@@ -144,6 +145,28 @@ export const PromptBoxView: React.FC<{ node: PromptBoxNode }> = ({ node }) => {
       : "var(--kx-surface-border)";
 
   const surfaceCss = getSurfaceStyle(node.surface, isDark);
+  const boxHidden = !isPartVisible(node.parts, "box");
+  const bgHidden = !isPartVisible(node.parts, "background");
+  const borderHidden = !isPartVisible(node.parts, "border");
+  const shadowHidden = !isPartVisible(node.parts, "shadow");
+  const showInput = isPartVisible(node.parts, "input");
+  const showChips = isPartVisible(node.parts, "chips");
+  const showSubmit = isPartVisible(node.parts, "submit", "button");
+  const submitOv = mergePartStyle(node.parts, "button", "submit");
+  const showSubmitIcon = isPartVisible(node.parts, "icon") && submitOv?.icon !== false;
+  const submitVariant = submitOv?.variant ?? (submitOv?.icon && !submitOv?.label ? "icon" : undefined);
+  const showSubmitLabel =
+    isPartVisible(node.parts, "label") &&
+    submitVariant !== "icon" &&
+    submitOv?.label !== false;
+  const effectiveSubmitLabel =
+    typeof submitOv?.label === "string"
+      ? submitOv.label
+      : typeof submitOv?.text === "string"
+        ? submitOv.text
+        : node.buttonLabel;
+  const submitIconName = typeof submitOv?.icon === "string" ? submitOv.icon.toLowerCase() : "arrow-up";
+
   const frameStyle: CSSProperties = {
     display: "flex",
     flexDirection: "column",
@@ -151,16 +174,22 @@ export const PromptBoxView: React.FC<{ node: PromptBoxNode }> = ({ node }) => {
     width: "100%",
     maxWidth: isPortrait ? "min(82cqw, 100%)" : "min(74cqw, 100%)",
     margin: "0 auto",
-    padding: "clamp(10px, 2.1cqmin, 28px)",
+    padding: boxHidden ? 0 : "clamp(10px, 2.1cqmin, 28px)",
     borderRadius: "var(--kx-radius-card)",
-    backgroundColor: bg,
+    backgroundColor: boxHidden || bgHidden ? "transparent" : bg,
     color: fg,
-    border: `1.5px solid ${border}`,
-    boxShadow: state.isSubmitted
-      ? "0 0 0 3px var(--kx-highlight), var(--kx-shadow-elevated)"
-      : "var(--kx-shadow-elevated)",
+    border: boxHidden || borderHidden ? "none" : `1.5px solid ${border}`,
+    boxShadow:
+      boxHidden || shadowHidden
+        ? "none"
+        : state.isSubmitted
+          ? "0 0 0 3px var(--kx-highlight), var(--kx-shadow-elevated)"
+          : "var(--kx-shadow-elevated)",
     ...surfaceCss,
-    ...(state.isSubmitted && node.surface === "glass"
+    ...(boxHidden || bgHidden ? { background: "transparent", backgroundColor: "transparent", backdropFilter: "none", WebkitBackdropFilter: "none" } : {}),
+    ...(boxHidden || borderHidden ? { border: "none" } : {}),
+    ...(boxHidden || shadowHidden ? { boxShadow: "none" } : {}),
+    ...(state.isSubmitted && node.surface === "glass" && !boxHidden && !borderHidden
       ? { border: "1.5px solid var(--kx-accent)" }
       : {}),
     ...enterCss,
@@ -169,13 +198,16 @@ export const PromptBoxView: React.FC<{ node: PromptBoxNode }> = ({ node }) => {
   return (
     <div
       data-component="PromptBox"
+      data-part="box"
       data-surface={node.surface ?? "solid"}
       data-submitted={state.isSubmitted ? "true" : "false"}
       data-typing-done={state.typingDone ? "true" : "false"}
       style={frameStyle}
     >
+      {showInput && (
       <div
         data-kintax-id={partId(node.id, "input")}
+        data-part="input"
         data-prompt-input="true"
         style={{
           fontFamily: "var(--kx-font-body)",
@@ -192,9 +224,10 @@ export const PromptBoxView: React.FC<{ node: PromptBoxNode }> = ({ node }) => {
         ) : (
           <span>{node.placeholder ?? "Describe what to create..."}</span>
         )}
-        {state.caretVisible && (
+        {state.caretVisible && isPartVisible(node.parts, "caret") && (
           <span
             aria-hidden="true"
+            data-part="caret"
             data-prompt-caret="true"
             style={{
               display: "inline-block",
@@ -207,6 +240,7 @@ export const PromptBoxView: React.FC<{ node: PromptBoxNode }> = ({ node }) => {
           />
         )}
       </div>
+      )}
 
       <div
         style={{
@@ -217,8 +251,10 @@ export const PromptBoxView: React.FC<{ node: PromptBoxNode }> = ({ node }) => {
           flexWrap: "wrap",
         }}
       >
+        {showChips ? (
         <div
           data-kintax-id={partId(node.id, "chips")}
+          data-part="chips"
           data-prompt-chips="true"
           style={{
             display: "flex",
@@ -266,9 +302,13 @@ export const PromptBoxView: React.FC<{ node: PromptBoxNode }> = ({ node }) => {
             );
           })}
         </div>
+        ) : <div />}
 
+        {showSubmit && (
         <div
           data-kintax-id={partId(node.id, "submit")}
+          data-part="submit"
+          data-submit-variant={submitVariant ?? (showSubmitLabel && effectiveSubmitLabel ? "text" : "icon")}
           data-prompt-submit="true"
           data-submitted={state.isSubmitted ? "true" : "false"}
           style={{
@@ -276,9 +316,10 @@ export const PromptBoxView: React.FC<{ node: PromptBoxNode }> = ({ node }) => {
             alignItems: "center",
             justifyContent: "center",
             gap: "0.7cqmin",
-            padding: node.buttonLabel
-              ? "0.75cqmin 1.6cqmin"
-              : "0.85cqmin",
+            padding:
+              showSubmitLabel && effectiveSubmitLabel
+                ? "0.75cqmin 1.6cqmin"
+                : "0.85cqmin",
             minWidth: "4.2cqmin",
             minHeight: "4.2cqmin",
             borderRadius: "var(--kx-radius-pill)",
@@ -291,21 +332,41 @@ export const PromptBoxView: React.FC<{ node: PromptBoxNode }> = ({ node }) => {
             transformOrigin: "center center",
             marginLeft: "auto",
             flexShrink: 0,
+            ...(partOverrideToCss(submitOv) as CSSProperties),
           }}
         >
-          {state.isSubmitted ? (
-            <Check
-              aria-hidden="true"
-              style={{ width: "2.2cqmin", height: "2.2cqmin" }}
-            />
-          ) : (
-            <ArrowUp
-              aria-hidden="true"
-              style={{ width: "2.2cqmin", height: "2.2cqmin" }}
-            />
+          {showSubmitIcon && (
+            state.isSubmitted ? (
+              <Check
+                data-part="icon"
+                aria-hidden="true"
+                style={{ width: "2.2cqmin", height: "2.2cqmin" }}
+              />
+            ) : submitIconName === "send" ? (
+              <Send
+                data-part="icon"
+                aria-hidden="true"
+                style={{ width: "2.1cqmin", height: "2.1cqmin" }}
+              />
+            ) : submitIconName === "sparkles" ? (
+              <Sparkles
+                data-part="icon"
+                aria-hidden="true"
+                style={{ width: "2.1cqmin", height: "2.1cqmin" }}
+              />
+            ) : (
+              <ArrowUp
+                data-part="icon"
+                aria-hidden="true"
+                style={{ width: "2.2cqmin", height: "2.2cqmin" }}
+              />
+            )
           )}
-          {node.buttonLabel && <span>{node.buttonLabel}</span>}
+          {showSubmitLabel && effectiveSubmitLabel && (
+            <span data-part="label">{effectiveSubmitLabel}</span>
+          )}
         </div>
+        )}
       </div>
     </div>
   );

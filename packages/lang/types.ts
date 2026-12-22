@@ -612,6 +612,18 @@ export interface BaseComponentProps {
   sfx?: string;
   sfxVolume?: number;
   sfxAt?: number;
+  parts?: Record<string, import("./parts").PartOverride>;
+  color?: string;
+  opacity?: number;
+  background?: string | false;
+  border?: string | false;
+  shadow?: string | false;
+  offset?: {
+    x?: number | string;
+    y?: number | string;
+    zIndex?: number;
+    scale?: number;
+  };
 }
 
 export interface CameraKeyframe {

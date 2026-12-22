@@ -76,6 +76,7 @@ import { SocialProofCardView } from "./SocialProofCard";
 import { WatermarkBadgeView } from "./WatermarkBadge";
 import { useClickTargets, useSceneTime } from "./context";
 import { computeExitStyle, computeIdleMotion } from "./surface";
+import { buildScopedPartsCss } from "../../lang/parts";
 
 function getWrapperBaseStyle(node: ComponentNode): CSSProperties {
   switch (node.kind) {
@@ -266,17 +267,57 @@ const TargetIdWrapper: React.FC<{
       : undefined;
 
   const baseStyle = getWrapperBaseStyle(node);
+  const pos = "offset" in node ? node.offset : undefined;
+  if (pos) {
+    if (pos.x !== undefined || pos.y !== undefined) {
+      const tx = typeof pos.x === "number" ? `${pos.x}px` : pos.x ?? "0px";
+      const ty = typeof pos.y === "number" ? `${pos.y}px` : pos.y ?? "0px";
+      transforms.push(`translate3d(${tx}, ${ty}, 0)`);
+    }
+    if (pos.scale !== undefined) {
+      transforms.push(`scale(${pos.scale})`);
+    }
+  }
+  const nodeOpacity = "opacity" in node ? node.opacity : undefined;
+  const nodeColor = "color" in node ? node.color : undefined;
+  const nodeBg = "background" in node ? node.background : undefined;
+  const nodeBorder = "border" in node ? node.border : undefined;
+  const nodeShadow = "shadow" in node ? node.shadow : undefined;
+  const finalOpacity =
+    nodeOpacity !== undefined
+      ? Number(((combinedOpacity ?? 1) * nodeOpacity).toFixed(4))
+      : combinedOpacity;
+
   const style: CSSProperties = {
     ...baseStyle,
     ...(transforms.length > 0
       ? { transform: transforms.join(" "), transformOrigin: "center center" }
       : {}),
-    ...(combinedOpacity !== undefined ? { opacity: combinedOpacity } : {}),
+    ...(finalOpacity !== undefined ? { opacity: finalOpacity } : {}),
+    ...(nodeColor !== undefined ? { color: nodeColor } : {}),
+    ...(nodeBg === false
+      ? { background: "transparent", backgroundColor: "transparent" }
+      : typeof nodeBg === "string"
+        ? { background: nodeBg }
+        : {}),
+    ...(nodeBorder === false
+      ? { border: "none" }
+      : typeof nodeBorder === "string"
+        ? { border: nodeBorder }
+        : {}),
+    ...(nodeShadow === false
+      ? { boxShadow: "none" }
+      : typeof nodeShadow === "string"
+        ? { boxShadow: nodeShadow }
+        : {}),
+    ...(pos?.zIndex !== undefined ? { zIndex: pos.zIndex } : {}),
     ...(exitStyle.filter ? { filter: exitStyle.filter } : {}),
     ...(exitStyle.pointerEvents ? { pointerEvents: exitStyle.pointerEvents } : {}),
   };
 
   const morphId = "morphId" in node ? node.morphId : undefined;
+  const parts = "parts" in node ? node.parts : undefined;
+  const scopedPartsCss = parts ? buildScopedPartsCss(node.id, parts) : "";
 
   return (
     <div
@@ -285,8 +326,12 @@ const TargetIdWrapper: React.FC<{
       data-click-scale={pressScale !== 1 ? String(pressScale) : undefined}
       data-exit-active={exitStyle.active ? "true" : undefined}
       data-idle={idleType && idleType !== "none" ? idleType : undefined}
+      data-has-parts={scopedPartsCss ? "true" : undefined}
       style={style}
     >
+      {scopedPartsCss ? (
+        <style data-parts-style={node.id}>{scopedPartsCss}</style>
+      ) : null}
       {children}
     </div>
   );

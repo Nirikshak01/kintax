@@ -40,6 +40,21 @@ export {
   type TargetValidationResult,
   type TargetableNodeLike,
 } from "./targets";
+export {
+  COMMON_PART_NAMES,
+  COMPONENT_PARTS_MAP,
+  VALID_BASE_CONTROL_OPTIONS,
+  VALID_PART_STYLE_OPTIONS,
+  VALID_PART_VARIANTS,
+  buildScopedPartsCss,
+  getComponentParts,
+  isPartVisible,
+  mergePartStyle,
+  partOverrideToCss,
+  type PartOverride,
+  type PartStyleOptionName,
+  type PartsConfig,
+} from "./parts";
 
 /**
  * Verification Sample 1: Complete 9:16 multi-scene OpenUI Lang script

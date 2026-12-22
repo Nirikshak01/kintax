@@ -1,10 +1,13 @@
 import {
   PART_MAP,
+  COMPONENT_PARTS_MAP,
+  VALID_BASE_CONTROL_OPTIONS,
   VALID_EFFECT_RAMPS,
   VALID_ENTER_ANIMS,
   VALID_EXIT_ANIMS,
   VALID_IDLE_ANIMS,
   VALID_MOTION_PRESETS,
+  VALID_PART_STYLE_OPTIONS,
   VALID_SCENE_EFFECTS,
   VALID_SURFACE_STYLES,
   VALID_THEMES,
@@ -587,6 +590,9 @@ export function executeToolCall(
           autoSfx: ["autoSfx", "autoSfxIntensity"],
         },
         partMap: serializePartMap(),
+        componentParts: COMPONENT_PARTS_MAP,
+        partOptions: VALID_PART_STYLE_OPTIONS,
+        baseControlOptions: VALID_BASE_CONTROL_OPTIONS,
         transitionMoodMatrix: TRANSITION_MOOD_MATRIX,
         goldenRecipes: GOLDEN_RECIPES,
       };

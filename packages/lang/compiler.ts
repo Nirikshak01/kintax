@@ -3,6 +3,13 @@ import { auditBrandTokens } from "./brand";
 import { parseOpenUI } from "./parser";
 import { computeGridItemTiming, resolveTargetRef } from "./targets";
 import {
+  VALID_PART_STYLE_OPTIONS,
+  VALID_PART_VARIANTS,
+  getComponentParts,
+  type PartOverride,
+  type PartsConfig,
+} from "./parts";
+import {
   AspectRatio,
   AstCallExpr,
   AstValue,
@@ -472,6 +479,232 @@ function compileChildComponents(
   return result;
 }
 
+function parseStringOrFalse(
+  ctx: CompilerContext,
+  val: AstValue | undefined,
+  visited: Set<string>
+): string | false | undefined {
+  if (!val) return undefined;
+  const resolved = resolveRef(ctx, val, visited);
+  if (!resolved) return undefined;
+  if (resolved.kind === "boolean" && resolved.value === false) return false;
+  if (resolved.kind === "string") {
+    const trimmed = resolved.value.trim();
+    if (trimmed === "none" || trimmed === "transparent") return false;
+    return trimmed;
+  }
+  return undefined;
+}
+
+function parseLengthOrString(
+  ctx: CompilerContext,
+  val: AstValue | undefined,
+  visited: Set<string>
+): number | string | undefined {
+  if (!val) return undefined;
+  const resolved = resolveRef(ctx, val, visited);
+  if (!resolved) return undefined;
+  if (resolved.kind === "number") return resolved.value;
+  if (resolved.kind === "string") return resolved.value;
+  return undefined;
+}
+
+function parsePartsConfig(
+  ctx: CompilerContext,
+  call: AstCallExpr,
+  rawParts: AstValue | undefined,
+  visited: Set<string>
+): PartsConfig | undefined {
+  if (!rawParts) return undefined;
+  const resolved = resolveRef(ctx, rawParts, visited);
+  if (!resolved || resolved.kind !== "object") {
+    addError(
+      ctx,
+      "INVALID_PARTS_CONFIG",
+      `'parts' on '${call.callee}' must be an object mapping part names to booleans or style objects.`,
+      rawParts
+    );
+    return undefined;
+  }
+
+  const validParts = getComponentParts(call.callee);
+  const validPartSet = new Set(validParts);
+  const validOptSet = new Set<string>(VALID_PART_STYLE_OPTIONS);
+  const out: PartsConfig = {};
+
+  for (const prop of resolved.properties) {
+    const partName = prop.key;
+    if (!validPartSet.has(partName)) {
+      addError(
+        ctx,
+        "UNKNOWN_PART",
+        `Unknown part '${partName}' on '${call.callee}'. Valid parts: ${validParts.join(", ")}.`,
+        prop.value
+      );
+      continue;
+    }
+
+    const partVal = resolveRef(ctx, prop.value, visited);
+    if (!partVal) continue;
+    if (partVal.kind === "boolean") {
+      out[partName] = { show: partVal.value };
+      continue;
+    }
+    if (partVal.kind === "string") {
+      const s = partVal.value.trim().toLowerCase();
+      if (s === "hide" || s === "hidden" || s === "none" || s === "false") {
+        out[partName] = { show: false };
+      } else if (s === "show" || s === "visible" || s === "true") {
+        out[partName] = { show: true };
+      } else if (partName === "background") {
+        out[partName] = { background: partVal.value };
+      } else if (partName === "border") {
+        out[partName] = { border: partVal.value };
+      } else if (partName === "shadow") {
+        out[partName] = { shadow: partVal.value };
+      } else if (partName === "label") {
+        out[partName] = { label: partVal.value };
+      } else if (partName === "icon") {
+        out[partName] = { icon: partVal.value };
+      } else {
+        addError(
+          ctx,
+          "UNKNOWN_PART_OPTION",
+          `Invalid shorthand value '${partVal.value}' for part '${partName}' on '${call.callee}'. Use boolean or { ${VALID_PART_STYLE_OPTIONS.slice(0, 8).join(", ")}, ... }.`,
+          prop.value
+        );
+      }
+      continue;
+    }
+    if (partVal.kind !== "object") {
+      addError(
+        ctx,
+        "UNKNOWN_PART_OPTION",
+        `Part '${partName}' on '${call.callee}' must be a boolean or an options object.`,
+        prop.value
+      );
+      continue;
+    }
+
+    const ov: PartOverride = {};
+    for (const opt of partVal.properties) {
+      if (!validOptSet.has(opt.key)) {
+        addError(
+          ctx,
+          "UNKNOWN_PART_OPTION",
+          `Unknown option '${opt.key}' on part '${partName}' of '${call.callee}'. Valid options: ${VALID_PART_STYLE_OPTIONS.join(", ")}.`,
+          opt.value
+        );
+        continue;
+      }
+      const v = resolveRef(ctx, opt.value, visited);
+      if (!v) continue;
+      switch (opt.key) {
+        case "show":
+        case "visible":
+          if (v.kind === "boolean") ov.show = v.value;
+          break;
+        case "hide":
+        case "hidden":
+          if (v.kind === "boolean") ov.show = !v.value;
+          break;
+        case "background":
+        case "bg": {
+          const parsed = parseStringOrFalse(ctx, v, visited);
+          if (parsed !== undefined) ov.background = parsed;
+          break;
+        }
+        case "color":
+          if (v.kind === "string") ov.color = v.value;
+          break;
+        case "border": {
+          const parsed = parseStringOrFalse(ctx, v, visited);
+          if (parsed !== undefined) ov.border = parsed;
+          break;
+        }
+        case "shadow": {
+          const parsed = parseStringOrFalse(ctx, v, visited);
+          if (parsed !== undefined) ov.shadow = parsed;
+          break;
+        }
+        case "radius": {
+          const parsed = parseLengthOrString(ctx, v, visited);
+          if (parsed !== undefined) ov.radius = parsed;
+          break;
+        }
+        case "opacity":
+          if (v.kind === "number") ov.opacity = Math.max(0, Math.min(1, v.value));
+          break;
+        case "padding": {
+          const parsed = parseLengthOrString(ctx, v, visited);
+          if (parsed !== undefined) ov.padding = parsed;
+          break;
+        }
+        case "gap": {
+          const parsed = parseLengthOrString(ctx, v, visited);
+          if (parsed !== undefined) ov.gap = parsed;
+          break;
+        }
+        case "fontSize": {
+          const parsed = parseLengthOrString(ctx, v, visited);
+          if (parsed !== undefined) ov.fontSize = parsed;
+          break;
+        }
+        case "fontWeight": {
+          const parsed = parseLengthOrString(ctx, v, visited);
+          if (parsed !== undefined) ov.fontWeight = parsed;
+          break;
+        }
+        case "variant":
+          if (
+            v.kind === "string" &&
+            (VALID_PART_VARIANTS as readonly string[]).includes(v.value)
+          ) {
+            ov.variant = v.value as PartOverride["variant"];
+          } else {
+            addError(
+              ctx,
+              "UNKNOWN_PART_OPTION",
+              `Invalid variant for part '${partName}' on '${call.callee}'. Valid variants: ${VALID_PART_VARIANTS.join(", ")}.`,
+              opt.value
+            );
+          }
+          break;
+        case "label":
+        case "text": {
+          const parsed = parseStringOrFalse(ctx, v, visited);
+          if (parsed !== undefined) {
+            if (opt.key === "label") ov.label = parsed;
+            else ov.text = parsed;
+          }
+          break;
+        }
+        case "icon": {
+          const parsed = parseStringOrFalse(ctx, v, visited);
+          if (parsed !== undefined) ov.icon = parsed;
+          break;
+        }
+        case "scale":
+          if (v.kind === "number") ov.scale = v.value;
+          break;
+        case "x": {
+          const parsed = parseLengthOrString(ctx, v, visited);
+          if (parsed !== undefined) ov.x = parsed;
+          break;
+        }
+        case "y": {
+          const parsed = parseLengthOrString(ctx, v, visited);
+          if (parsed !== undefined) ov.y = parsed;
+          break;
+        }
+      }
+    }
+    out[partName] = ov;
+  }
+
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 function compileBaseProps(
   ctx: CompilerContext,
   call: AstCallExpr,
@@ -528,6 +761,71 @@ function compileBaseProps(
   const sfx = asString(getArg(ctx, call, "sfx", undefined, visited));
   const sfxVolume = asNumber(getArg(ctx, call, "sfxVolume", undefined, visited));
   const sfxAt = asDuration(getArg(ctx, call, "sfxAt", undefined, visited));
+  const parts = parsePartsConfig(
+    ctx,
+    call,
+    getArg(ctx, call, "parts", undefined, visited),
+    visited
+  );
+  const baseColor = asString(getArg(ctx, call, "color", undefined, visited));
+  const baseOpacityRaw = asNumber(getArg(ctx, call, "opacity", undefined, visited));
+  const baseOpacity =
+    baseOpacityRaw !== undefined
+      ? Math.max(0, Math.min(1, baseOpacityRaw))
+      : undefined;
+  const baseBackground = parseStringOrFalse(
+    ctx,
+    getArg(ctx, call, "background", undefined, visited) ??
+      getArg(ctx, call, "bg", undefined, visited),
+    visited
+  );
+  const baseBorder = parseStringOrFalse(
+    ctx,
+    getArg(ctx, call, "border", undefined, visited),
+    visited
+  );
+  const baseShadow = parseStringOrFalse(
+    ctx,
+    getArg(ctx, call, "shadow", undefined, visited),
+    visited
+  );
+  const rawPosition =
+    getArg(ctx, call, "offset", undefined, visited) ??
+    getArg(ctx, call, "position", undefined, visited);
+  const posObj = rawPosition ? resolveRef(ctx, rawPosition, visited) : undefined;
+  let offset:
+    | { x?: number | string; y?: number | string; zIndex?: number; scale?: number }
+    | undefined;
+  if (posObj?.kind === "object") {
+    offset = {};
+    for (const pp of posObj.properties) {
+      if (pp.key === "x") offset.x = parseLengthOrString(ctx, pp.value, visited);
+      else if (pp.key === "y") offset.y = parseLengthOrString(ctx, pp.value, visited);
+      else if (pp.key === "scale") offset.scale = asNumber(resolveRef(ctx, pp.value, visited));
+      else if (pp.key === "zIndex") offset.zIndex = asNumber(resolveRef(ctx, pp.value, visited));
+      else {
+        addError(
+          ctx,
+          "UNKNOWN_PART_OPTION",
+          `Unknown position option '${pp.key}' on '${call.callee}'. Valid options: x, y, scale, zIndex.`,
+          pp.value
+        );
+      }
+    }
+  }
+
+  // Only pass top-level color/background/border/shadow where they don't shadow component-specific props
+  const passBaseColor =
+    baseColor !== undefined &&
+    call.callee !== "Badge" &&
+    call.callee !== "Icon" &&
+    call.callee !== "GlowOrb" &&
+    call.callee !== "HorizonBeam" &&
+    call.callee !== "ProgressRibbon";
+  const passBaseBg =
+    baseBackground !== undefined &&
+    call.callee !== "Backdrop" &&
+    call.callee !== "Badge";
 
   return {
     id,
@@ -537,6 +835,13 @@ function compileBaseProps(
     ...(exitAt !== undefined ? { exitAt, exit, exitDuration } : {}),
     ...(idle && idle !== "none" ? { idle } : {}),
     ...(morphId ? { morphId } : {}),
+    ...(parts ? { parts } : {}),
+    ...(passBaseColor ? { color: baseColor } : {}),
+    ...(baseOpacity !== undefined ? { opacity: baseOpacity } : {}),
+    ...(passBaseBg ? { background: baseBackground } : {}),
+    ...(baseBorder !== undefined ? { border: baseBorder } : {}),
+    ...(baseShadow !== undefined ? { shadow: baseShadow } : {}),
+    ...(offset && Object.keys(offset).length > 0 ? { offset } : {}),
     sfx,
     sfxVolume:
       sfxVolume !== undefined ? Math.max(0, Math.min(1, sfxVolume)) : undefined,

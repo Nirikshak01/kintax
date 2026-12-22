@@ -1,6 +1,7 @@
 import React from "react";
 import type { CSSProperties } from "react";
 import type { OrbitCarouselNode } from "../../lang/types";
+import { isPartVisible } from "../../lang/parts";
 import { clamp, enterStyleToCss, getEnterStyle, lerp } from "../core/physics";
 import { resolveAssetSrc, useSceneTime } from "./context";
 
@@ -89,6 +90,13 @@ export const OrbitCarouselView: React.FC<{ node: OrbitCarouselNode }> = ({
   const focalAngle = node.focalAngle ?? 0;
   const minScale = node.minScale ?? 0.2;
   const maxScale = node.maxScale ?? 1.24;
+  const cardBoxHidden = !isPartVisible(node.parts, "box");
+  const cardBgHidden = !isPartVisible(node.parts, "background");
+  const cardBorderHidden = !isPartVisible(node.parts, "border");
+  const cardShadowHidden = !isPartVisible(node.parts, "shadow");
+  const showCards = isPartVisible(node.parts, "cards");
+  const showLabels = isPartVisible(node.parts, "label");
+  const showCenterTitle = isPartVisible(node.parts, "centerTitle");
 
   const containerStyle: CSSProperties = {
     position: "relative",
@@ -110,7 +118,7 @@ export const OrbitCarouselView: React.FC<{ node: OrbitCarouselNode }> = ({
       style={containerStyle}
     >
       {/* Orbital cards ring */}
-      {items.map((item, idx) => {
+      {showCards && items.map((item, idx) => {
         const state = computeOrbitCarouselItem(
           idx,
           items.length,
@@ -136,18 +144,20 @@ export const OrbitCarouselView: React.FC<{ node: OrbitCarouselNode }> = ({
           marginTop: "calc(clamp(58px, 16cqmin, 180px) / -2)",
           borderRadius: "var(--kx-radius-card)",
           overflow: "hidden",
-          backgroundColor: bgColor,
-          color: fgColor,
-          border: "1px solid var(--kx-surface-border)",
+          backgroundColor: cardBoxHidden || cardBgHidden ? "transparent" : bgColor,
+          color: cardBoxHidden || cardBgHidden ? "var(--kx-ink)" : fgColor,
+          border: cardBoxHidden || cardBorderHidden ? "none" : "1px solid var(--kx-surface-border)",
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          padding: "clamp(6px, 1cqmin, 14px)",
+          padding: cardBoxHidden ? 0 : "clamp(6px, 1cqmin, 14px)",
           boxShadow:
-            state.proximity > 0.65
-              ? "var(--kx-shadow-elevated)"
-              : "var(--kx-shadow-card)",
+            cardBoxHidden || cardShadowHidden
+              ? "none"
+              : state.proximity > 0.65
+                ? "var(--kx-shadow-elevated)"
+                : "var(--kx-shadow-card)",
           transform: `scale(${state.scale})`,
           transformOrigin: "center center",
           opacity: state.opacity,
@@ -158,6 +168,7 @@ export const OrbitCarouselView: React.FC<{ node: OrbitCarouselNode }> = ({
         return (
           <div
             key={`${node.id}-orbit-${idx}`}
+            data-part="cards"
             data-orbit-index={idx}
             data-orbit-scale={state.scale}
             data-orbit-z={state.zIndex}
@@ -191,8 +202,9 @@ export const OrbitCarouselView: React.FC<{ node: OrbitCarouselNode }> = ({
                 {item.title ?? item.label}
               </span>
             )}
-            {item.label && item.title && !resolvedImg && (
+            {showLabels && item.label && item.title && !resolvedImg && (
               <span
+                data-part="label"
                 style={{
                   marginTop: "0.35em",
                   fontFamily: themeTokens.fonts.mono,
@@ -205,8 +217,9 @@ export const OrbitCarouselView: React.FC<{ node: OrbitCarouselNode }> = ({
                 {item.label}
               </span>
             )}
-            {resolvedImg && item.label && (
+            {showLabels && resolvedImg && item.label && (
               <span
+                data-part="label"
                 style={{
                   position: "absolute",
                   left: "6%",
@@ -233,8 +246,9 @@ export const OrbitCarouselView: React.FC<{ node: OrbitCarouselNode }> = ({
       })}
 
       {/* Center anchor word */}
-      {node.centerTitle && (
+      {node.centerTitle && showCenterTitle && (
         <div
+          data-part="centerTitle"
           style={{
             position: "relative",
             zIndex: 500,

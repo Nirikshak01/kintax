@@ -34,7 +34,14 @@ Upstream compared: `https://github.com/Nirikshak01/3.4.7` (HEAD `a1e16e0`)
     - Added `contain: layout style paint` on `.kx-scene-layer`.
     - Added unit tests in `packages/renderer/core/motion-presets.test.ts` (all 9/9 tests pass across `motion-presets.test.ts` + `batch1.test.ts`).
     - SSR serialization timing check (not GPU raster): `16:9` avg `preview=3.06ms`, `full=2.22ms`; `9:16` avg `preview=2.38ms`, `full=2.15ms`. Browser/MP4 frame capture NOT available in this container (no Chromium/Chrome installed).
-- [ ] **Step 2: Agent can control every part** (unified `parts` option across all existing components, consistent `enter`/`exit`/`transition`/`effect`/`timing`/`color`/`position`, lint errors for unknown part/option names, schema lists parts per component, unchanged defaults).
+- [x] **Step 2: Agent can control every part**
+  - Added `packages/lang/parts.ts` with `COMPONENT_PARTS_MAP` covering all **73/73** `SUPPORTED_COMPONENTS` (7 universal parts: `box`, `background`, `border`, `shadow`, `button`, `label`, `icon` + component-specific parts).
+  - Added `VALID_PART_STYLE_OPTIONS` and `VALID_BASE_CONTROL_OPTIONS`, `parsePartsConfig` in `packages/lang/compiler.ts` emitting clear `UNKNOWN_PART` and `UNKNOWN_PART_OPTION` lint errors with valid option lists.
+  - Added universal `parts`, `color`, `opacity`, `background`, `border`, `shadow`, and `position` (stored on `offset` to avoid colliding with `SubtitleTrack`/`GlowOrb`/`ProgressRibbon`/`WatermarkBadge` string anchors) on `BaseComponentProps`.
+  - Wired scoped CSS injection in `RendererRegistry.tsx` (`TargetIdWrapper`) ONLY when `node.parts` is present (defaults 100% untouched).
+  - Added first-class semantic `parts` support in `PromptBox.tsx` (e.g. `submit: { variant: "icon", icon: "send" }` icon-only button, `chips: false`, `box: false`), `AIGlowPrompt.tsx` (`glow: false`, `pills: false`, `submit: { icon: "send" }`), and `OrbitCarousel.tsx` (`box: false`, `background: false`, `border: false`, `shadow: false`, `centerTitle: false`).
+  - Exposed `componentParts`, `partOptions`, and `baseControlOptions` from `workers/mcp/src/app.ts` `kintax_schema` while preserving the 5-key cursor `partMap`.
+  - Added `packages/renderer/core/parts.test.ts` and wired it into `package.json` `"test"`. Verified: `tsc --noEmit` 0 errors, `13/13` tests passed across `parts.test.ts`, `no-hardcoded-colors.test.ts`, and `workers/mcp/mcp.test.ts`.
 - [ ] **Step 3: Fix visible bugs** (v3.4.4 scene 4 double Maya cursor, v3.4.4 3D cards back-face mirrored text, v3.4.6 last scene badge crowding subtitle pill, CursorDrag slider knob + value sync).
 - [ ] **Step 4: Release health** (lockfile version sync + `npm ci` verification, version `3.4.8` everywhere including MCP worker & docs/tests, verify no-auth MCP tools intact).
 - [ ] **Step 5: SKILL.md, prompt.ts, and full verification** (update `SKILL.md` + `prompt.ts` with tested examples, run `npm run lint`, `npm test`, `npm run build`, `make build`, `make test`, capture & inspect transition stills one render at a time, report exact verified vs unverified list).

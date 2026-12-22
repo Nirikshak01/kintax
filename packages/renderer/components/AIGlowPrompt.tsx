@@ -1,7 +1,8 @@
 import React from "react";
 import type { CSSProperties } from "react";
 import type { AIGlowPromptNode } from "../../lang/types";
-import { Link2, ChevronDown, Plus, ArrowUp } from "lucide-react";
+import { Link2, ChevronDown, Plus, ArrowUp, Send } from "lucide-react";
+import { isPartVisible, mergePartStyle, partOverrideToCss } from "../../lang/parts";
 import { clamp, enterStyleToCss, getEnterStyle } from "../core/physics";
 import { useSceneTime } from "./context";
 
@@ -45,20 +46,34 @@ export const AIGlowPromptView: React.FC<{ node: AIGlowPromptNode }> = ({ node })
   const lastChar = state.typed.slice(-1);
   const prefixText = state.typed.slice(0, -1);
 
+  const boxHidden = !isPartVisible(node.parts, "box");
+  const bgHidden = !isPartVisible(node.parts, "background");
+  const borderHidden = !isPartVisible(node.parts, "border");
+  const shadowHidden = !isPartVisible(node.parts, "shadow");
+  const showGlow = isPartVisible(node.parts, "glow");
+  const showInput = isPartVisible(node.parts, "input");
+  const showToolbar = node.showToolbar && isPartVisible(node.parts, "toolbar");
+  const showPills = isPartVisible(node.parts, "pills");
+  const showSubmit = isPartVisible(node.parts, "submit", "button");
+  const submitOv = mergePartStyle(node.parts, "button", "submit");
+  const submitIconName = typeof submitOv?.icon === "string" ? submitOv.icon.toLowerCase() : "arrow-up";
+
   const cardStyle: CSSProperties = {
     position: "relative",
     width: "min(76cqw, 100%)",
     margin: "0 auto",
     borderRadius: "var(--kx-radius-card)",
-    background: "var(--kx-surface)",
-    backdropFilter: "blur(20px) saturate(140%)",
-    WebkitBackdropFilter: "blur(20px) saturate(140%)",
-    border: "1px solid var(--kx-surface-border)",
+    background: boxHidden || bgHidden ? "transparent" : "var(--kx-surface)",
+    backdropFilter: boxHidden || bgHidden ? "none" : "blur(20px) saturate(140%)",
+    WebkitBackdropFilter: boxHidden || bgHidden ? "none" : "blur(20px) saturate(140%)",
+    border: boxHidden || borderHidden ? "none" : "1px solid var(--kx-surface-border)",
     boxShadow:
-      glowScale > 0
-        ? `var(--kx-shadow-elevated), 0 0 ${Math.round(28 * glowScale)}px color-mix(in srgb, ${glowColor} ${Math.round(22 * glowScale)}%, transparent)`
-        : "var(--kx-shadow-elevated)",
-    padding: "clamp(16px, 2.8cqmin, 34px)",
+      boxHidden || shadowHidden
+        ? "none"
+        : glowScale > 0 && showGlow
+          ? `var(--kx-shadow-elevated), 0 0 ${Math.round(28 * glowScale)}px color-mix(in srgb, ${glowColor} ${Math.round(22 * glowScale)}%, transparent)`
+          : "var(--kx-shadow-elevated)",
+    padding: boxHidden ? 0 : "clamp(16px, 2.8cqmin, 34px)",
     display: "flex",
     flexDirection: "column",
     gap: "clamp(14px, 2.2cqmin, 26px)",
@@ -69,13 +84,15 @@ export const AIGlowPromptView: React.FC<{ node: AIGlowPromptNode }> = ({ node })
   return (
     <div
       data-component="AIGlowPrompt"
+      data-part="box"
       data-typed-count={state.charCount}
       data-typing={state.isTyping ? "true" : "false"}
       style={cardStyle}
     >
       {/* Subtle top-edge optical reflection scaled by brand glow */}
-      {glowScale > 0 && (
+      {glowScale > 0 && showGlow && (
         <div
+          data-part="glow"
           aria-hidden="true"
           style={{
             position: "absolute",
@@ -91,7 +108,9 @@ export const AIGlowPromptView: React.FC<{ node: AIGlowPromptNode }> = ({ node })
       )}
 
       {/* Active typed line with soft focus halo */}
+      {showInput && (
       <div
+        data-part="input"
         style={{
           position: "relative",
           zIndex: 1,
@@ -142,9 +161,11 @@ export const AIGlowPromptView: React.FC<{ node: AIGlowPromptNode }> = ({ node })
           />
         </span>
       </div>
+      )}
 
-      {node.showToolbar && (
+      {showToolbar && (
         <div
+          data-part="toolbar"
           style={{
             position: "relative",
             zIndex: 1,
@@ -156,7 +177,8 @@ export const AIGlowPromptView: React.FC<{ node: AIGlowPromptNode }> = ({ node })
             borderTop: "1px solid var(--kx-surface-border)",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "clamp(6px, 1cqmin, 12px)", flexWrap: "wrap" }}>
+          {showPills ? (
+          <div data-part="pills" style={{ display: "flex", alignItems: "center", gap: "clamp(6px, 1cqmin, 12px)", flexWrap: "wrap" }}>
             <div
               style={{
                 display: "inline-flex",
@@ -210,8 +232,11 @@ export const AIGlowPromptView: React.FC<{ node: AIGlowPromptNode }> = ({ node })
               <Plus size={14} strokeWidth={2} />
             </div>
           </div>
+          ) : <div />}
 
+          {showSubmit && (
           <div
+            data-part="submit"
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -225,14 +250,22 @@ export const AIGlowPromptView: React.FC<{ node: AIGlowPromptNode }> = ({ node })
                   : "color-mix(in srgb, var(--kx-ink) 14%, transparent)",
               color: state.progress >= 1 ? "var(--kx-accent-ink)" : "var(--kx-ink)",
               boxShadow:
-                state.progress >= 1 && glowScale > 0
+                state.progress >= 1 && glowScale > 0 && showGlow
                   ? `0 6px 18px color-mix(in srgb, ${glowColor} ${Math.round(35 * glowScale)}%, transparent)`
                   : "none",
               flexShrink: 0,
+              ...(partOverrideToCss(submitOv) as CSSProperties),
             }}
           >
-            <ArrowUp size={16} strokeWidth={2.5} />
+            {isPartVisible(node.parts, "icon") && submitOv?.icon !== false && (
+              submitIconName === "send" ? (
+                <Send data-part="icon" size={15} strokeWidth={2.4} />
+              ) : (
+                <ArrowUp data-part="icon" size={16} strokeWidth={2.5} />
+              )
+            )}
           </div>
+          )}
         </div>
       )}
     </div>
