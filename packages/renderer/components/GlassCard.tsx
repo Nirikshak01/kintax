@@ -5,7 +5,7 @@ import { ComponentListRenderer } from "./ComponentRenderer";
 import { useSceneTime } from "./context";
 
 export const GlassCardView: React.FC<{ node: GlassCardNode }> = ({ node }) => {
-  const { localT, parentDelay, themeTokens, inGrid } = useSceneTime();
+  const { localT, parentDelay, inGrid } = useSceneTime();
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
     getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration)
@@ -14,9 +14,7 @@ export const GlassCardView: React.FC<{ node: GlassCardNode }> = ({ node }) => {
   const blur = clamp(node.blur ?? 20, 0, 48);
   const borderOp = clamp(node.borderOpacity ?? 0.2, 0, 0.8);
   const angle = Number((((node.specularAngle ?? 135) + localT * 18) % 360).toFixed(2));
-  const tint =
-    node.tint ??
-    (themeTokens.isDark ? "rgba(18, 22, 34, 0.48)" : "rgba(255, 255, 255, 0.52)");
+  const tint = node.tint ?? "var(--kx-surface)";
 
   return (
     <div
@@ -25,15 +23,13 @@ export const GlassCardView: React.FC<{ node: GlassCardNode }> = ({ node }) => {
         position: "relative",
         width: "100%",
         maxWidth: "100%",
-        borderRadius: "clamp(16px, 2.6cqmin, 30px)",
+        borderRadius: "var(--kx-radius-card)",
         backgroundColor: tint,
-        backgroundImage: `linear-gradient(${angle}deg, rgba(255,255,255,${(borderOp * 0.85).toFixed(3)}) 0%, rgba(255,255,255,0.02) 48%, rgba(255,255,255,${(borderOp * 0.45).toFixed(3)}) 100%)`,
-        backdropFilter: `blur(${blur}px) saturate(160%)`,
-        WebkitBackdropFilter: `blur(${blur}px) saturate(160%)`,
-        border: `1px solid rgba(255, 255, 255, ${borderOp.toFixed(3)})`,
-        boxShadow: themeTokens.isDark
-          ? "inset 0 1px 0 rgba(255,255,255,0.32), 0 24px 60px rgba(0,0,0,0.44)"
-          : "inset 0 1px 0 rgba(255,255,255,0.88), 0 20px 48px rgba(15,23,42,0.12)",
+        backgroundImage: `linear-gradient(${angle}deg, color-mix(in srgb, var(--kx-ink) ${Math.round(borderOp * 32)}%, transparent) 0%, transparent 48%, color-mix(in srgb, var(--kx-accent) ${Math.round(borderOp * 18)}%, transparent) 100%)`,
+        backdropFilter: `blur(${blur}px) saturate(145%)`,
+        WebkitBackdropFilter: `blur(${blur}px) saturate(145%)`,
+        border: "1px solid var(--kx-surface-border)",
+        boxShadow: "var(--kx-shadow-elevated)",
         padding: "clamp(16px, 2.8cqmin, 36px)",
         display: "flex",
         flexDirection: "column",
@@ -50,7 +46,7 @@ export const GlassCardView: React.FC<{ node: GlassCardNode }> = ({ node }) => {
             inset: 0,
             opacity: clamp(node.noiseOpacity, 0, 0.3),
             backgroundImage:
-              "radial-gradient(rgba(255,255,255,0.5) 0.75px, transparent 0.75px)",
+              "radial-gradient(color-mix(in srgb, var(--kx-ink) 45%, transparent) 0.75px, transparent 0.75px)",
             backgroundSize: "6px 6px",
             pointerEvents: "none",
           }}

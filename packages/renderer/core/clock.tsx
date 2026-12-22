@@ -14,11 +14,17 @@ import type {
   CompiledTimeline,
   CompilerDiagnostic,
   ImageAssetRef,
+  MotionPreset,
   ThemeName,
   VideoClipRef,
 } from "../../lang/types";
 import { clamp } from "./physics";
-import { ensureThemeFonts, getTheme, type ThemeTokens } from "./themes";
+import {
+  ensureThemeFonts,
+  getTheme,
+  resolveBrandTheme,
+  type ThemeTokens,
+} from "./themes";
 import { runKintaxAudit, type KintaxAuditResult } from "./audit";
 import {
   runKintaxInspect,
@@ -74,6 +80,7 @@ export interface ClockContextValue {
   aspect: AspectRatio;
   theme: ThemeName;
   themeTokens: ThemeTokens;
+  motionPreset: MotionPreset | undefined;
   assets: Record<string, string>;
   timeline: CompiledTimeline | null;
   activeSceneIndex: number;
@@ -134,6 +141,7 @@ const ClockContext = createContext<ClockContextValue>({
   aspect: "16:9",
   theme: "editorial-light",
   themeTokens: DEFAULT_THEME_TOKENS,
+  motionPreset: undefined,
   assets: {},
   timeline: null,
   activeSceneIndex: -1,
@@ -282,7 +290,11 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
   const aspect: AspectRatio = aspectOverride ?? activeTimeline?.aspect ?? "16:9";
   const theme: ThemeName =
     themeOverride ?? activeTimeline?.theme ?? "editorial-light";
-  const themeTokens = useMemo(() => getTheme(theme), [theme]);
+  const motionPreset = activeTimeline?.motion;
+  const themeTokens = useMemo(
+    () => resolveBrandTheme(getTheme(theme), activeTimeline?.brand),
+    [theme, activeTimeline?.brand]
+  );
 
   const rawT = bridgeT ?? propT ?? 0;
   const currentT = duration > 0 ? clamp(rawT, 0, duration) : Math.max(0, rawT);
@@ -559,6 +571,7 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
       aspect,
       theme,
       themeTokens,
+      motionPreset,
       assets: activeAssets,
       timeline: activeTimeline,
       activeSceneIndex,
@@ -574,6 +587,7 @@ export const StageClockProvider: React.FC<StageClockProviderProps> = ({
       aspect,
       theme,
       themeTokens,
+      motionPreset,
       activeAssets,
       activeTimeline,
       activeSceneIndex,

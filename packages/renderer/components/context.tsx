@@ -8,6 +8,7 @@ import React, {
 } from "react";
 import type { RefObject } from "react";
 import { useClock } from "../core/clock";
+import type { MotionPreset } from "../../lang/types";
 import type { NormalizedBounds } from "../core/camera";
 
 export interface ClickTargetTiming {
@@ -86,6 +87,7 @@ export interface SceneContextValue {
   hideTreeCursor?: boolean;
   inGrid?: boolean;
   inSplit?: boolean;
+  motionPreset?: MotionPreset;
 }
 
 export const SceneContext = createContext<SceneContextValue>({

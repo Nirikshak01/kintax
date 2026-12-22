@@ -16,9 +16,7 @@ export const SwissGridFrameView: React.FC<{ node: SwissGridFrameNode }> = ({
   const cols = Math.max(1, Math.min(8, Math.round(node.columns ?? 4)));
   const rows = Math.max(1, Math.min(6, Math.round(node.rows ?? 3)));
   const hairlineOp = clamp(node.hairlineOpacity ?? 0.2, 0.04, 0.8);
-  const lineColor = themeTokens.isDark
-    ? `rgba(255, 255, 255, ${hairlineOp})`
-    : `rgba(15, 23, 42, ${hairlineOp})`;
+  const lineColor = `color-mix(in srgb, var(--kx-ink) ${Math.round(hairlineOp * 100)}%, transparent)`;
   const cornerMeta = node.cornerMeta ?? ["INDEX 01", "GRID", "2026", "KINTAX"];
 
   return (

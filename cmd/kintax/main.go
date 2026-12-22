@@ -19,7 +19,7 @@ import (
 	"github.com/Nirikshak01/kintax/internal/voice"
 )
 
-const version = "3.4.2"
+const version = "3.4.8"
 
 type silentExitError struct {
 	code int
@@ -54,6 +54,8 @@ func main() {
 		err = runLint(args)
 	case "render":
 		err = runRender(args)
+	case "clip":
+		err = runClip(args)
 	case "audio":
 		err = runAudio(args)
 	case "tts":
@@ -106,6 +108,7 @@ Usage:
 
 Commands:
   render      Render an .oui script to MP4 via headless Chromium CDP -> FFmpeg
+  clip        Convert a raw MP4 into an edited .oui project (trim silence, captions, auto-zoom)
   still       Capture exact-timestamp PNG frames in one headless Chrome session
   inspect     Capture a 4x2 contact sheet JPEG or --json DOM layout bboxes
   lint        Run deterministic layout, asset, and targetId checks across scenes
@@ -575,7 +578,9 @@ func runRender(args []string) error {
 	rangeSpec := fs.String("range", "", "render only the time slice startSec:endSec")
 	draft := fs.Bool("draft", false, "draft mode (scale=0.5, fps=15 unless overridden)")
 	scale := fs.Float64("scale", 0, "resolution scale multiplier (e.g. 0.5 for 540p draft)")
+	motionBlur := fs.Int("motion-blur", 0, "streaming sub-frame motion blur samples (0=off, 2-8; bare --motion-blur defaults to 4)")
 	cacheDir := fs.String("cache", "", "directory for per-scene MP4 chunk cache")
+	chunked := fs.Bool("chunked", false, "render each scene into a cached MP4 chunk and concatenate via FFmpeg (auto-enabled > 45s)")
 	resume := fs.Bool("resume", false, "reuse unchanged cached scene MP4 chunks")
 	progress := fs.Bool("progress", false, "emit newline-delimited JSON progress events when combined with --json")
 	assetDir := fs.String("asset-dir", "", "project directory containing assets.lock.json")
@@ -583,9 +588,18 @@ func runRender(args []string) error {
 	asJSON := fs.Bool("json", false, "output JSON summary")
 	minVersion := fs.String("min-version", "", "minimum required kintax binary version")
 
-	pos, err := parseFlexibleFlags(fs, args, map[string]bool{
+	normArgs := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		if args[i] == "--motion-blur" && (i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") || strings.HasSuffix(args[i+1], ".oui")) {
+			normArgs = append(normArgs, "--motion-blur=4")
+			continue
+		}
+		normArgs = append(normArgs, args[i])
+	}
+
+	pos, err := parseFlexibleFlags(fs, normArgs, map[string]bool{
 		"o": true, "aspect": true, "fps": true, "voiceover": true,
-		"fit-policy": true, "scene": true, "range": true, "scale": true, "cache": true,
+		"fit-policy": true, "scene": true, "range": true, "scale": true, "motion-blur": true, "cache": true,
 		"asset-dir": true, "min-version": true,
 	})
 	if err != nil {
@@ -595,7 +609,7 @@ func runRender(args []string) error {
 		return err
 	}
 	if len(pos) < 1 {
-		return fmt.Errorf("usage: kintax render <script.oui> -o <out.mp4> [--aspect ...] [--fps ...] [--voiceover <audio>] [--fit-policy pad-audio|pad-video|trim|strict] [--scene <id>] [--range <start:end>] [--draft] [--scale <f>] [--cache <dir>] [--resume] [--progress] [--json]")
+		return fmt.Errorf("usage: kintax render <script.oui> -o <out.mp4> [--aspect ...] [--fps ...] [--voiceover <audio>] [--fit-policy pad-audio|pad-video|trim|strict] [--scene <id>] [--range <start:end>] [--draft] [--scale <f>] [--motion-blur [4]] [--cache <dir>] [--chunked] [--resume] [--progress] [--json]")
 	}
 
 	sourceBytes, err := os.ReadFile(pos[0])
@@ -638,7 +652,9 @@ func runRender(args []string) error {
 		Range:         *rangeSpec,
 		Draft:         *draft,
 		Scale:         *scale,
+		MotionBlur:    *motionBlur,
 		CacheDir:      *cacheDir,
+		Chunked:       *chunked,
 		Resume:        *resume,
 		Progress:      *progress,
 		AssetDir:      *assetDir,
@@ -661,6 +677,68 @@ func runRender(args []string) error {
 	fmt.Printf("Rendered %s (%dx%d @ %dfps, %d frames, %.2fs, %d audio cues, %.2f MB) in %.2fs\n",
 		res.OutputPath, res.Width, res.Height, res.FPS, res.TotalFrames, res.Duration,
 		res.AudioCuesMixed, float64(res.OutputBytes)/(1024.0*1024.0), float64(res.RenderTimeMs)/1000.0)
+	return nil
+}
+
+func runClip(args []string) error {
+	fs := flag.NewFlagSet("clip", flag.ContinueOnError)
+	outPath := fs.String("o", "", "output .oui project path")
+	renderOut := fs.String("render", "", "immediately render generated .oui to MP4 path")
+	aspect := fs.String("aspect", "9:16", "target aspect ratio (9:16 | 16:9 | 1:1)")
+	theme := fs.String("theme", "midnight-saas", "theme name for generated .oui project")
+	captionStyle := fs.String("caption-style", "hormozi", "WordHighlightCaptions style (hormozi | clean-pill | neon-pop | karaoke-bar | editorial)")
+	trimSilence := fs.Bool("trim-silence", false, "detect silence intervals and emit trimmed VideoClip segments")
+	autoZoom := fs.Bool("auto-zoom", false, "emit Camera keyframes (1.0 -> 1.12 -> 1.0) and autoSfx cues")
+	assetDir := fs.String("asset-dir", "", "project directory containing assets.lock.json")
+	asJSON := fs.Bool("json", false, "output JSON summary")
+	minVersion := fs.String("min-version", "", "minimum required kintax binary version")
+
+	pos, err := parseFlexibleFlags(fs, args, map[string]bool{
+		"o": true, "render": true, "aspect": true, "theme": true,
+		"caption-style": true, "asset-dir": true, "min-version": true,
+	})
+	if err != nil {
+		return err
+	}
+	if err := render.CheckMinVersion(version, *minVersion); err != nil {
+		return err
+	}
+	if len(pos) < 1 {
+		return fmt.Errorf("usage: kintax clip <input.mp4> -o <out.oui> [--render <out.mp4>] [--aspect 9:16|16:9|1:1] [--caption-style hormozi|clean-pill|neon-pop] [--trim-silence] [--auto-zoom] [--theme <name>] [--json]")
+	}
+
+	res, err := render.BuildClipProject(render.ClipOptions{
+		InputPath:     pos[0],
+		OutputOUIPath: *outPath,
+		RenderOutPath: *renderOut,
+		Aspect:        *aspect,
+		Theme:         *theme,
+		CaptionStyle:  *captionStyle,
+		TrimSilence:   *trimSilence,
+		AutoZoom:      *autoZoom,
+		AssetDir:      *assetDir,
+	})
+	if err != nil {
+		return err
+	}
+
+	for _, w := range res.Warnings {
+		fmt.Fprintf(os.Stderr, "warning: %s\n", w)
+	}
+
+	if *asJSON {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(res)
+	}
+
+	fmt.Printf("Wrote %s (%s, %.2fs -> %.2fs, %d segment(s), %d word cue(s), style=%s)\n",
+		res.OutputOUIPath, res.Aspect, res.SourceDuration, res.OutputDuration,
+		res.SegmentCount, res.WordCount, res.CaptionStyle)
+	if res.RenderOutPath != "" {
+		fmt.Printf("Rendered %s (%.2f MB) in %.2fs\n",
+			res.RenderOutPath, float64(res.RenderedBytes)/(1024.0*1024.0), float64(res.RenderDurationMs)/1000.0)
+	}
 	return nil
 }
 

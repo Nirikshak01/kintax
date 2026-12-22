@@ -61,12 +61,16 @@ export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
 
   const perspectiveTransform = `${baseTransform} perspective(1200px) rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg)`.trim();
 
-  const bgScreen = isDarkDevice ? "#0B0E14" : "#FFFFFF";
-  const chromeBg = isDarkDevice ? "#141923" : "#F1F5F9";
+  const bgScreen = isDarkDevice
+    ? "var(--kx-code-bg)"
+    : "var(--kx-bg-elevated)";
+  const chromeBg = isDarkDevice
+    ? "color-mix(in srgb, var(--kx-code-bg) 88%, var(--kx-code-ink))"
+    : "var(--kx-surface)";
   const chromeBorder = isDarkDevice
-    ? "rgba(255, 255, 255, 0.14)"
-    : "rgba(15, 23, 42, 0.14)";
-  const textColor = isDarkDevice ? "#F8FAFC" : "#0F172A";
+    ? "color-mix(in srgb, var(--kx-code-ink) 14%, transparent)"
+    : "var(--kx-surface-border)";
+  const textColor = isDarkDevice ? "var(--kx-code-ink)" : "var(--kx-ink)";
 
   const frameStyle: CSSProperties = {
     width: isPhone
@@ -89,7 +93,7 @@ export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
       : "clamp(3px, 1.8cqmin, 24px)",
     backgroundColor: bgScreen,
     border: isPhone
-      ? `clamp(1.5px, 0.7cqmin, 10px) solid ${isDarkDevice ? "#1E293B" : "#CBD5E1"}`
+      ? `clamp(1.5px, 0.7cqmin, 10px) solid ${isDarkDevice ? "color-mix(in srgb, var(--kx-code-ink) 20%, var(--kx-code-bg))" : "color-mix(in srgb, var(--kx-ink) 20%, var(--kx-bg-elevated))"}`
       : `1px solid ${chromeBorder}`,
     boxShadow:
       "0 2.6cqmin 6cqmin rgba(0, 0, 0, 0.28), 0 0.6cqmin 1.4cqmin rgba(0, 0, 0, 0.16)",
@@ -141,7 +145,7 @@ export const DeviceFrameView: React.FC<{ node: DeviceFrameNode }> = ({
               width: "26%",
               height: "clamp(1.5px, 0.9cqmin, 14px)",
               borderRadius: "999px",
-              backgroundColor: isDarkDevice ? "#020617" : "#0F172A",
+              backgroundColor: isDarkDevice ? "rgba(0, 0, 0, 0.65)" : "var(--kx-ink)",
             }}
           />
         </div>

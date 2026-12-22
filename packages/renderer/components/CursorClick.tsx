@@ -275,7 +275,7 @@ export function renderCursorGlyph(
       <path
         d="M3 2 L24 14.5 L14.5 17.2 L10.2 27.5 Z"
         fill={color || "#FFFFFF"}
-        stroke={color ? "#FFFFFF" : "#0A0A0A"}
+        stroke={color ? "#FFFFFF" : "rgba(0,0,0,0.86)"}
         strokeWidth="2.2"
         strokeLinejoin="round"
       />
@@ -313,10 +313,10 @@ export function renderCursorNameTag(
         padding: "0.3cqmin 0.9cqmin",
         borderRadius: "999px",
         backgroundColor: bg,
-        color: "#0A0A0A",
+        color: color ? "#FFFFFF" : "var(--kx-accent-ink)",
         border: "1.5px solid rgba(255,255,255,0.88)",
         boxShadow: "0 0.4cqmin 1cqmin rgba(0,0,0,0.35)",
-        fontFamily: "var(--kx-font-sans)",
+        fontFamily: "var(--kx-font-body)",
         fontSize: "max(13px, 1.55cqmin)",
         fontWeight: 700,
         lineHeight: 1.15,

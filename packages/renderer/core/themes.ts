@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
-import type { ThemeName } from "../../lang/types";
+import type { BrandTokens, ThemeName } from "../../lang/types";
+import { deriveBrandPalette, mergeBrandTokens } from "../../lang/brand";
 
 export interface ThemeTokens {
   name: ThemeName;
@@ -45,6 +46,7 @@ export interface ThemeTokens {
     cutout: string;
   };
   grainOpacity: number;
+  glow?: number;
   cssVars: CSSProperties;
 }
 
@@ -79,6 +81,11 @@ function buildCssVars(theme: Omit<ThemeTokens, "cssVars">): CSSProperties {
     "--kx-shadow-elevated": theme.shadows.elevated,
     "--kx-shadow-cutout": theme.shadows.cutout,
     "--kx-grain-opacity": String(theme.grainOpacity),
+    "--kx-glow": String(theme.glow ?? 1),
+    "--kx-success": theme.isDark ? "#34D399" : "#047857",
+    "--kx-success-ink": theme.isDark ? "#03140B" : "#FFFFFF",
+    "--kx-warning": theme.isDark ? "#FBBF24" : "#B45309",
+    "--kx-danger": theme.isDark ? "#FB7185" : "#DC2626",
   } as CSSProperties;
 }
 
@@ -855,6 +862,109 @@ export function computeContrastRatio(colorA: string, colorB: string): number {
 
 export function getTheme(name: ThemeName): ThemeTokens {
   return THEMES[name] ?? THEMES["editorial-light"];
+}
+
+function wrapFontStack(requested: string | undefined, fallbackStack: string): string {
+  if (!requested || !requested.trim()) return fallbackStack;
+  const clean = requested.trim().replace(/^['"]|['"]$/g, "");
+  if (!clean) return fallbackStack;
+  if (fallbackStack.toLowerCase().startsWith(`'${clean.toLowerCase()}'`) || fallbackStack.toLowerCase().startsWith(clean.toLowerCase())) {
+    return fallbackStack;
+  }
+  const formatted = /\s/.test(clean) ? `'${clean}'` : `'${clean}'`;
+  return `${formatted}, ${fallbackStack}`;
+}
+
+/**
+ * Resolves a ThemeTokens object layered with optional Video-level `brand`,
+ * Scene-level `brand` override, and legacy Scene `accent`.
+ * - Without any brand override, preserves the base theme exactly (`glow: 1`).
+ * - With any brand override, `glow` defaults to `0` unless explicitly provided in `0..1`.
+ */
+export function resolveBrandTheme(
+  baseTheme: ThemeTokens,
+  videoBrand?: BrandTokens,
+  sceneBrand?: BrandTokens,
+  sceneAccent?: string
+): ThemeTokens {
+  const merged = mergeBrandTokens(videoBrand, sceneBrand, sceneAccent);
+  if (!merged) return baseTheme;
+
+  const derived = deriveBrandPalette(
+    {
+      isDark: baseTheme.isDark,
+      bg: baseTheme.colors.bg,
+      bgElevated: baseTheme.colors.bgElevated,
+      surface: baseTheme.colors.surface,
+      surfaceBorder: baseTheme.colors.surfaceBorder,
+      ink: baseTheme.colors.ink,
+      muted: baseTheme.colors.muted,
+      accent: baseTheme.colors.accent,
+      accentInk: baseTheme.colors.accentInk,
+      secondary: baseTheme.colors.secondary,
+      highlight: baseTheme.colors.highlight,
+      pattern: baseTheme.colors.pattern,
+      codeBg: baseTheme.colors.codeBg,
+      codeInk: baseTheme.colors.codeInk,
+      bloom: baseTheme.colors.bloom,
+      shadowCard: baseTheme.shadows.card,
+      shadowElevated: baseTheme.shadows.elevated,
+      shadowCutout: baseTheme.shadows.cutout,
+    },
+    merged
+  );
+
+  const hasRadius = typeof merged.radius === "number" && Number.isFinite(merged.radius);
+  const clampedRadius = hasRadius ? Math.max(0, Math.min(64, merged.radius!)) : 0;
+  const radii = hasRadius
+    ? {
+        card: `${clampedRadius}px`,
+        pill: clampedRadius === 0 ? "0px" : "999px",
+        media: `${Math.round(clampedRadius * 1.1)}px`,
+      }
+    : baseTheme.radii;
+
+  const nextBase: Omit<ThemeTokens, "cssVars"> = {
+    name: baseTheme.name,
+    label: baseTheme.label,
+    isDark: derived.isDark,
+    colors: {
+      bg: derived.bg,
+      bgElevated: derived.bgElevated,
+      surface: derived.surface,
+      surfaceBorder: derived.surfaceBorder,
+      ink: derived.ink,
+      muted: derived.muted,
+      accent: derived.accent,
+      accentInk: derived.accentInk,
+      secondary: derived.secondary,
+      highlight: derived.highlight,
+      pattern: derived.pattern,
+      codeBg: derived.codeBg,
+      codeInk: derived.codeInk,
+      bloom: derived.bloom,
+    },
+    fonts: {
+      display: wrapFontStack(merged.fontDisplay, baseTheme.fonts.display),
+      body: wrapFontStack(merged.fontBody, baseTheme.fonts.body),
+      mono: wrapFontStack(merged.fontMono, baseTheme.fonts.mono),
+      googleFontsUrl: baseTheme.fonts.googleFontsUrl,
+    },
+    typography: baseTheme.typography,
+    radii,
+    shadows: {
+      card: derived.shadowCard,
+      elevated: derived.shadowElevated,
+      cutout: derived.shadowCutout,
+    },
+    grainOpacity: baseTheme.grainOpacity,
+    glow: derived.glow,
+  };
+
+  return {
+    ...nextBase,
+    cssVars: buildCssVars(nextBase),
+  };
 }
 
 /**

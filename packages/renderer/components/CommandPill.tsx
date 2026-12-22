@@ -113,32 +113,32 @@ export const CommandPillView: React.FC<{ node: CommandPillNode }> = ({
     node.pillTheme === "dark" ||
     (node.pillTheme === "auto" && themeTokens.isDark);
 
-  const bg = useDark ? "#141413" : "#FFFFFF";
-  const fg = useDark ? "#F7F5F0" : "#141413";
+  const bg = useDark ? "var(--kx-code-bg)" : "var(--kx-bg-elevated)";
+  const fg = useDark ? "var(--kx-code-ink)" : "var(--kx-ink)";
   const border = useDark
-    ? "rgba(247, 245, 240, 0.16)"
-    : "rgba(20, 20, 19, 0.14)";
-  const accent = useDark ? "#D97757" : "var(--kx-accent)";
+    ? "color-mix(in srgb, var(--kx-code-ink) 16%, transparent)"
+    : "var(--kx-surface-border)";
+  const accent = "var(--kx-accent)";
   const btnBg = isStacked
     ? state.isCopied
-      ? "rgba(16, 185, 129, 0.22)"
+      ? "color-mix(in srgb, var(--kx-success) 20%, transparent)"
       : accent
     : state.isCopied
-      ? "rgba(16, 185, 129, 0.18)"
+      ? "color-mix(in srgb, var(--kx-success) 16%, transparent)"
       : useDark
-        ? "rgba(255, 255, 255, 0.09)"
-        : "rgba(20, 20, 19, 0.06)";
+        ? "color-mix(in srgb, var(--kx-code-ink) 10%, transparent)"
+        : "color-mix(in srgb, var(--kx-ink) 6%, transparent)";
   const btnBorder = state.isCopied
-    ? "rgba(16, 185, 129, 0.45)"
+    ? "color-mix(in srgb, var(--kx-success) 45%, transparent)"
     : isStacked
       ? "transparent"
       : useDark
-        ? "rgba(255, 255, 255, 0.14)"
-        : "rgba(20, 20, 19, 0.12)";
+        ? "color-mix(in srgb, var(--kx-code-ink) 14%, transparent)"
+        : "var(--kx-surface-border)";
   const btnColor = state.isCopied
-    ? "#10B981"
+    ? "var(--kx-success)"
     : isStacked
-      ? "#FFFFFF"
+      ? "var(--kx-accent-ink)"
       : fg;
 
   const surfaceCss = getSurfaceStyle(node.surface, useDark);

@@ -133,13 +133,15 @@ export const PromptBoxView: React.FC<{ node: PromptBoxNode }> = ({ node }) => {
     node.boxTheme === "dark" ||
     (node.boxTheme === "auto" && themeTokens.isDark);
 
-  const bg = isDark ? "rgba(18, 19, 26, 0.92)" : "rgba(255, 255, 255, 0.96)";
-  const fg = isDark ? "#F8FAFC" : "#141413";
+  const bg = isDark
+    ? "color-mix(in srgb, var(--kx-code-bg) 92%, transparent)"
+    : "color-mix(in srgb, var(--kx-bg-elevated) 96%, transparent)";
+  const fg = isDark ? "var(--kx-code-ink)" : "var(--kx-ink)";
   const border = state.isSubmitted
     ? "var(--kx-accent)"
     : isDark
-      ? "rgba(255, 255, 255, 0.16)"
-      : "rgba(20, 20, 19, 0.14)";
+      ? "color-mix(in srgb, var(--kx-code-ink) 16%, transparent)"
+      : "var(--kx-surface-border)";
 
   const surfaceCss = getSurfaceStyle(node.surface, isDark);
   const frameStyle: CSSProperties = {
@@ -245,9 +247,9 @@ export const PromptBoxView: React.FC<{ node: PromptBoxNode }> = ({ node }) => {
                   padding: "0.45cqmin 1.1cqmin",
                   borderRadius: "var(--kx-radius-pill)",
                   backgroundColor: isDark
-                    ? "rgba(255, 255, 255, 0.08)"
-                    : "rgba(20, 20, 19, 0.06)",
-                  border: `1px solid ${isDark ? "rgba(255, 255, 255, 0.12)" : "rgba(20, 20, 19, 0.1)"}`,
+                    ? "color-mix(in srgb, var(--kx-code-ink) 9%, transparent)"
+                    : "color-mix(in srgb, var(--kx-ink) 6%, transparent)",
+                  border: `1px solid ${isDark ? "color-mix(in srgb, var(--kx-code-ink) 14%, transparent)" : "var(--kx-surface-border)"}`,
                   fontFamily: "var(--kx-font-mono)",
                   fontSize: "clamp(10px, 2.6cqmin, 24px)",
                   fontWeight: 600,
@@ -280,8 +282,8 @@ export const PromptBoxView: React.FC<{ node: PromptBoxNode }> = ({ node }) => {
             minWidth: "4.2cqmin",
             minHeight: "4.2cqmin",
             borderRadius: "var(--kx-radius-pill)",
-            backgroundColor: state.isSubmitted ? "#10B981" : "var(--kx-accent)",
-            color: state.isSubmitted ? "#03140B" : "var(--kx-accent-ink)",
+            backgroundColor: state.isSubmitted ? "var(--kx-success)" : "var(--kx-accent)",
+            color: state.isSubmitted ? "var(--kx-success-ink)" : "var(--kx-accent-ink)",
             fontFamily: "var(--kx-font-mono)",
             fontSize: "clamp(11px, 2.6cqmin, 26px)",
             fontWeight: 700,

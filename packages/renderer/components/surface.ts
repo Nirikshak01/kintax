@@ -135,18 +135,18 @@ export function getSurfaceStyle(
   }
   if (surface === "glass") {
     const bg = isDark
-      ? "linear-gradient(155deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.03) 100%), rgba(14,16,24,0.48)"
-      : "linear-gradient(155deg, rgba(255,255,255,0.68) 0%, rgba(255,255,255,0.34) 100%)";
+      ? "linear-gradient(155deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.03) 100%), color-mix(in srgb, var(--kx-bg-elevated) 52%, transparent)"
+      : "linear-gradient(155deg, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.36) 100%)";
     return {
       background: bg,
       backdropFilter: "blur(18px) saturate(150%)",
       WebkitBackdropFilter: "blur(18px) saturate(150%)",
       border: isDark
         ? "1px solid rgba(255,255,255,0.16)"
-        : "1px solid rgba(255,255,255,0.55)",
+        : "1px solid rgba(255,255,255,0.58)",
       boxShadow: isDark
         ? "inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -1px 0 rgba(255,255,255,0.04), 0 22px 54px rgba(0,0,0,0.42)"
-        : "inset 0 1px 0 rgba(255,255,255,0.85), 0 18px 40px rgba(15,23,42,0.10)",
+        : "inset 0 1px 0 rgba(255,255,255,0.85), 0 18px 40px color-mix(in srgb, var(--kx-ink) 10%, transparent)",
     };
   }
   // surface === "outline"
@@ -155,8 +155,8 @@ export function getSurfaceStyle(
     backdropFilter: "none",
     WebkitBackdropFilter: "none",
     border: isDark
-      ? "1px solid rgba(255,255,255,0.24)"
-      : "1px solid rgba(15,23,42,0.22)",
+      ? "1px solid color-mix(in srgb, var(--kx-ink) 24%, transparent)"
+      : "1px solid color-mix(in srgb, var(--kx-ink) 22%, transparent)",
     boxShadow: "none",
   };
 }

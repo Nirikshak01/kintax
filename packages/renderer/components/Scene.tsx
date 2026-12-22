@@ -23,6 +23,7 @@ import {
   lerp,
 } from "../core/physics";
 import { useClock } from "../core/clock";
+import { getTheme, resolveBrandTheme } from "../core/themes";
 import {
   computeMorphTransform,
   computeOutgoingMorphTransform,
@@ -634,14 +635,28 @@ export function getTransitionStyles(
     }
 
     case "rgb-glitch-cut": {
+      if (clampedP >= 0.88) {
+        return {
+          opacity: 1,
+          transform: "none",
+          filter: "none",
+          clipPath: "none",
+          maskImage: "none",
+          WebkitMaskImage: "none",
+        };
+      }
       const step = Math.floor(clampedP * 18);
-      const dx = (deterministicUnit("rgb-in-x", step) - 0.5) * 6;
-      const sliceTop = Math.round(deterministicUnit("rgb-in-t", step) * 14);
-      const sliceBot = Math.round(deterministicUnit("rgb-in-b", step) * 12);
+      const decay = clamp(1 - clampedP / 0.88, 0, 1);
+      const dx = (deterministicUnit("rgb-in-x", step) - 0.5) * 6 * decay;
+      const sliceTop = Math.round(deterministicUnit("rgb-in-t", step) * 14 * decay);
+      const sliceBot = Math.round(deterministicUnit("rgb-in-b", step) * 12 * decay);
       return {
         opacity: Number(clamp(0.45 + clampedP * 2.2, 0, 1).toFixed(4)),
         transform: `translate3d(${dx.toFixed(2)}%, 0, 0)`,
-        filter: "contrast(1.18) saturate(1.25)",
+        filter:
+          decay > 0.15
+            ? `contrast(${(1 + 0.18 * decay).toFixed(2)}) saturate(${(1 + 0.25 * decay).toFixed(2)})`
+            : "none",
         clipPath:
           sliceTop > 0 || sliceBot > 0
             ? `inset(${sliceTop}% 0 ${sliceBot}% 0)`
@@ -786,14 +801,28 @@ export function getTransitionStyles(
     }
 
     case "glitch-slices": {
+      if (clampedP >= 0.88) {
+        return {
+          opacity: 1,
+          transform: "none",
+          filter: "none",
+          clipPath: "none",
+          maskImage: "none",
+          WebkitMaskImage: "none",
+        };
+      }
       const step = Math.floor(clampedP * 16);
-      const dx = (deterministicUnit("gslice-x", step) - 0.5) * 9 * (1 - clampedP);
-      const bandTop = Math.round(deterministicUnit("gslice-t", step) * 20 * (1 - clampedP));
-      const bandBot = Math.round(deterministicUnit("gslice-b", step) * 18 * (1 - clampedP));
+      const decay = clamp(1 - clampedP / 0.88, 0, 1);
+      const dx = (deterministicUnit("gslice-x", step) - 0.5) * 9 * decay;
+      const bandTop = Math.round(deterministicUnit("gslice-t", step) * 20 * decay);
+      const bandBot = Math.round(deterministicUnit("gslice-b", step) * 18 * decay);
       return {
         opacity: Number(clamp(0.5 + clampedP * 2.0, 0, 1).toFixed(4)),
         transform: `translate3d(${dx.toFixed(2)}%, 0, 0)`,
-        filter: clampedP > 0.9 ? "none" : "contrast(1.22) saturate(1.3)",
+        filter:
+          decay > 0.15
+            ? `contrast(${(1 + 0.22 * decay).toFixed(2)}) saturate(${(1 + 0.3 * decay).toFixed(2)})`
+            : "none",
         clipPath: bandTop > 0 || bandBot > 0 ? `inset(${bandTop}% 0 ${bandBot}% 0)` : "none",
         maskImage: "none",
         WebkitMaskImage: "none",
@@ -823,7 +852,7 @@ export const SceneView: React.FC<SceneViewProps> = ({
   zIndex = 1,
   sharedMorphIds,
 }) => {
-  const { t } = useClock();
+  const { t, theme, themeTokens, timeline } = useClock();
   const layerRef = useRef<HTMLDivElement>(null);
   const localT = t - scene.startTime;
   const hasSubtitles =
@@ -866,6 +895,10 @@ export const SceneView: React.FC<SceneViewProps> = ({
       const prevToT = toEl.style.transform;
       const prevFromOp = fromEl.style.opacity;
       const prevToOp = toEl.style.opacity;
+      const prevFromBr = fromEl.style.borderRadius;
+      const prevToBr = toEl.style.borderRadius;
+      const prevFromOrigin = fromEl.style.transformOrigin;
+      const prevToOrigin = toEl.style.transformOrigin;
 
       fromEl.style.transform = "none";
       toEl.style.transform = "none";
@@ -889,21 +922,36 @@ export const SceneView: React.FC<SceneViewProps> = ({
         borderRadius: tBr,
       };
 
+      const fromAspect = Math.max(1, fromMorph.width) / Math.max(1, fromMorph.height);
+      const toAspect = Math.max(1, toMorph.width) / Math.max(1, toMorph.height);
+      const aspectRatioDiff = Math.max(fromAspect / toAspect, toAspect / fromAspect);
+      const preserveUniform = aspectRatioDiff > 1.15;
+
       if (role === "outgoing") {
         const res = computeOutgoingMorphTransform(
           fromMorph,
           toMorph,
           transitionProgress
         );
-        fromEl.style.transform = res.transform;
+        const effScale = preserveUniform
+          ? Math.sqrt(Math.max(0.01, res.scaleX * res.scaleY))
+          : Math.max(0.01, Math.min(res.scaleX, res.scaleY));
+        fromEl.style.transform =
+          transitionProgress <= 0.0001
+            ? "none"
+            : preserveUniform
+              ? `translate3d(${res.translateX}px, ${res.translateY}px, 0) scale(${effScale.toFixed(4)})`
+              : res.transform;
         fromEl.style.transformOrigin = "center center";
         fromEl.style.opacity = String(res.outgoingOpacity);
-        fromEl.style.borderRadius = `${res.borderRadius}px`;
+        fromEl.style.borderRadius = `${Number((res.borderRadius / Math.max(0.25, effScale)).toFixed(2))}px`;
         toEl.style.transform = prevToT;
         toEl.style.opacity = prevToOp;
         cleanups.push(() => {
           fromEl.style.transform = prevFromT;
           fromEl.style.opacity = prevFromOp;
+          fromEl.style.borderRadius = prevFromBr;
+          fromEl.style.transformOrigin = prevFromOrigin;
         });
       } else {
         const res = computeMorphTransform(
@@ -911,15 +959,25 @@ export const SceneView: React.FC<SceneViewProps> = ({
           toMorph,
           transitionProgress
         );
-        toEl.style.transform = res.transform;
+        const effScale = preserveUniform
+          ? Math.sqrt(Math.max(0.01, res.scaleX * res.scaleY))
+          : Math.max(0.01, Math.min(res.scaleX, res.scaleY));
+        toEl.style.transform =
+          transitionProgress >= 0.9999
+            ? "none"
+            : preserveUniform
+              ? `translate3d(${res.translateX}px, ${res.translateY}px, 0) scale(${effScale.toFixed(4)})`
+              : res.transform;
         toEl.style.transformOrigin = "center center";
         toEl.style.opacity = String(res.incomingOpacity);
-        toEl.style.borderRadius = `${res.borderRadius}px`;
+        toEl.style.borderRadius = `${Number((res.borderRadius / Math.max(0.25, effScale)).toFixed(2))}px`;
         fromEl.style.transform = prevFromT;
         fromEl.style.opacity = prevFromOp;
         cleanups.push(() => {
           toEl.style.transform = prevToT;
           toEl.style.opacity = prevToOp;
+          toEl.style.borderRadius = prevToBr;
+          toEl.style.transformOrigin = prevToOrigin;
         });
       }
     }
@@ -952,14 +1010,17 @@ export const SceneView: React.FC<SceneViewProps> = ({
     scene.duration
   );
 
-  const accentOverrideVars: Record<string, string> = {};
-  if (scene.accent) {
-    accentOverrideVars["--kx-accent"] = scene.accent;
-    if (/^#([0-9a-fA-F]{6})$/.test(scene.accent.trim())) {
-      accentOverrideVars["--kx-highlight"] = `${scene.accent.trim()}33`;
-      accentOverrideVars["--kx-bloom"] = `${scene.accent.trim()}66`;
-    }
-  }
+  const sceneTokens =
+    scene.brand || scene.accent
+      ? resolveBrandTheme(
+          getTheme(theme),
+          timeline?.brand,
+          scene.brand,
+          scene.accent
+        )
+      : themeTokens;
+  const accentOverrideVars: CSSProperties =
+    scene.brand || scene.accent ? sceneTokens.cssVars : {};
 
   const combinedLayerFilter = [
     transStyle.filter !== "none" ? transStyle.filter : "",
@@ -1176,6 +1237,7 @@ export const SceneView: React.FC<SceneViewProps> = ({
           scenePadding: scene.padding,
           parentDelay: 0,
           hideTreeCursor: true,
+          motionPreset: timeline?.motion,
         }}
       >
         <div
@@ -1283,8 +1345,8 @@ export const SceneView: React.FC<SceneViewProps> = ({
                 zIndex: 36,
                 pointerEvents: "none",
                 backgroundColor: scene.flashColor ?? "var(--kx-accent)",
-                opacity: flashOverlayAlpha,
-                mixBlendMode: "screen",
+                opacity: sceneTokens.isDark ? flashOverlayAlpha : Number((flashOverlayAlpha * 0.55).toFixed(4)),
+                mixBlendMode: sceneTokens.isDark ? "screen" : "multiply",
               }}
             />
           )}

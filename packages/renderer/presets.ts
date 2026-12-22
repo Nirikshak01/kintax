@@ -916,177 +916,155 @@ samCopy = CursorClick("installCmd:copy", 1.85, "Copied!", {
   },
   {
     id: "v344-neon-spatial",
-    name: "v3.4.4 Neon & 3D Lab",
-    theme: "apple-keynote",
+    name: "v3.4.4 Glass & 3D Lab",
+    theme: "linear-obsidian",
     defaultAspect: "16:9",
     description:
-      "Clean Apple Keynote glass and 3D spatial showcase exercising all 8 Batch A and 6 Batch B components, Camera v2 keyframes/follow/spotlight, shared-morph continuity, and autoSfx micro-foley.",
-    source: `// Kintax v3.4.4 — Glass & 3D Spatial Lab (Apple Keynote aesthetic · Batch A + Batch B + Camera v2 + shared-morph)
+      "Dark base with a single blue accent, very low glow (0.12), no neon borders, and calm motion. Showcases frosted GlassCard, TiltStage3D, OrbitCarousel, CylinderCarousel, ParallaxLayer, CardFan3D, and Camera v2 follow.",
+    source: `// Kintax v3.4.4 — Glass & 3D Lab (v3.4.8 remake: dark base, single blue accent, very low glow, calm motion)
 
-root = Video("16:9", "apple-keynote", [s1, s2, s3, s4, s5, s6], {
+root = Video("16:9", "linear-obsidian", [s1, s2, s3, s4, s5, s6], {
   fps: 60,
-  title: "v3.4.4 Neon & 3D Lab",
+  title: "v3.4.4 Glass & 3D Lab",
+  motion: "calm",
+  brand: {
+    bg: "#0B0F17",
+    ink: "#F1F5F9",
+    accent: "#60A5FA",
+    fontDisplay: "Space Grotesk",
+    fontBody: "Inter",
+    radius: 18,
+    glow: 0.12
+  },
   bgm: "inspired",
-  bgmVolume: 0.24,
+  bgmVolume: 0.22,
   autoSfx: true,
-  autoSfxIntensity: 0.55,
-  postFx: { vignette: 0.14, grain: 0.015 }
+  autoSfxIntensity: 0.45,
+  postFx: { vignette: 0.18, grain: 0.012 }
 })
 
-s1 = Scene(3.8, [
-  Camera("push-in", 0.24, {
-    keyframes: [
-      { at: 0.0, zoom: 0.98, x: 0, y: 0, ease: "ease-in-out" },
-      { at: 1.5, zoom: 1.03, x: 0, y: -0.6, ease: "cubic" },
-      { at: 3.4, zoom: 1.0, x: 0, y: 0, ease: "ease-in-out" }
-    ]
-  }),
+s1 = Scene(3.6, [
+  Camera("push-in", 0.18),
   Backdrop("radial-spot", { vignette: true }),
-  spark,
-  CenterStack([heroBadge, glassHero, glowPrompt, beam], { gap: "md" })
-], { transition: "cut", effects: ["lens-vignette-breathe"], effectRamp: "in", autoSfx: true })
+  CenterStack([heroBadge, heroTitle, heroSub], { gap: "md" })
+], { transition: "cut", sfx: "whoosh_crisp_short" })
 
-beam = HorizonBeam("horizontal", { colors: ["#3B82F6", "#93C5FD", "#60A5FA"], sweepSpeed: 0.9, bloom: 0.42 })
-spark = SparkleMorph("bottom-left", "top-right", { morphAt: 0.95, morphTarget: "pill", morphLabel: "Ready", color: "#FFFFFF", trailColor: "#3B82F6" })
-heroBadge = Badge("KINTAX v3.4.4 · GLASS & 3D LAB", "neutral", { enter: "blur-zoom-in", delay: 0.05 })
-glassHero = NeonBorderBox([heroTitle], {
-  colors: ["#60A5FA", "#3B82F6", "#93C5FD", "#475569"],
-  speed: 0.65,
-  glowIntensity: 0.48,
-  traceDuration: 0.65,
-  radius: 22,
-  morphId: "v344-morph-card",
-  enter: "fade-blur",
-  delay: 0.08
-})
-heroTitle = KineticText("Spatial Glass Motion", "title", { enter: "mask-rise", delay: 0.12 })
-glowPrompt = AIGlowPrompt("Direct a clean 60fps product launch reel", {
-  typingStart: 0.2,
-  cps: 26,
-  glowColor: "#3B82F6",
-  showToolbar: true,
-  pills: ["Glass", "3D Stage", "Camera v2"],
-  enter: "spring-up",
-  delay: 0.18
-})
+heroBadge = Badge("KINTAX v3.4.4 · GLASS & 3D LAB", "accent", { enter: "fade-blur", delay: 0.05 })
+heroTitle = KineticText("Glass & 3D Depth", "hero", { enter: "mask-rise", delay: 0.12 })
+heroSub = KineticText("Quiet frosted surfaces and calm spatial camera movement.", "subtitle", { enter: "fade-blur", delay: 0.28 })
 
-s2 = Scene(3.9, [
+s2 = Scene(3.8, [
+  Camera("push-in", 0.14),
   Backdrop("dot-grid", { vignette: true }),
-  Split(
-    [checksCard],
-    [CenterStack([actionBar, morphCta], { gap: "md" })],
-    { ratio: "50-50", direction: "auto", gap: "lg" }
-  )
-], { transition: "shared-morph", transitionDuration: 0.42, effects: ["liquid-glass"], effectRamp: "in", autoSfx: true })
+  CenterStack([promptGlass], { gap: "lg" })
+], { transition: "morph-blur", transitionDuration: 0.42, effects: ["liquid-glass"], effectRamp: "in", sfx: "transition_soft_slide" })
 
-checksCard = ChecklistCard([
-  { label: "Plan a day", checkAt: 0.45 },
-  { label: "Review glass optics", checkAt: 1.05 },
-  { label: "Export 60fps master", checkAt: 1.65 }
-], { title: "Today", theme: "dark", enter: "spring-up", delay: 0.08 })
-actionBar = ContextActionBar([
-  { id: "complete", icon: "CheckSquare", label: "Complete", accent: "#3B82F6" },
-  { id: "edit", icon: "Pencil", label: "Edit", accent: "#60A5FA" },
-  { id: "remove", icon: "X", label: "Remove", accent: "#94A3B8" }
-], { hoverId: "complete", hoverAt: 1.25, clickAt: 2.0, enter: "spring-up", delay: 0.16 })
-morphCta = CTABanner("Kintax Pro", "Get your studio subscription", {
-  icon: "Sparkles",
-  gradient: "linear-gradient(135deg, #2563EB 0%, #3B82F6 55%, #60A5FA 100%)",
-  shimmerSpeed: 0.9,
-  sparkleCount: 4,
-  flipInAt: 0.2,
-  morphId: "v344-morph-card"
+promptGlass = GlassCard([promptInner], {
+  blur: 24,
+  specularAngle: 135,
+  tint: "rgba(15, 23, 42, 0.58)",
+  borderOpacity: 0.18,
+  noiseOpacity: 0.02,
+  enter: "blur-zoom-in",
+  delay: 0.1
+})
+promptInner = PromptBox("Compose a calm 60fps product launch in glass", {
+  surface: "glass",
+  chips: ["Calm", "Glass", "3D Depth"],
+  buttonLabel: "Direct",
+  submitAt: 2.3,
+  theme: "dark",
+  delay: 0.16
 })
 
-s3 = Scene(4.0, [
-  Backdrop("radial-spot", { vignette: false }),
+s3 = Scene(3.8, [
+  Backdrop("radial-spot", { vignette: true }),
   CenterStack([tiltStage], { gap: "md" })
-], { transition: "morph-blur", transitionDuration: 0.44, effects: ["film-halation"], effectRamp: "out", autoSfx: true })
+], { transition: "wipe-left", transitionDuration: 0.42, sfx: "whoosh_fast_air" })
 
-tiltStage = TiltStage3D([glassWrapper], {
+tiltStage = TiltStage3D([orbitGlass], {
   rotateX: 6,
   rotateY: -8,
   perspective: 1200,
   animateTilt: true,
-  enter: "blur-zoom-in",
+  enter: "fade-blur",
   delay: 0.08
 })
-glassWrapper = GlassCard([orbitRing], {
+orbitGlass = GlassCard([orbitRing], {
   blur: 22,
-  specularAngle: 130,
-  tint: "rgba(18, 22, 32, 0.56)",
-  borderOpacity: 0.2,
-  noiseOpacity: 0.025
+  specularAngle: 125,
+  tint: "rgba(15, 23, 42, 0.54)",
+  borderOpacity: 0.18,
+  noiseOpacity: 0.02
 })
 orbitRing = OrbitCarousel([
-  { title: "TYPE", color: "#111827", label: "01" },
-  { title: "GLASS", color: "#2563EB", label: "02" },
-  { title: "GRID", color: "#F1F5F9", label: "03" },
-  { title: "ORBIT", color: "#1E293B", label: "04" },
-  { title: "DEPTH", color: "#334155", label: "05" },
-  { title: "FLOW", color: "#0F172A", label: "06" }
-], { centerTitle: "Push", rpm: 8, focalAngle: 0, minScale: 0.28, maxScale: 1.18 })
+  { title: "DEPTH", color: "#111827", label: "01" },
+  { title: "GLASS", color: "#60A5FA", label: "02" },
+  { title: "OPTICS", color: "#1E293B", label: "03" },
+  { title: "ORBIT", color: "#0F172A", label: "04" },
+  { title: "CAMERA", color: "#1E293B", label: "05" }
+], { centerTitle: "Depth", rpm: 7, focalAngle: 0, minScale: 0.32, maxScale: 1.16 })
 
-s4 = Scene(4.1, [
-  Camera("static", 0.2, {
+s4 = Scene(3.9, [
+  Camera("static", 0.16, {
     follow: "cursor",
-    followZoom: 1.1,
+    followZoom: 1.06,
     deadZone: 0.08,
-    damping: 0.28,
+    damping: 0.3,
     spotlight: true,
-    spotlightDim: 0.3
+    spotlightDim: 0.22
   }),
   Backdrop("swiss-grid", { vignette: true }),
-  Split([cylDrum], [fxInspector], { ratio: "60-40", direction: "auto", gap: "lg" }),
+  Split([cylDrum], [opticsInspector], { ratio: "60-40", direction: "auto", gap: "lg" }),
   inspClick
-], { transition: "card-push", transitionDuration: 0.42, effects: ["vignette-pulse"], effectRamp: "in", autoSfx: true })
+], { transition: "card-push", transitionDuration: 0.42, sfx: "ui_pop_button" })
 
 cylDrum = CylinderCarousel([
-  { title: "Glass Rim", subtitle: "Subtle optics", color: "#0F172A", label: "01" },
-  { title: "Depth Blur", subtitle: "Rack focus", color: "#1E293B", label: "02" },
-  { title: "Follow Cam", subtitle: "Smooth spring", color: "#2563EB", label: "03" },
-  { title: "Spotlight", subtitle: "Focus dim", color: "#334155", label: "04" }
-], { radius: 220, tiltX: -5, rpm: 7, perspective: 1100, specularLight: true })
-fxInspector = InspectorPanel("Optics", [
+  { title: "Frosted Glass", subtitle: "Soft blur", color: "#111827", label: "01" },
+  { title: "Depth Camera", subtitle: "Smooth track", color: "#1E293B", label: "02" },
+  { title: "Low Glow", subtitle: "Calm optics", color: "#60A5FA", label: "03" },
+  { title: "3D Stage", subtitle: "Pure CSS", color: "#0F172A", label: "04" }
+], { radius: 220, tiltX: -5, rpm: 6, perspective: 1100, specularLight: true })
+opticsInspector = InspectorPanel("Optics", [
   {
-    label: "Glass Surface",
+    label: "Surface",
     controls: [
-      { type: "slider", label: "Blur", value: 12, animateTo: 24, at: 0.65, min: 0, max: 40, unit: "px" },
+      { type: "slider", label: "Frost", value: 14, animateTo: 24, at: 0.65, min: 0, max: 40, unit: "px" },
       { type: "toggle", label: "Specular", value: false, animateTo: true, at: 1.35 },
-      { type: "select", label: "Ease", value: "linear", animateTo: "spring", at: 1.9 }
+      { type: "select", label: "Motion", value: "snappy", animateTo: "calm", at: 1.9 }
     ]
   }
 ], { theme: "dark", delay: 0.1 })
-inspClick = CursorClick("fxInspector", 2.1, "Applied", { from: "bottom-right", name: "Maya", color: "#3B82F6" })
+inspClick = CursorClick("opticsInspector", 2.1, "Applied", {
+  from: "bottom-right",
+  name: "Maya",
+  color: "#60A5FA",
+  sfx: "ui_click_crisp"
+})
 
 s5 = Scene(3.8, [
-  Camera("ken-burns", 0.22),
+  Camera("ken-burns", 0.16),
   Backdrop("radial-spot", { vignette: true }),
-  CenterStack([depthBack, fanDeck], { gap: "md" })
-], { transition: "wipe-left", transitionDuration: 0.42, effects: ["lens-vignette-breathe"], effectRamp: "out", autoSfx: true })
+  CenterStack([depthBack, fanDeck], { gap: "lg" })
+], { transition: "fade", transitionDuration: 0.42, sfx: "transition_soft_slide" })
 
-depthBack = ParallaxLayer([depthCaption], -0.35, { strength: 30 })
-depthCaption = KineticText("Layered Depth & Card Fan", "subtitle", { enter: "fade-blur", delay: 0.08 })
+depthBack = ParallaxLayer([depthCaption], -0.3, { strength: 24 })
+depthCaption = KineticText("Layered Depth Planes", "title", { enter: "mask-rise", delay: 0.08 })
 fanDeck = CardFan3D([
-  { title: "Back", subtitle: "Ambient layer", color: "#0F172A", label: "01" },
-  { title: "Stage", subtitle: "Focal plane", color: "#1E293B", label: "02" },
-  { title: "Glass", subtitle: "Interactive UI", color: "#2563EB", label: "03" },
-  { title: "Front", subtitle: "Cursor focus", color: "#334155", label: "04" }
-], { spreadDeg: 14, activeIndex: 1, switchAt: [1.1, 2.2] })
+  { title: "Back", subtitle: "Ambient plane", color: "#0F172A", label: "01" },
+  { title: "Mid", subtitle: "Focal stage", color: "#1E293B", label: "02" },
+  { title: "Glass", subtitle: "UI surface", color: "#60A5FA", label: "03" },
+  { title: "Front", subtitle: "Cursor layer", color: "#111827", label: "04" }
+], { spreadDeg: 14, activeIndex: 2, switchAt: [1.2, 2.4] })
 
-s6 = Scene(3.5, [
+s6 = Scene(3.2, [
   Backdrop("radial-spot", { vignette: true }),
-  CenterStack([outroHead, outroCta], { gap: "lg" })
-], { transition: "page-flip-3d", transitionDuration: 0.44, effects: ["film-halation"], effectRamp: "in", sfx: "chime_warm" })
+  CenterStack([outroTitle, outroSub, outroBadge], { gap: "md" })
+], { transition: "iris", transitionDuration: 0.42, sfx: "notif_bell_ding" })
 
-outroHead = KineticText("14 Spatial Modules. Zero Noise.", "title", { enter: "mask-rise", delay: 0.08 })
-outroCta = CTABanner("Explore v3.4.6 Next", "Swiss typography & editorial tools", {
-  icon: "ArrowRight",
-  gradient: "linear-gradient(135deg, #2563EB 0%, #3B82F6 60%, #60A5FA 100%)",
-  shimmerSpeed: 0.9,
-  sparkleCount: 4,
-  flipInAt: 0.16
-})`,
+outroTitle = KineticText("Built for quiet depth.", "hero", { enter: "mask-rise", delay: 0.08 })
+outroSub = KineticText("Dark base. Single accent. Controlled low glow.", "subtitle", { enter: "fade-blur", delay: 0.24 })
+outroBadge = Badge("MOTION · CALM", "neutral", { enter: "spring-scale", delay: 0.36 })`,
   },
   {
     id: "v346-kinetic-editor",
@@ -1094,137 +1072,121 @@ outroCta = CTABanner("Explore v3.4.6 Next", "Swiss typography & editorial tools"
     theme: "swiss-minimal",
     defaultAspect: "16:9",
     description:
-      "Clean light Swiss Minimal editorial typography and pro video editor pack covering all 8 Batch C and 10 Batch D components with smooth transitions and clean-pill captions.",
-    source: `// Kintax v3.4.6 — Clean Swiss Editorial & Pro Editor Pack (Light studio aesthetic · Batch C + Batch D)
+      "Swiss editorial light grid with black type, one red accent, glow 0, and snappy motion. Showcases SwissGridFrame, EchoTypeStack, VariableType, MaskRevealText, StaggeredGridMask, KineticCounter, ChapterCard, SplitScreenClip, SocialProofCard, and LowerThird.",
+    source: `// Kintax v3.4.6 — Kinetic & Editor (v3.4.8 remake: Swiss light editorial, black ink, single red accent, glow 0, snappy motion)
 
 root = Video("16:9", "swiss-minimal", [s1, s2, s3, s4, s5, s6], {
   fps: 60,
   title: "v3.4.6 Kinetic & Editor",
+  motion: "snappy",
+  brand: {
+    bg: "#F6F5F1",
+    ink: "#111111",
+    accent: "#D62828",
+    fontDisplay: "Space Grotesk",
+    fontBody: "Inter",
+    radius: 6,
+    glow: 0
+  },
   bgm: "digital_lemonade",
-  bgmVolume: 0.22,
+  bgmVolume: 0.2,
   autoSfx: true,
-  autoSfxIntensity: 0.5,
-  postFx: { vignette: 0.08, grain: 0.015 }
+  autoSfxIntensity: 0.45,
+  postFx: { vignette: 0.04, grain: 0.01 }
 })
 
-s1 = Scene(3.8, [
-  Camera("push-in", 0.18),
-  Backdrop("paper-grain", { vignette: false }),
-  CenterStack([hookHead, varTitle, waveLine], { gap: "md" }),
-  wmBadge,
-  ribbon
-], { transition: "cut", effects: ["lens-vignette-breathe"], effectRamp: "in", autoSfx: true })
+s1 = Scene(3.4, [
+  Backdrop("swiss-grid", { vignette: false }),
+  CenterStack([heroKicker, heroTitle, heroSub], { gap: "md" })
+], { transition: "cut", sfx: "whoosh_crisp_short" })
 
-hookHead = HookBanner("NEW IN v3.4.6", "Clean editorial typography & pro video blocks", { badge: "EDITION 02", emphasis: "clean", enter: "fade-blur", delay: 0.05 })
-varTitle = VariableType("SWISS MOTION", {
-  weightFrom: 400,
-  weightTo: 800,
-  widthFrom: 90,
-  widthTo: 108,
-  slantFrom: -4,
-  slantTo: 0,
-  waveDelay: 0.06,
-  mode: "char",
-  enter: "split-line-rise",
+heroKicker = Badge("SWISS EDITORIAL · v3.4.6", "accent", { enter: "spring-scale", delay: 0.04 })
+heroTitle = KineticText("Type. Grid. Edit.", "hero", {
+  highlight: "Grid.",
+  highlightStyle: "accent",
+  enter: "mask-rise",
   delay: 0.1
 })
-waveLine = WaveText("QUIET PRECISION • DETERMINISTIC F(T) • STUDIO GRADE •", {
-  amplitude: 8,
-  frequency: 1.8,
-  speed: 1.1,
-  fontSize: 22,
-  color: "#475569"
-})
-wmBadge = WatermarkBadge("Kintax v3.4.6", { icon: "Sparkles", position: "top-right", opacity: 0.65 })
-ribbon = ProgressRibbon({
-  position: "bottom",
-  thickness: 4,
-  showTimestamp: true,
-  chapters: [
-    { label: "Intro", start: 0, end: 3.8 },
-    { label: "Grid", start: 3.8, end: 7.2 },
-    { label: "Score", start: 7.2, end: 10.6 },
-    { label: "Edit", start: 10.6, end: 14.2 },
-    { label: "Proof", start: 14.2, end: 17.6 },
-    { label: "Outro", start: 17.6, end: 21.0 }
-  ]
+heroSub = MaskRevealText("Kinetic typography and clean editor modules.", "line-up", {
+  color: "#111111",
+  delay: 0.24
 })
 
-s2 = Scene(3.8, [
+s2 = Scene(3.6, [
   Backdrop("swiss-grid", { vignette: false }),
-  swissFrame,
-  wmBadge,
-  ribbon
-], { transition: "swiss-grid-wipe", transitionDuration: 0.42, effects: ["vignette-pulse"], effectRamp: "in", autoSfx: true })
+  swissFrame
+], { transition: "swiss-grid-wipe", transitionDuration: 0.34, sfx: "transition_soft_slide" })
 
-swissFrame = SwissGridFrame([echoPoster, maskReveal], {
+swissFrame = SwissGridFrame([echoPoster, maskStatement], {
   columns: 2,
   rows: 1,
-  hairlineOpacity: 0.22,
+  hairlineOpacity: 0.24,
   indexLabels: true,
-  cornerMeta: ["INDEX 02", "SWISS GRID", "v3.4.6", "EDITORIAL"]
+  cornerMeta: ["INDEX 02", "SWISS GRID", "v3.4.6", "SNAPPY"]
 })
 echoPoster = EchoTypeStack("FORM", {
   copies: 4,
   offsetY: 14,
-  gradientColors: ["#0F172A", "#2563EB", "#64748B"],
-  stagger: 0.07,
+  gradientColors: ["#111111", "#D62828", "#111111"],
+  stagger: 0.06,
   outlineAlternating: true,
   enter: "card-deal",
-  delay: 0.1
+  delay: 0.08
 })
-maskReveal = MaskRevealText("Every frame lands clean.", "split-center", {
-  lineStagger: 0.12,
-  highlightWord: "clean.",
-  color: "#0F172A",
+maskStatement = MaskRevealText("Strict alignment on every frame.", "split-center", {
+  lineStagger: 0.1,
+  highlightWord: "every",
+  color: "#111111",
   enter: "mask-circle-open",
   delay: 0.14
 })
 
-s3 = Scene(3.8, [
-  Backdrop("dot-grid", { vignette: false }),
-  staggerGrid,
-  trailOrbit,
-  wmBadge,
-  ribbon
-], { transition: "morph-blur", transitionDuration: 0.42, effects: ["lens-vignette-breathe"], effectRamp: "out", autoSfx: true })
+s3 = Scene(3.4, [
+  Backdrop("solid"),
+  staggerReveal
+], { transition: "wipe-left", transitionDuration: 0.32, sfx: "whoosh_fast_air" })
 
-staggerGrid = StaggeredGridMask([odoCard], {
+staggerReveal = StaggeredGridMask([typeCounterStack], {
   cols: 4,
-  rows: 3,
+  rows: 2,
   pattern: "diagonal",
   enter: "ripple-in",
+  delay: 0.06
+})
+typeCounterStack = CenterStack([varHeadline, odoCount], { gap: "lg" })
+varHeadline = VariableType("PRECISION", {
+  weightFrom: 400,
+  weightTo: 900,
+  widthFrom: 92,
+  widthTo: 108,
+  waveDelay: 0.05,
+  mode: "char",
+  color: "#111111",
+  enter: "split-line-rise",
   delay: 0.08
 })
-odoCard = CenterStack([odoLabel, odoCounter], { gap: "sm" })
-odoLabel = Badge("DETERMINISTIC ACCURACY", "neutral", { enter: "fade-blur", delay: 0.12 })
-odoCounter = KineticCounter(100, {
+odoCount = KineticCounter(73, {
   from: 0,
-  suffix: "%",
+  suffix: " components",
   decimals: 0,
-  rollDuration: 1.4,
-  staggerDigits: 0.07,
-  color: "#0F172A"
+  rollDuration: 1.0,
+  staggerDigits: 0.06,
+  color: "#D62828"
 })
-trailOrbit = MotionTrailShape("capsule", "orbit", { color: "#2563EB", count: 3, blurLength: 6 })
 
-s4 = Scene(4.0, [
-  Backdrop("paper-grain", { patternOpacity: 0.12 }),
-  CenterStack([chapterCard, splitClips], { gap: "md" }),
-  pipCam,
-  lowerSpeaker,
-  wmBadge,
-  ribbon
-], { transition: "wipe-up", transitionDuration: 0.42, effects: ["film-halation"], effectRamp: "in", autoSfx: true })
+s4 = Scene(3.8, [
+  Backdrop("swiss-grid", { vignette: false }),
+  CenterStack([chapCard, splitClips], { gap: "md" })
+], { transition: "wipe-up", transitionDuration: 0.34, sfx: "ui_pop_button" })
 
-chapterCard = ChapterCard("04", "Editorial Video Suite", {
-  subtitle: "Split comparisons, speaker cards & clean captions",
-  durationLabel: "03:40",
+chapCard = ChapterCard("04", "Editor Suite", {
+  subtitle: "Chapters, split cuts, and clean speaker lower thirds",
+  durationLabel: "03:48",
   style: "minimal",
   enter: "split-line-rise",
   delay: 0.06
 })
-splitClips = SplitScreenClip([leftSide, rightSide], "left-right", {
+splitClips = SplitScreenClip([leftDraft, rightMaster], "left-right", {
   ratio: 0.5,
   dividerStyle: "line",
   topLabel: "DRAFT",
@@ -1232,203 +1194,208 @@ splitClips = SplitScreenClip([leftSide, rightSide], "left-right", {
   enter: "card-deal",
   delay: 0.14
 })
-leftSide = MetricCounter(30, "Draft FPS", { from: 0, suffix: " fps", delay: 0.2 })
-rightSide = MetricCounter(60, "Master FPS", { from: 0, suffix: " fps", delay: 0.28 })
-pipCam = PiPFrame("minimalist industrial audio controller hardware", {
-  shape: "squircle",
-  corner: "bottom-right",
-  borderGlow: false,
-  speakingWave: true,
-  enter: "ripple-in",
-  delay: 0.2
+leftDraft = MetricCounter(30, "Draft Preview", { from: 0, suffix: " fps", delay: 0.2 })
+rightMaster = MetricCounter(60, "Final Export", { from: 0, suffix: " fps", delay: 0.28 })
+
+s5 = Scene(3.6, [
+  Backdrop("paper-grain", { vignette: false }),
+  CenterStack([proofCard, speakerThird], { gap: "lg" })
+], { transition: "card-push", transitionDuration: 0.34, sfx: "ui_click_crisp" })
+
+proofCard = SocialProofCard("review", "Riya Verma", "Strict Swiss grids and crisp cuts without messy timelines.", {
+  handle: "@riyaverma",
+  rating: 5,
+  enter: "card-deal",
+  delay: 0.08
 })
-lowerSpeaker = LowerThird("Aarav Patel", "Motion Systems", {
-  accentColor: "#2563EB",
-  style: "glass",
+speakerThird = LowerThird("Aarav Patel", "Editorial Systems", {
+  accentColor: "#D62828",
+  style: "editorial",
   align: "left",
   enter: "fade-blur",
   delay: 0.18
 })
 
-s5 = Scene(3.8, [
-  Backdrop("paper-grain", { patternOpacity: 0.08 }),
-  CenterStack([socialRow, loaderGrid], { gap: "md" }),
-  wordCaps,
-  wmBadge,
-  ribbon
-], { transition: "card-push", transitionDuration: 0.42, effects: ["lens-vignette-breathe"], effectRamp: "in", autoSfx: true })
-
-socialRow = Split([socialX], [socialPH], { ratio: "50-50", direction: "auto", gap: "md" })
-socialX = SocialProofCard("x", "Riya Verma", "Zero messy timelines. Clean Swiss grids and smooth motion on every aspect ratio.", {
-  handle: "@riyaverma",
-  metric: "14.2K views",
-  rating: 5,
-  enter: "card-deal",
-  delay: 0.1
-})
-socialPH = SocialProofCard("producthunt", "Kintax v3.4.6", "Editorial typography and modern frosted cards rendered at 60fps.", {
-  handle: "#1 Product of the Day",
-  metric: "942 upvotes",
-  rating: 5,
-  enter: "card-deal",
-  delay: 0.2
-})
-loaderGrid = BentoGrid([ld1, ld2, ld3, ld4, ld5, ld6], 6, { gap: "sm", stagger: 0.06, surface: "glass" })
-ld1 = MicroLoader("ring-arc", { size: 38, color: "#0F172A", speed: 1.0 })
-ld2 = MicroLoader("dots-orbit", { size: 38, color: "#2563EB", speed: 1.0 })
-ld3 = MicroLoader("radar-ping", { size: 38, color: "#475569", speed: 0.9 })
-ld4 = MicroLoader("signal-bars", { size: 38, color: "#0F172A", speed: 1.1 })
-ld5 = MicroLoader("check-draw", { size: 38, color: "#2563EB", speed: 0.9 })
-ld6 = MicroLoader("spark-spin", { size: 38, color: "#64748B", speed: 1.0 })
-wordCaps = WordHighlightCaptions([
-  { text: "Clean", start: 0.2, end: 0.7 },
-  { text: "editorial", start: 0.7, end: 1.25 },
-  { text: "captions", start: 1.25, end: 1.85, emphasis: true },
-  { text: "that", start: 1.85, end: 2.2 },
-  { text: "breathe.", start: 2.2, end: 2.9, emphasis: true }
-], "clean-pill", { maxWordsPerLine: 5, position: "bottom" })
-
 s6 = Scene(3.4, [
   Backdrop("swiss-grid", { vignette: false }),
-  CenterStack([endMask, endOdo], { gap: "md" }),
-  wmBadge,
-  ribbon
-], { transition: "wipe-left", transitionDuration: 0.42, effects: ["lens-vignette-breathe"], effectRamp: "out", sfx: "chime_warm" })
+  CenterStack([outroMask, outroTag], { gap: "md" }),
+  wordCaps
+], { transition: "fade", transitionDuration: 0.34, sfx: "notif_bell_ding" })
 
-endMask = MaskRevealText("18 Editorial Blocks Ready", "box-wipe", {
-  highlightWord: "Ready",
-  color: "#0F172A",
+outroMask = MaskRevealText("Zero glow. Pure structure.", "box-wipe", {
+  highlightWord: "Pure",
+  color: "#111111",
   enter: "mask-circle-open",
   delay: 0.08
 })
-endOdo = KineticCounter(73, {
-  from: 41,
-  prefix: "Library: ",
-  suffix: " blocks",
-  rollDuration: 1.2,
-  color: "#2563EB"
-})`,
+outroTag = Badge("MOTION · SNAPPY", "accent", { enter: "spring-scale", delay: 0.22 })
+wordCaps = WordHighlightCaptions([
+  { text: "Clean", start: 0.2, end: 0.7 },
+  { text: "editorial", start: 0.7, end: 1.25 },
+  { text: "cuts.", start: 1.25, end: 2.0, emphasis: true }
+], "clean-pill", { maxWordsPerLine: 4, position: "bottom" })`,
   },
   {
-    id: "v347-director-cut",
-    name: "v3.4.7 Director Cut",
-    theme: "linear-obsidian",
+    id: "v348-director-cut",
+    name: "v3.4.8 Director Cut",
+    theme: "editorial-light",
     defaultAspect: "16:9",
     description:
-      "Flagship 37-second v3.4.7 Director Cut styled in calm Linear Obsidian frosted glass, unifying Camera v2 follow/spotlight, shared-morph, Swiss grids, clean-pill captions, and autoSfx.",
-    source: `// Kintax v3.4.7 — Flagship Director's Cut (Clean Linear Obsidian glass aesthetic · 5 scenes · 37s)
+      "Showcases v3.4.8 brand tokens with zero glow: the exact same scene recolored across Light Editorial, Warm Luxury, and Clean Dark SaaS, followed by calm/snappy/bouncy motion presets and the optional --motion-blur render command.",
+    source: `// Kintax v3.4.8 — Director Cut (Same content in 3 distinct brands + calm/snappy/bouncy comparison)
 
-spark = SparkleMorph("bottom-left", "center", { morphAt: 1.0, morphTarget: "pill", morphLabel: "Director Ready", color: "#FFFFFF", trailColor: "#3B82F6" })
-beam = HorizonBeam("horizontal", { colors: ["#3B82F6", "#93C5FD", "#60A5FA"], sweepSpeed: 0.85, bloom: 0.4 })
-heroBadge = Badge("KINTAX v3.4.7 · DIRECTOR CUT", "neutral", { enter: "blur-zoom-in", delay: 0.05 })
-promptHero = AIGlowPrompt("Direct a calm, modern 60fps launch reel", { typingStart: 0.18, cps: 24, glowColor: "#3B82F6", pills: ["Auto SFX", "Glass", "f(t)"] })
-neonTitle = KineticText("Pure Motion. Zero Noise.", "title", { enter: "mask-rise" })
-neonWrap = NeonBorderBox([neonTitle], { colors: ["#60A5FA", "#3B82F6", "#93C5FD", "#475569"], speed: 0.6, glowIntensity: 0.45, traceDuration: 0.65, radius: 22, morphId: "hero-card" })
-
-s1 = Scene(7.5, [
-  Camera("push-in", 0.24),
-  Backdrop("radial-spot", { vignette: true }),
-  spark,
-  CenterStack([heroBadge, neonWrap, promptHero, beam], { gap: "md" })
-], { effects: ["lens-vignette-breathe"], effectRamp: "in", autoSfx: true })
-
-checks = ChecklistCard([
-  { label: "Pure f(t) determinism", checkAt: 0.5 },
-  { label: "73 clean studio components", checkAt: 1.2 },
-  { label: "Subtle auto-foley SFX", checkAt: 1.9 }
-], { title: "Release Gate", theme: "dark" })
-actionBar = ContextActionBar([
-  { id: "edit", icon: "Pencil", label: "Edit", accent: "#60A5FA" },
-  { id: "preview", icon: "Play", label: "Preview", accent: "#3B82F6" },
-  { id: "ship", icon: "CheckSquare", label: "Complete", accent: "#3B82F6" }
-], { hoverId: "ship", hoverAt: 1.4, clickAt: 2.2 })
-cta = CTABanner("Kintax Pro Studio", "Deterministic 60fps glass motion", {
-  icon: "Sparkles",
-  gradient: "linear-gradient(135deg, #2563EB 0%, #3B82F6 55%, #60A5FA 100%)",
-  shimmerSpeed: 0.85,
-  sparkleCount: 4,
-  morphId: "hero-card"
+root = Video("16:9", "editorial-light", [s1, s2, s3, s4, s5, s6], {
+  fps: 60,
+  title: "v3.4.8 Director Cut",
+  motion: "calm",
+  brand: {
+    bg: "#F7F4EE",
+    ink: "#1A1614",
+    accent: "#C2410C",
+    fontDisplay: "Instrument Serif",
+    fontBody: "Inter",
+    radius: 14,
+    glow: 0
+  },
+  bgm: "3_am_west_end",
+  bgmVolume: 0.2,
+  autoSfx: true,
+  autoSfxIntensity: 0.45,
+  postFx: { vignette: 0.08, grain: 0.01 }
 })
 
-s2 = Scene(7.5, [
+s1 = Scene(3.4, [
+  Backdrop("paper-grain", { vignette: false }),
+  CenterStack([introBadge, introHero, introSub], { gap: "md" })
+], { transition: "cut", sfx: "whoosh_crisp_short" })
+
+introBadge = Badge("KINTAX v3.4.8 · DIRECTOR CUT", "accent", { enter: "fade-blur", delay: 0.05 })
+introHero = KineticText("One script. Any brand.", "hero", { enter: "mask-rise", delay: 0.12 })
+introSub = KineticText("Theme tokens and motion presets across every component.", "subtitle", { enter: "fade-blur", delay: 0.26 })
+
+s2 = Scene(3.5, [
+  Backdrop("swiss-grid", { vignette: false }),
+  CenterStack([b1Tag, b1Title, b1Metric], { gap: "md" })
+], {
+  transition: "fade",
+  transitionDuration: 0.38,
+  brand: {
+    bg: "#F7F4EE",
+    ink: "#1A1614",
+    accent: "#C2410C",
+    fontDisplay: "Instrument Serif",
+    radius: 12,
+    glow: 0
+  },
+  sfx: "transition_soft_slide"
+})
+
+b1Tag = Badge("BRAND 01 · LIGHT EDITORIAL", "accent", { enter: "fade-blur", delay: 0.06 })
+b1Title = KineticText("Ship with clarity.", "hero", { enter: "mask-rise", delay: 0.12 })
+b1Metric = MetricCounter(100, "Theme Token Coverage", { from: 0, suffix: "%", delay: 0.22 })
+
+s3 = Scene(3.5, [
+  Backdrop("radial-spot", { vignette: true }),
+  CenterStack([b2Tag, b2Title, b2Metric], { gap: "md" })
+], {
+  transition: "wipe-left",
+  transitionDuration: 0.38,
+  brand: {
+    bg: "#14110F",
+    ink: "#F5EFE6",
+    accent: "#D4A34A",
+    fontDisplay: "Playfair Display",
+    radius: 8,
+    glow: 0
+  },
+  sfx: "whoosh_fast_air"
+})
+
+b2Tag = Badge("BRAND 02 · WARM LUXURY", "accent", { enter: "fade-blur", delay: 0.06 })
+b2Title = KineticText("Ship with clarity.", "hero", { enter: "mask-rise", delay: 0.12 })
+b2Metric = MetricCounter(100, "Theme Token Coverage", { from: 0, suffix: "%", delay: 0.22 })
+
+s4 = Scene(3.5, [
   Backdrop("dot-grid", { vignette: true }),
-  Split(
-    [checks],
-    [CenterStack([actionBar, cta], { gap: "md" })],
-    { ratio: "50-50", direction: "auto", gap: "lg" }
-  )
-], { transition: "shared-morph", transitionDuration: 0.44, effects: ["liquid-glass"], autoSfx: true })
+  CenterStack([b3Tag, b3Title, b3Metric], { gap: "md" })
+], {
+  transition: "morph-blur",
+  transitionDuration: 0.36,
+  brand: {
+    bg: "#0B1220",
+    ink: "#F1F5F9",
+    accent: "#38BDF8",
+    fontDisplay: "Space Grotesk",
+    radius: 16,
+    glow: 0
+  },
+  sfx: "ui_pop_button"
+})
 
-cyl = CylinderCarousel([
-  { title: "Camera v2", subtitle: "Follow & focus", color: "#111827", label: "01" },
-  { title: "Shared Morph", subtitle: "Continuous UI", color: "#2563EB", label: "02" },
-  { title: "Glass Optics", subtitle: "Subtle depth", color: "#1E293B", label: "03" },
-  { title: "Auto Foley", subtitle: "Synced cues", color: "#334155", label: "04" }
-], { radius: 225, tiltX: -5, rpm: 7, perspective: 1100, specularLight: true })
-insp = InspectorPanel("Scene FX", [
-  { label: "Optics", controls: [
-    { type: "slider", label: "Frost", value: 14, animateTo: 24, at: 0.65, min: 0, max: 40, unit: "px" },
-    { type: "toggle", label: "Glass Rim", value: false, animateTo: true, at: 1.4 }
-  ] }
-], { theme: "dark" })
-cur = CursorClick("insp", 2.2, "Applied", { from: "bottom-right", name: "Arjun", color: "#3B82F6" })
+b3Tag = Badge("BRAND 03 · CLEAN DARK SAAS", "accent", { enter: "spring-scale", delay: 0.06 })
+b3Title = KineticText("Ship with clarity.", "hero", { enter: "mask-rise", delay: 0.12 })
+b3Metric = MetricCounter(100, "Theme Token Coverage", { from: 0, suffix: "%", delay: 0.22 })
 
-s3 = Scene(8.0, [
-  Camera("static", 0.2, { follow: "cursor", followZoom: 1.1, deadZone: 0.08, damping: 0.28, spotlight: true, spotlightDim: 0.3 }),
+s5 = Scene(4.0, [
+  Backdrop("swiss-grid", { vignette: false }),
+  CenterStack([motionHeading, motionGrid], { gap: "lg" })
+], {
+  transition: "split-curtain",
+  transitionDuration: 0.36,
+  brand: {
+    bg: "#F7F4EE",
+    ink: "#1A1614",
+    accent: "#C2410C",
+    fontDisplay: "Instrument Serif",
+    radius: 14,
+    glow: 0
+  },
+  sfx: "ui_click_crisp"
+})
+
+motionHeading = KineticText("Three Motion Presets", "title", { enter: "mask-rise", delay: 0.06 })
+motionGrid = BentoGrid([mCalm, mSnappy, mBouncy], 3, { gap: "md", stagger: 0.12, surface: "glass" })
+mCalm = CenterStack([calmBadge, calmLabel, calmScale], { gap: "sm" })
+calmBadge = Badge("CALM", "neutral", { enter: "fade-blur" })
+calmLabel = KineticText("Editorial damped", "subtitle", { enter: "fade-blur" })
+calmScale = MetricCounter(1.25, "Duration Scale", { from: 1, decimals: 2, suffix: "x" })
+
+mSnappy = CenterStack([snappyBadge, snappyLabel, snappyScale], { gap: "sm" })
+snappyBadge = Badge("SNAPPY", "accent", { enter: "mask-rise" })
+snappyLabel = KineticText("Crisp & tight", "subtitle", { enter: "mask-rise" })
+snappyScale = MetricCounter(0.85, "Duration Scale", { from: 1, decimals: 2, suffix: "x" })
+
+mBouncy = CenterStack([bouncyBadge, bouncyLabel, bouncyScale], { gap: "sm" })
+bouncyBadge = Badge("BOUNCY", "neutral", { enter: "elastic-pop" })
+bouncyLabel = KineticText("Playful spring", "subtitle", { enter: "elastic-pop" })
+bouncyScale = MetricCounter(1.0, "Duration Scale", { from: 0.5, decimals: 2, suffix: "x" })
+
+s6 = Scene(3.4, [
   Backdrop("radial-spot", { vignette: true }),
-  Split([cyl], [insp], { ratio: "60-40", direction: "auto", gap: "lg" }),
-  cur
-], { transition: "swiss-grid-wipe", transitionDuration: 0.44, effects: ["lens-vignette-breathe"] })
+  CenterStack([outroHead, outroCmd], { gap: "lg" })
+], {
+  transition: "iris",
+  transitionDuration: 0.38,
+  brand: {
+    bg: "#0B1220",
+    ink: "#F1F5F9",
+    accent: "#38BDF8",
+    fontDisplay: "Space Grotesk",
+    radius: 16,
+    glow: 0
+  },
+  sfx: "notif_bell_ding"
+})
 
-orbit = OrbitCarousel([
-  { title: "TYPE", color: "#111827", label: "01" },
-  { title: "FLOW", color: "#2563EB", label: "02" },
-  { title: "GRID", color: "#F1F5F9", label: "03" },
-  { title: "SYNC", color: "#1E293B", label: "04" },
-  { title: "CUT", color: "#334155", label: "05" }
-], { centerTitle: "Push", rpm: 8, focalAngle: 0, minScale: 0.28, maxScale: 1.18 })
-vtype = VariableType("PRECISION", { mode: "char", weightFrom: 400, weightTo: 800, widthFrom: 90, widthTo: 110 })
-trail = MotionTrailShape("pill", "orbit", { color: "#3B82F6", count: 3, blurLength: 6 })
-swiss = SwissGridFrame([vtype, trail], { columns: 2, hairlineOpacity: 0.2, indexLabels: true, cornerMeta: ["INDEX 04", "SWISS", "v3.4.7", "KINTAX"] })
-
-s4 = Scene(8.0, [
-  Backdrop("swiss-grid", { vignette: true }),
-  Split([orbit], [swiss], { ratio: "60-40", direction: "auto", gap: "lg" })
-], { transition: "morph-blur", transitionDuration: 0.44, effects: ["film-halation"] })
-
-loaderA = MicroLoader("ring-arc", { size: 42, color: "#E2E8F0", speed: 1.0 })
-loaderB = MicroLoader("radar-ping", { size: 42, color: "#3B82F6", speed: 0.9 })
-loaderC = MicroLoader("check-draw", { size: 42, color: "#60A5FA", speed: 0.9 })
-loaderBar = BentoGrid([loaderA, loaderB, loaderC], 3, { gap: "md", stagger: 0.08, surface: "glass" })
-lower = LowerThird("Kintax Engine", "v3.4.7 Director Cut", { style: "glass", accentColor: "#3B82F6" })
-captions = WordHighlightCaptions([
-  { text: "Every", start: 0.2, end: 0.7 },
-  { text: "single", start: 0.7, end: 1.2 },
-  { text: "frame", start: 1.2, end: 1.8, emphasis: true },
-  { text: "locked.", start: 1.8, end: 2.6, emphasis: true }
-], "clean-pill", { maxWordsPerLine: 4, position: "bottom" })
-ribbon = ProgressRibbon({ position: "bottom", thickness: 4, showTimestamp: true, chapters: [
-  { label: "Intro", start: 0, end: 7.5 },
-  { label: "UI", start: 7.5, end: 14.6 },
-  { label: "3D", start: 14.6, end: 22.2 },
-  { label: "Orbit", start: 22.2, end: 29.8 },
-  { label: "Finale", start: 29.8, end: 37.0 }
-] })
-
-s5 = Scene(7.6, [
-  Backdrop("radial-spot", { vignette: true }),
-  CenterStack([loaderBar, lower], { gap: "lg" }),
-  captions,
-  ribbon
-], { transition: "card-push", transitionDuration: 0.44, effects: ["lens-vignette-breathe"] })
-
-root = Video("16:9", "linear-obsidian", [s1, s2, s3, s4, s5], {
-  fps: 60,
-  title: "Kintax v3.4.7 Director Cut",
-  bgm: "3_am_west_end",
-  bgmVolume: 0.24,
-  autoSfx: true,
-  autoSfxIntensity: 0.55
+outroHead = KineticText("Built for every brand.", "hero", { enter: "mask-rise", delay: 0.08 })
+outroCmd = CommandPill("kintax render v348-director-cut.oui --motion-blur -o out.mp4", {
+  layout: "auto",
+  surface: "glass",
+  copyLabel: "Copy",
+  copiedLabel: "Copied!",
+  prefix: "$",
+  theme: "dark",
+  delay: 0.2
 })`,
   },
 ];

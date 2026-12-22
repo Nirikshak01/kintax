@@ -5,18 +5,19 @@ import { clamp, enterStyleToCss, getEnterStyle, lerp } from "../core/physics";
 import { resolveAssetSrc, useSceneTime } from "./context";
 
 const DEFAULT_ORBIT_PALETTE = [
-  "#E11D48",
-  "#111827",
-  "#2563EB",
-  "#D9F99D",
-  "#0F172A",
-  "#F97316",
-  "#64748B",
-  "#14B8A6",
-  "#9333EA",
-  "#F43F5E",
-  "#1E293B",
-  "#FACC15",
+  "var(--kx-accent)",
+  "var(--kx-bg-elevated)",
+  "var(--kx-secondary)",
+  "var(--kx-ink)",
+  "var(--kx-surface)",
+];
+
+const DEFAULT_ORBIT_INK = [
+  "var(--kx-accent-ink)",
+  "var(--kx-ink)",
+  "var(--kx-accent-ink)",
+  "var(--kx-bg)",
+  "var(--kx-ink)",
 ];
 
 export interface OrbitItemState {
@@ -120,14 +121,10 @@ export const OrbitCarouselView: React.FC<{ node: OrbitCarouselNode }> = ({
           maxScale,
           36
         );
-        const bgColor = item.color ?? DEFAULT_ORBIT_PALETTE[idx % DEFAULT_ORBIT_PALETTE.length];
+        const slot = idx % DEFAULT_ORBIT_PALETTE.length;
+        const bgColor = item.color ?? DEFAULT_ORBIT_PALETTE[slot];
+        const fgColor = item.color ? "var(--kx-accent-ink)" : DEFAULT_ORBIT_INK[slot];
         const resolvedImg = resolveAssetSrc(assets, { src: item.src ?? item.image });
-        const isLightBg =
-          bgColor.toUpperCase() === "#D9F99D" ||
-          bgColor.toUpperCase() === "#FACC15" ||
-          bgColor.toUpperCase() === "#FFFFFF" ||
-          bgColor.toUpperCase() === "#F8FAFC" ||
-          bgColor.toUpperCase() === "#E2E8F0";
 
         const cardStyle: CSSProperties = {
           position: "absolute",
@@ -137,10 +134,11 @@ export const OrbitCarouselView: React.FC<{ node: OrbitCarouselNode }> = ({
           height: "clamp(58px, 16cqmin, 180px)",
           marginLeft: "calc(clamp(58px, 16cqmin, 180px) / -2)",
           marginTop: "calc(clamp(58px, 16cqmin, 180px) / -2)",
-          borderRadius: "clamp(8px, 1.4cqmin, 16px)",
+          borderRadius: "var(--kx-radius-card)",
           overflow: "hidden",
           backgroundColor: bgColor,
-          color: isLightBg ? "#0F172A" : "#FFFFFF",
+          color: fgColor,
+          border: "1px solid var(--kx-surface-border)",
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
@@ -148,8 +146,8 @@ export const OrbitCarouselView: React.FC<{ node: OrbitCarouselNode }> = ({
           padding: "clamp(6px, 1cqmin, 14px)",
           boxShadow:
             state.proximity > 0.65
-              ? "0 20px 44px rgba(0, 0, 0, 0.28), 0 4px 12px rgba(0, 0, 0, 0.14)"
-              : "0 6px 16px rgba(0, 0, 0, 0.12)",
+              ? "var(--kx-shadow-elevated)"
+              : "var(--kx-shadow-card)",
           transform: `scale(${state.scale})`,
           transformOrigin: "center center",
           opacity: state.opacity,
@@ -216,8 +214,8 @@ export const OrbitCarouselView: React.FC<{ node: OrbitCarouselNode }> = ({
                   bottom: "6%",
                   padding: "2px 6px",
                   borderRadius: "6px",
-                  backgroundColor: "rgba(9, 10, 15, 0.72)",
-                  color: "#FFFFFF",
+                  backgroundColor: "color-mix(in srgb, var(--kx-bg) 78%, transparent)",
+                  color: "var(--kx-ink)",
                   fontFamily: themeTokens.fonts.mono,
                   fontSize: "clamp(8px, 1cqmin, 11px)",
                   fontWeight: 600,
@@ -252,9 +250,7 @@ export const OrbitCarouselView: React.FC<{ node: OrbitCarouselNode }> = ({
               fontWeight: 600,
               letterSpacing: "-0.035em",
               color: themeTokens.colors.ink,
-              textShadow: themeTokens.isDark
-                ? "0 4px 24px rgba(0,0,0,0.65)"
-                : "0 2px 18px rgba(255,255,255,0.85)",
+              textShadow: "0 2px 18px color-mix(in srgb, var(--kx-bg) 78%, transparent)",
             }}
           >
             {node.centerTitle}

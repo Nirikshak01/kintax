@@ -65,10 +65,11 @@ export function computeSparkleMorphState(
 }
 
 export const SparkleMorphView: React.FC<{ node: SparkleMorphNode }> = ({ node }) => {
-  const { localT, parentDelay } = useSceneTime();
+  const { localT, parentDelay, themeTokens } = useSceneTime();
+  const glowScale = themeTokens.glow ?? 1;
   const state = computeSparkleMorphState(node, localT, parentDelay);
-  const primary = node.color ?? "#FFFFFF";
-  const trailColor = node.trailColor ?? "#3B82F6";
+  const primary = node.color ?? "var(--kx-ink)";
+  const trailColor = node.trailColor ?? "var(--kx-accent)";
 
   if (localT < parentDelay + node.delay) return null;
 
@@ -97,10 +98,10 @@ export const SparkleMorphView: React.FC<{ node: SparkleMorphNode }> = ({ node })
             width: `${(1.5 * dot.scale).toFixed(2)}cqmin`,
             height: `${(1.5 * dot.scale).toFixed(2)}cqmin`,
             transform: "translate(-50%, -50%)",
-            borderRadius: "999px",
-            background: `radial-gradient(circle, #FFFFFF 0%, ${trailColor} 60%, transparent 100%)`,
-            opacity: Number((dot.opacity * 0.72).toFixed(3)),
-            filter: "blur(1.5px)",
+            borderRadius: "var(--kx-radius-pill)",
+            background: `radial-gradient(circle, ${primary} 0%, ${trailColor} 60%, transparent 100%)`,
+            opacity: Number((dot.opacity * (glowScale > 0 ? 0.72 : 0.45)).toFixed(3)),
+            filter: glowScale > 0 ? "blur(1.5px)" : "none",
           }}
         />
       ))}
@@ -126,7 +127,10 @@ export const SparkleMorphView: React.FC<{ node: SparkleMorphNode }> = ({ node })
               height: "5.4cqmin",
               transform: `rotate(${state.rotDeg}deg) scale(${state.starScale})`,
               opacity: Number((1 - state.morphProgress * 0.95).toFixed(3)),
-              filter: `drop-shadow(0 4px 10px ${trailColor}55)`,
+              filter:
+                glowScale > 0
+                  ? `drop-shadow(0 4px 10px color-mix(in srgb, ${trailColor} ${Math.round(35 * glowScale)}%, transparent))`
+                  : "none",
               overflow: "visible",
             }}
           >
@@ -148,17 +152,17 @@ export const SparkleMorphView: React.FC<{ node: SparkleMorphNode }> = ({ node })
                   : "clamp(6px, 1cqmin, 12px) clamp(14px, 2.2cqmin, 26px)",
               width: node.morphTarget === "cursor" ? "clamp(3px, 0.45cqmin, 5px)" : "auto",
               height: node.morphTarget === "cursor" ? "clamp(26px, 4.4cqmin, 54px)" : "auto",
-              borderRadius: "999px",
+              borderRadius: "var(--kx-radius-pill)",
               background:
                 node.morphTarget === "cursor"
                   ? trailColor
-                  : `linear-gradient(135deg, ${trailColor} 0%, #2563EB 100%)`,
-              color: "#FFFFFF",
-              border: node.morphTarget === "cursor" ? "none" : "1px solid rgba(255,255,255,0.28)",
-              fontFamily: "var(--kx-font-sans)",
+                  : `linear-gradient(135deg, ${trailColor} 0%, var(--kx-secondary) 100%)`,
+              color: "var(--kx-accent-ink)",
+              border: node.morphTarget === "cursor" ? "none" : "1px solid var(--kx-surface-border)",
+              fontFamily: "var(--kx-font-body)",
               fontWeight: 600,
               fontSize: "max(12px, 1.85cqmin)",
-              boxShadow: `0 10px 26px ${trailColor}40, inset 0 1px 0 rgba(255,255,255,0.32)`,
+              boxShadow: "var(--kx-shadow-card)",
               opacity: state.morphProgress,
               transform: `scale(${lerp(0.55, 1, state.morphProgress).toFixed(3)})`,
             }}

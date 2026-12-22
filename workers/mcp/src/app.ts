@@ -4,6 +4,7 @@ import {
   VALID_ENTER_ANIMS,
   VALID_EXIT_ANIMS,
   VALID_IDLE_ANIMS,
+  VALID_MOTION_PRESETS,
   VALID_SCENE_EFFECTS,
   VALID_SURFACE_STYLES,
   VALID_THEMES,
@@ -29,7 +30,7 @@ export interface JsonRpcResponse {
 }
 
 export const SERVER_NAME = "kintax-remote-mcp";
-export const SERVER_VERSION = "3.4.7";
+export const SERVER_VERSION = "3.4.8";
 const MCP_PROTOCOL_VERSION = "2025-03-26";
 const WEBSITE_URL = "https://kintax.pages.dev";
 const WORKER_ICON_URL = "https://kintax-mcp.kintax-mcp.workers.dev/icon.svg";
@@ -462,7 +463,7 @@ export const MCP_TOOLS = [
   {
     name: "kintax_home",
     description:
-      "Return the Kintax v3.4.7 onboarding home card with 4 quick-start templates and local-only Monid API key guidance (never sent/stored on Cloudflare).",
+      "Return the Kintax v3.4.8 onboarding home card with 4 quick-start templates and local-only Monid API key guidance (never sent/stored on Cloudflare).",
     annotations: READ_ONLY_TOOL_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -473,7 +474,7 @@ export const MCP_TOOLS = [
   {
     name: "kintax_schema",
     description:
-      "Return the live Kintax v3.4.7 OpenUI Lang schema catalog (73 components, 23 effects, 32 transitions, 28 enter anims, 19 backdrops, Camera v2, morphId, VideoClip v2, autoSfx), 5-key PART_MAP sub-targets, transition mood matrix, and 7 Golden Recipes.",
+      "Return the live Kintax v3.4.8 OpenUI Lang schema catalog (73 components, 14 themes, 23 effects, 32 transitions, 28 enter anims, 19 backdrops, 3 motion presets, brand tokens, Camera v2, morphId, VideoClip v2, autoSfx), 5-key PART_MAP sub-targets, transition mood matrix, and 7 Golden Recipes.",
     annotations: READ_ONLY_TOOL_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -567,6 +568,18 @@ export function executeToolCall(
         sceneEffects: VALID_SCENE_EFFECTS,
         sceneEffectCount: VALID_SCENE_EFFECTS.length,
         effectRamps: VALID_EFFECT_RAMPS,
+        motionPresets: VALID_MOTION_PRESETS,
+        brandTokens: [
+          "bg",
+          "ink",
+          "accent",
+          "secondary",
+          "fontDisplay",
+          "fontBody",
+          "fontMono",
+          "radius",
+          "glow",
+        ],
         proFeatures: {
           cameraV2: ["keyframes", "follow", "deadZone", "damping", "spotlight", "spotlightDim"],
           sharedMorph: ["morphId", "shared-morph"],

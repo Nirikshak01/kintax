@@ -29,9 +29,8 @@ export const WatermarkBadgeView: React.FC<{ node: WatermarkBadgeNode }> = ({
         gap: "6px",
         padding: "5px 10px",
         borderRadius: "999px",
-        backgroundColor: themeTokens.isDark
-          ? "rgba(9, 10, 15, 0.5)"
-          : "rgba(255, 255, 255, 0.55)",
+        backgroundColor: "color-mix(in srgb, var(--kx-surface) 65%, transparent)",
+        border: "1px solid var(--kx-surface-border)",
         backdropFilter: "blur(8px)",
         WebkitBackdropFilter: "blur(8px)",
         opacity: clamp(node.opacity ?? 0.72, 0.1, 1),

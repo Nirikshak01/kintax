@@ -716,17 +716,11 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
             <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
               {presetThumbnails.map(({ preset, timeline }) => {
                 const badgeText =
-                  preset.id === "v347-director-cut"
-                    ? "NEW IN v3.4.7"
+                  preset.id === "v348-director-cut"
+                    ? "NEW IN v3.4.8"
                     : preset.id === "v346-kinetic-editor"
                       ? "NEW IN v3.4.6"
-                      : preset.id === "v344-neon-spatial"
-                        ? "NEW IN v3.4.4"
-                        : preset.id === "v342-director-cut"
-                          ? "NEW IN v3.4.2"
-                          : preset.id === "v34-motion-reel"
-                            ? "NEW IN v3.4"
-                            : null;
+                      : null;
                 return (
                   <button
                     key={preset.id}

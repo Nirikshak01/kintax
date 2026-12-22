@@ -64,9 +64,7 @@ export const ProgressRibbonView: React.FC<{ node: ProgressRibbonNode }> = ({
           position: "relative",
           width: "100%",
           height: `${height}px`,
-          backgroundColor: themeTokens.isDark
-            ? "rgba(255,255,255,0.14)"
-            : "rgba(15,23,42,0.14)",
+          backgroundColor: "color-mix(in srgb, var(--kx-ink) 14%, transparent)",
         }}
       >
         <div
@@ -74,7 +72,10 @@ export const ProgressRibbonView: React.FC<{ node: ProgressRibbonNode }> = ({
             width: `${pct.toFixed(2)}%`,
             height: "100%",
             backgroundColor: themeTokens.colors.accent,
-            boxShadow: `0 0 12px ${themeTokens.colors.accent}99`,
+            boxShadow:
+              (themeTokens.glow ?? 1) > 0
+                ? `0 0 ${Math.round(12 * (themeTokens.glow ?? 1))}px color-mix(in srgb, var(--kx-accent) ${Math.round(60 * (themeTokens.glow ?? 1))}%, transparent)`
+                : "none",
           }}
         />
         {node.chapters?.map((ch, idx) => {

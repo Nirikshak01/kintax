@@ -8,7 +8,7 @@ export const ContextActionBarView: React.FC<{ node: ContextActionBarNode }> = ({
   node,
 }) => {
   const { localT, parentDelay, themeTokens, inGrid } = useSceneTime();
-  const isDark = themeTokens.isDark;
+  const glowScale = themeTokens.glow ?? 1;
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
     getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration)
@@ -26,16 +26,12 @@ export const ContextActionBarView: React.FC<{ node: ContextActionBarNode }> = ({
         justifyContent: "center",
         gap: "clamp(8px, 1.4cqmin, 16px)",
         padding: "clamp(8px, 1.2cqmin, 14px)",
-        borderRadius: "clamp(16px, 2.4cqmin, 28px)",
-        backgroundColor: isDark ? "rgba(20, 22, 28, 0.88)" : "rgba(255, 255, 255, 0.88)",
-        border: isDark
-          ? "1px solid rgba(255, 255, 255, 0.12)"
-          : "1px solid rgba(15, 23, 42, 0.08)",
-        boxShadow: isDark
-          ? "0 20px 48px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255,255,255,0.12)"
-          : "0 18px 42px rgba(15, 23, 42, 0.09), inset 0 1px 0 rgba(255,255,255,0.95)",
-        backdropFilter: "blur(20px) saturate(150%)",
-        WebkitBackdropFilter: "blur(20px) saturate(150%)",
+        borderRadius: "var(--kx-radius-card)",
+        backgroundColor: "var(--kx-surface)",
+        border: "1px solid var(--kx-surface-border)",
+        boxShadow: "var(--kx-shadow-elevated)",
+        backdropFilter: "blur(20px) saturate(140%)",
+        WebkitBackdropFilter: "blur(20px) saturate(140%)",
         margin: "0 auto",
         ...enterCss,
       }}
@@ -50,7 +46,7 @@ export const ContextActionBarView: React.FC<{ node: ContextActionBarNode }> = ({
           : isHovered
             ? 1.03
             : 1;
-        const accent = action.accent ?? "#2563EB";
+        const accent = action.accent ?? "var(--kx-accent)";
         const IconComp = resolveIconComponent(action.icon);
 
         return (
@@ -66,23 +62,18 @@ export const ContextActionBarView: React.FC<{ node: ContextActionBarNode }> = ({
               gap: "clamp(4px, 0.65cqmin, 8px)",
               minWidth: "clamp(64px, 11cqmin, 128px)",
               padding: "clamp(10px, 1.5cqmin, 18px) clamp(12px, 1.9cqmin, 22px)",
-              borderRadius: "clamp(12px, 1.8cqmin, 20px)",
+              borderRadius: "calc(var(--kx-radius-card) * 0.72)",
               backgroundColor: isHovered
-                ? `${accent}${isDark ? "20" : "14"}`
-                : isDark
-                  ? "rgba(255, 255, 255, 0.05)"
-                  : "rgba(15, 23, 42, 0.035)",
+                ? `color-mix(in srgb, ${accent} 14%, transparent)`
+                : "color-mix(in srgb, var(--kx-ink) 5%, transparent)",
               border: isHovered
-                ? `1px solid ${accent}66`
-                : isDark
-                  ? "1px solid rgba(255, 255, 255, 0.08)"
-                  : "1px solid rgba(15, 23, 42, 0.06)",
-              boxShadow: isHovered
-                ? `0 8px 22px ${accent}24, inset 0 1px 0 rgba(255,255,255,${isDark ? "0.18" : "0.85"})`
-                : "none",
-              color: isHovered
-                ? isDark ? "#FFFFFF" : "#0F172A"
-                : isDark ? "#CBD5E1" : "#475569",
+                ? `1px solid color-mix(in srgb, ${accent} 42%, transparent)`
+                : "1px solid var(--kx-surface-border)",
+              boxShadow:
+                isHovered && glowScale > 0
+                  ? `0 8px 22px color-mix(in srgb, ${accent} ${Math.round(18 * glowScale)}%, transparent)`
+                  : "none",
+              color: isHovered ? "var(--kx-ink)" : "var(--kx-muted)",
               transform: `scale(${pressScale})`,
             }}
           >
@@ -90,12 +81,12 @@ export const ContextActionBarView: React.FC<{ node: ContextActionBarNode }> = ({
               <IconComp
                 size={20}
                 strokeWidth={2}
-                color={isHovered ? accent : isDark ? "#E2E8F0" : "#334155"}
+                color={isHovered ? accent : "var(--kx-ink)"}
               />
             )}
             <span
               style={{
-                fontFamily: "var(--kx-font-sans)",
+                fontFamily: "var(--kx-font-body)",
                 fontWeight: 600,
                 fontSize: "max(11px, 1.45cqmin)",
                 whiteSpace: "nowrap",

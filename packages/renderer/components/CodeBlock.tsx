@@ -50,15 +50,15 @@ function highlightLineTokens(line: string): CodeToken[] {
     let color = "var(--kx-code-ink)";
 
     if (val.startsWith("//") || val.startsWith("#")) {
-      color = "#64748B";
+      color = "color-mix(in srgb, var(--kx-code-ink) 52%, transparent)";
     } else if (val.startsWith('"') || val.startsWith("'")) {
-      color = "#34D399";
+      color = "color-mix(in srgb, var(--kx-secondary) 75%, var(--kx-code-ink))";
     } else if (/^\d/.test(val)) {
-      color = "#FBBF24";
+      color = "var(--kx-warning)";
     } else if (KEYWORDS.has(val)) {
-      color = "#38BDF8";
+      color = "var(--kx-accent)";
     } else if (/^[A-Z]/.test(val)) {
-      color = "#C084FC";
+      color = "color-mix(in srgb, var(--kx-accent) 62%, var(--kx-code-ink))";
     }
 
     tokens.push({ text: val, color });
@@ -322,7 +322,7 @@ export const CodeBlockView: React.FC<{ node: CodeBlockNode }> = ({ node }) => {
                 display: "flex",
                 alignItems: "baseline",
                 backgroundColor: isHighlighted
-                  ? "rgba(56, 189, 248, 0.14)"
+                  ? "color-mix(in srgb, var(--kx-accent) 16%, transparent)"
                   : "transparent",
                 borderRadius: "4px",
                 padding: "0 0.4em",

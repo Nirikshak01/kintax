@@ -5,14 +5,12 @@ import { clamp, enterStyleToCss, getEnterStyle, lerp } from "../core/physics";
 import { resolveAssetSrc, useSceneTime } from "./context";
 
 const DEFAULT_CYLINDER_PALETTE = [
-  "#0F172A",
-  "#1E293B",
-  "#334155",
-  "#1D4ED8",
-  "#0E7490",
-  "#7C3AED",
-  "#BE123C",
-  "#047857",
+  "var(--kx-surface)",
+  "color-mix(in srgb, var(--kx-surface) 84%, var(--kx-accent))",
+  "color-mix(in srgb, var(--kx-surface) 72%, var(--kx-highlight))",
+  "color-mix(in srgb, var(--kx-surface) 80%, var(--kx-ink))",
+  "color-mix(in srgb, var(--kx-surface) 64%, var(--kx-accent))",
+  "color-mix(in srgb, var(--kx-surface) 88%, var(--kx-muted))",
 ];
 
 export interface CylinderCardState {
@@ -52,10 +50,10 @@ export function computeCylinderCardState(
 export const CylinderCarouselView: React.FC<{ node: CylinderCarouselNode }> = ({
   node,
 }) => {
-  const { localT, parentDelay, themeTokens, assets, inGrid } = useSceneTime();
+  const { localT, parentDelay, themeTokens, assets, inGrid, motionPreset } = useSceneTime();
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
-    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration)
+    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration, 120, motionPreset)
   );
   const elapsed = Math.max(0, localT - effectiveDelay);
 
@@ -112,22 +110,24 @@ export const CylinderCarouselView: React.FC<{ node: CylinderCarouselNode }> = ({
           const resolvedImg = resolveAssetSrc(assets, { src: item.src ?? item.image });
           const bgColor =
             item.color ?? DEFAULT_CYLINDER_PALETTE[idx % DEFAULT_CYLINDER_PALETTE.length];
+          const textColor = item.color || resolvedImg ? "#FFFFFF" : "var(--kx-ink)";
 
           const faceStyle: CSSProperties = {
             position: "absolute",
             inset: 0,
-            borderRadius: "clamp(12px, 2cqmin, 22px)",
+            borderRadius: "var(--kx-radius, clamp(12px, 2cqmin, 22px))",
             backgroundColor: bgColor,
-            color: "#FFFFFF",
+            color: textColor,
             overflow: "hidden",
             transform: `rotateY(${itemAngle.toFixed(2)}deg) translateZ(${radius}px)`,
             backfaceVisibility: showBackface ? "visible" : "hidden",
             WebkitBackfaceVisibility: showBackface ? "visible" : "hidden",
             opacity: state.opacity,
+            zIndex: state.zIndex,
             borderWidth: "1px",
             borderStyle: "solid",
-            borderColor: "rgba(255, 255, 255, 0.2)",
-            boxShadow: "0 18px 42px rgba(0, 0, 0, 0.36)",
+            borderColor: "var(--kx-surface-border)",
+            boxShadow: "0 18px 42px rgba(0, 0, 0, 0.28)",
             display: "flex",
             flexDirection: "column",
             justifyContent: "flex-end",
@@ -155,13 +155,27 @@ export const CylinderCarouselView: React.FC<{ node: CylinderCarouselNode }> = ({
                 />
               )}
 
+              {/* Subtle scrim for photo legibility */}
+              {resolvedImg && (
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    backgroundImage:
+                      "linear-gradient(180deg, rgba(0,0,0,0.04) 0%, rgba(0,0,0,0.68) 100%)",
+                    pointerEvents: "none",
+                  }}
+                />
+              )}
+
               {/* Subtle depth shading so rear cards recede naturally */}
               <div
                 aria-hidden="true"
                 style={{
                   position: "absolute",
                   inset: 0,
-                  backgroundColor: "#020617",
+                  backgroundColor: "var(--kx-bg)",
                   opacity: state.shadeOpacity,
                   pointerEvents: "none",
                 }}
@@ -175,7 +189,7 @@ export const CylinderCarouselView: React.FC<{ node: CylinderCarouselNode }> = ({
                     position: "absolute",
                     inset: 0,
                     backgroundImage: `linear-gradient(135deg, rgba(255,255,255,${(
-                      0.26 * Math.max(0, state.facing)
+                      0.2 * Math.max(0, state.facing)
                     ).toFixed(3)}) 0%, rgba(255,255,255,0) 46%)`,
                     pointerEvents: "none",
                   }}

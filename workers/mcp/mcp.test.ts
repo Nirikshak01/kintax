@@ -61,7 +61,7 @@ describe("Kintax Cloudflare Workers Remote MCP", () => {
     assert.equal(healthRes.status, 200);
     const body = (await healthRes.json()) as Record<string, unknown>;
     assert.equal(body.ok, true);
-    assert.equal(body.version, "3.4.7");
+    assert.equal(body.version, "3.4.8");
     assert.equal(body.storage, "none");
   });
 
@@ -82,7 +82,7 @@ describe("Kintax Cloudflare Workers Remote MCP", () => {
         icons: Array<{ src: string; mimeType: string; sizes: string[] }>;
       };
     };
-    assert.equal(initResult.serverInfo.version, "3.4.7");
+    assert.equal(initResult.serverInfo.version, "3.4.8");
     assert.equal(initResult.serverInfo.title, "Kintax");
     assert.equal(initResult.serverInfo.websiteUrl, "https://kintax.pages.dev");
     assert.equal(
@@ -160,9 +160,9 @@ describe("Kintax Cloudflare Workers Remote MCP", () => {
         html: string;
       };
     };
-    assert.equal(out.structuredContent.version, "3.4.7");
+    assert.equal(out.structuredContent.version, "3.4.8");
     assert.equal(out.structuredContent.templates.length, 4);
-    assert.match(out.structuredContent.html, /v3\.4\.7/);
+    assert.match(out.structuredContent.html, /v3\.4\.8/);
     assert.match(
       out.structuredContent.html,
       /<img src="https:\/\/kintax-mcp\.kintax-mcp\.workers\.dev\/icon\.svg" alt="Kintax"/
@@ -198,18 +198,22 @@ describe("Kintax Cloudflare Workers Remote MCP", () => {
         transitions: string[];
         enterAnims: string[];
         backdrops: string[];
+        motionPresets: string[];
+        brandTokens: string[];
         proFeatures: Record<string, string[]>;
         partMap: Record<string, string[]>;
         goldenRecipes: Array<{ name: string; oui: string }>;
         transitionMoodMatrix: Array<{ mood: string; transitions: string[] }>;
       };
     };
-    assert.equal(out.structuredContent.schemaVersion, "3.4.7");
+    assert.equal(out.structuredContent.schemaVersion, "3.4.8");
     assert.equal(out.structuredContent.componentCount, 73);
     assert.equal(out.structuredContent.sceneEffects.length, 23);
     assert.equal(out.structuredContent.transitions.length, 32);
     assert.equal(out.structuredContent.enterAnims.length, 28);
     assert.equal(out.structuredContent.backdrops.length, 19);
+    assert.deepEqual(out.structuredContent.motionPresets, ["calm", "snappy", "bouncy"]);
+    assert.ok(out.structuredContent.brandTokens.includes("glow"));
     assert.ok(out.structuredContent.proFeatures.cameraV2.includes("spotlight"));
     assert.ok(out.structuredContent.proFeatures.autoSfx.includes("autoSfx"));
 

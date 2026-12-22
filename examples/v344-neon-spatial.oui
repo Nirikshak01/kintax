@@ -1,166 +1,144 @@
-// Kintax v3.4.4 — Glass & 3D Spatial Lab (Apple Keynote aesthetic · Batch A + Batch B + Camera v2 + shared-morph)
+// Kintax v3.4.4 — Glass & 3D Lab (v3.4.8 remake: dark base, single blue accent, very low glow, calm motion)
 
-root = Video("16:9", "apple-keynote", [s1, s2, s3, s4, s5, s6], {
+root = Video("16:9", "linear-obsidian", [s1, s2, s3, s4, s5, s6], {
   fps: 60,
-  title: "v3.4.4 Neon & 3D Lab",
+  title: "v3.4.4 Glass & 3D Lab",
+  motion: "calm",
+  brand: {
+    bg: "#0B0F17",
+    ink: "#F1F5F9",
+    accent: "#60A5FA",
+    fontDisplay: "Space Grotesk",
+    fontBody: "Inter",
+    radius: 18,
+    glow: 0.12
+  },
   bgm: "inspired",
-  bgmVolume: 0.24,
+  bgmVolume: 0.22,
   autoSfx: true,
-  autoSfxIntensity: 0.55,
-  postFx: { vignette: 0.14, grain: 0.015 }
+  autoSfxIntensity: 0.45,
+  postFx: { vignette: 0.18, grain: 0.012 }
 })
 
-s1 = Scene(3.8, [
-  Camera("push-in", 0.24, {
-    keyframes: [
-      { at: 0.0, zoom: 0.98, x: 0, y: 0, ease: "ease-in-out" },
-      { at: 1.5, zoom: 1.03, x: 0, y: -0.6, ease: "cubic" },
-      { at: 3.4, zoom: 1.0, x: 0, y: 0, ease: "ease-in-out" }
-    ]
-  }),
+s1 = Scene(3.6, [
+  Camera("push-in", 0.18),
   Backdrop("radial-spot", { vignette: true }),
-  spark,
-  CenterStack([heroBadge, glassHero, glowPrompt, beam], { gap: "md" })
-], { transition: "cut", effects: ["lens-vignette-breathe"], effectRamp: "in", autoSfx: true })
+  CenterStack([heroBadge, heroTitle, heroSub], { gap: "md" })
+], { transition: "cut", sfx: "whoosh_crisp_short" })
 
-beam = HorizonBeam("horizontal", { colors: ["#3B82F6", "#93C5FD", "#60A5FA"], sweepSpeed: 0.9, bloom: 0.42 })
-spark = SparkleMorph("bottom-left", "top-right", { morphAt: 0.95, morphTarget: "pill", morphLabel: "Ready", color: "#FFFFFF", trailColor: "#3B82F6" })
-heroBadge = Badge("KINTAX v3.4.4 · GLASS & 3D LAB", "neutral", { enter: "blur-zoom-in", delay: 0.05 })
-glassHero = NeonBorderBox([heroTitle], {
-  colors: ["#60A5FA", "#3B82F6", "#93C5FD", "#475569"],
-  speed: 0.65,
-  glowIntensity: 0.48,
-  traceDuration: 0.65,
-  radius: 22,
-  morphId: "v344-morph-card",
-  enter: "fade-blur",
-  delay: 0.08
-})
-heroTitle = KineticText("Spatial Glass Motion", "title", { enter: "mask-rise", delay: 0.12 })
-glowPrompt = AIGlowPrompt("Direct a clean 60fps product launch reel", {
-  typingStart: 0.2,
-  cps: 26,
-  glowColor: "#3B82F6",
-  showToolbar: true,
-  pills: ["Glass", "3D Stage", "Camera v2"],
-  enter: "spring-up",
-  delay: 0.18
-})
+heroBadge = Badge("KINTAX v3.4.4 · GLASS & 3D LAB", "accent", { enter: "fade-blur", delay: 0.05 })
+heroTitle = KineticText("Glass & 3D Depth", "hero", { enter: "mask-rise", delay: 0.12 })
+heroSub = KineticText("Quiet frosted surfaces and calm spatial camera movement.", "subtitle", { enter: "fade-blur", delay: 0.28 })
 
-s2 = Scene(3.9, [
+s2 = Scene(3.8, [
+  Camera("push-in", 0.14),
   Backdrop("dot-grid", { vignette: true }),
-  Split(
-    [checksCard],
-    [CenterStack([actionBar, morphCta], { gap: "md" })],
-    { ratio: "50-50", direction: "auto", gap: "lg" }
-  )
-], { transition: "shared-morph", transitionDuration: 0.42, effects: ["liquid-glass"], effectRamp: "in", autoSfx: true })
+  CenterStack([promptGlass], { gap: "lg" })
+], { transition: "morph-blur", transitionDuration: 0.42, effects: ["liquid-glass"], effectRamp: "in", sfx: "transition_soft_slide" })
 
-checksCard = ChecklistCard([
-  { label: "Plan a day", checkAt: 0.45 },
-  { label: "Review glass optics", checkAt: 1.05 },
-  { label: "Export 60fps master", checkAt: 1.65 }
-], { title: "Today", theme: "dark", enter: "spring-up", delay: 0.08 })
-actionBar = ContextActionBar([
-  { id: "complete", icon: "CheckSquare", label: "Complete", accent: "#3B82F6" },
-  { id: "edit", icon: "Pencil", label: "Edit", accent: "#60A5FA" },
-  { id: "remove", icon: "X", label: "Remove", accent: "#94A3B8" }
-], { hoverId: "complete", hoverAt: 1.25, clickAt: 2.0, enter: "spring-up", delay: 0.16 })
-morphCta = CTABanner("Kintax Pro", "Get your studio subscription", {
-  icon: "Sparkles",
-  gradient: "linear-gradient(135deg, #2563EB 0%, #3B82F6 55%, #60A5FA 100%)",
-  shimmerSpeed: 0.9,
-  sparkleCount: 4,
-  flipInAt: 0.2,
-  morphId: "v344-morph-card"
+promptGlass = GlassCard([promptInner], {
+  blur: 24,
+  specularAngle: 135,
+  tint: "rgba(15, 23, 42, 0.58)",
+  borderOpacity: 0.18,
+  noiseOpacity: 0.02,
+  enter: "blur-zoom-in",
+  delay: 0.1
+})
+promptInner = PromptBox("Compose a calm 60fps product launch in glass", {
+  surface: "glass",
+  chips: ["Calm", "Glass", "3D Depth"],
+  buttonLabel: "Direct",
+  submitAt: 2.3,
+  theme: "dark",
+  delay: 0.16
 })
 
-s3 = Scene(4.0, [
-  Backdrop("radial-spot", { vignette: false }),
+s3 = Scene(3.8, [
+  Backdrop("radial-spot", { vignette: true }),
   CenterStack([tiltStage], { gap: "md" })
-], { transition: "morph-blur", transitionDuration: 0.44, effects: ["film-halation"], effectRamp: "out", autoSfx: true })
+], { transition: "wipe-left", transitionDuration: 0.42, sfx: "whoosh_fast_air" })
 
-tiltStage = TiltStage3D([glassWrapper], {
+tiltStage = TiltStage3D([orbitGlass], {
   rotateX: 6,
   rotateY: -8,
   perspective: 1200,
   animateTilt: true,
-  enter: "blur-zoom-in",
+  enter: "fade-blur",
   delay: 0.08
 })
-glassWrapper = GlassCard([orbitRing], {
+orbitGlass = GlassCard([orbitRing], {
   blur: 22,
-  specularAngle: 130,
-  tint: "rgba(18, 22, 32, 0.56)",
-  borderOpacity: 0.2,
-  noiseOpacity: 0.025
+  specularAngle: 125,
+  tint: "rgba(15, 23, 42, 0.54)",
+  borderOpacity: 0.18,
+  noiseOpacity: 0.02
 })
 orbitRing = OrbitCarousel([
-  { title: "TYPE", color: "#111827", label: "01" },
-  { title: "GLASS", color: "#2563EB", label: "02" },
-  { title: "GRID", color: "#F1F5F9", label: "03" },
-  { title: "ORBIT", color: "#1E293B", label: "04" },
-  { title: "DEPTH", color: "#334155", label: "05" },
-  { title: "FLOW", color: "#0F172A", label: "06" }
-], { centerTitle: "Push", rpm: 8, focalAngle: 0, minScale: 0.28, maxScale: 1.18 })
+  { title: "DEPTH", color: "#111827", label: "01" },
+  { title: "GLASS", color: "#60A5FA", label: "02" },
+  { title: "OPTICS", color: "#1E293B", label: "03" },
+  { title: "ORBIT", color: "#0F172A", label: "04" },
+  { title: "CAMERA", color: "#1E293B", label: "05" }
+], { centerTitle: "Depth", rpm: 7, focalAngle: 0, minScale: 0.32, maxScale: 1.16 })
 
-s4 = Scene(4.1, [
-  Camera("static", 0.2, {
+s4 = Scene(3.9, [
+  Camera("static", 0.16, {
     follow: "cursor",
-    followZoom: 1.1,
+    followZoom: 1.06,
     deadZone: 0.08,
-    damping: 0.28,
+    damping: 0.3,
     spotlight: true,
-    spotlightDim: 0.3
+    spotlightDim: 0.22
   }),
   Backdrop("swiss-grid", { vignette: true }),
-  Split([cylDrum], [fxInspector], { ratio: "60-40", direction: "auto", gap: "lg" }),
+  Split([cylDrum], [opticsInspector], { ratio: "60-40", direction: "auto", gap: "lg" }),
   inspClick
-], { transition: "card-push", transitionDuration: 0.42, effects: ["vignette-pulse"], effectRamp: "in", autoSfx: true })
+], { transition: "card-push", transitionDuration: 0.42, sfx: "ui_pop_button" })
 
 cylDrum = CylinderCarousel([
-  { title: "Glass Rim", subtitle: "Subtle optics", color: "#0F172A", label: "01" },
-  { title: "Depth Blur", subtitle: "Rack focus", color: "#1E293B", label: "02" },
-  { title: "Follow Cam", subtitle: "Smooth spring", color: "#2563EB", label: "03" },
-  { title: "Spotlight", subtitle: "Focus dim", color: "#334155", label: "04" }
-], { radius: 220, tiltX: -5, rpm: 7, perspective: 1100, specularLight: true })
-fxInspector = InspectorPanel("Optics", [
+  { title: "Frosted Glass", subtitle: "Soft blur", color: "#111827", label: "01" },
+  { title: "Depth Camera", subtitle: "Smooth track", color: "#1E293B", label: "02" },
+  { title: "Low Glow", subtitle: "Calm optics", color: "#60A5FA", label: "03" },
+  { title: "3D Stage", subtitle: "Pure CSS", color: "#0F172A", label: "04" }
+], { radius: 220, tiltX: -5, rpm: 6, perspective: 1100, specularLight: true })
+opticsInspector = InspectorPanel("Optics", [
   {
-    label: "Glass Surface",
+    label: "Surface",
     controls: [
-      { type: "slider", label: "Blur", value: 12, animateTo: 24, at: 0.65, min: 0, max: 40, unit: "px" },
+      { type: "slider", label: "Frost", value: 14, animateTo: 24, at: 0.65, min: 0, max: 40, unit: "px" },
       { type: "toggle", label: "Specular", value: false, animateTo: true, at: 1.35 },
-      { type: "select", label: "Ease", value: "linear", animateTo: "spring", at: 1.9 }
+      { type: "select", label: "Motion", value: "snappy", animateTo: "calm", at: 1.9 }
     ]
   }
 ], { theme: "dark", delay: 0.1 })
-inspClick = CursorClick("fxInspector", 2.1, "Applied", { from: "bottom-right", name: "Maya", color: "#3B82F6" })
+inspClick = CursorClick("opticsInspector", 2.1, "Applied", {
+  from: "bottom-right",
+  name: "Maya",
+  color: "#60A5FA",
+  sfx: "ui_click_crisp"
+})
 
 s5 = Scene(3.8, [
-  Camera("ken-burns", 0.22),
+  Camera("ken-burns", 0.16),
   Backdrop("radial-spot", { vignette: true }),
-  CenterStack([depthBack, fanDeck], { gap: "md" })
-], { transition: "wipe-left", transitionDuration: 0.42, effects: ["lens-vignette-breathe"], effectRamp: "out", autoSfx: true })
+  CenterStack([depthBack, fanDeck], { gap: "lg" })
+], { transition: "fade", transitionDuration: 0.42, sfx: "transition_soft_slide" })
 
-depthBack = ParallaxLayer([depthCaption], -0.35, { strength: 30 })
-depthCaption = KineticText("Layered Depth & Card Fan", "subtitle", { enter: "fade-blur", delay: 0.08 })
+depthBack = ParallaxLayer([depthCaption], -0.3, { strength: 24 })
+depthCaption = KineticText("Layered Depth Planes", "title", { enter: "mask-rise", delay: 0.08 })
 fanDeck = CardFan3D([
-  { title: "Back", subtitle: "Ambient layer", color: "#0F172A", label: "01" },
-  { title: "Stage", subtitle: "Focal plane", color: "#1E293B", label: "02" },
-  { title: "Glass", subtitle: "Interactive UI", color: "#2563EB", label: "03" },
-  { title: "Front", subtitle: "Cursor focus", color: "#334155", label: "04" }
-], { spreadDeg: 14, activeIndex: 1, switchAt: [1.1, 2.2] })
+  { title: "Back", subtitle: "Ambient plane", color: "#0F172A", label: "01" },
+  { title: "Mid", subtitle: "Focal stage", color: "#1E293B", label: "02" },
+  { title: "Glass", subtitle: "UI surface", color: "#60A5FA", label: "03" },
+  { title: "Front", subtitle: "Cursor layer", color: "#111827", label: "04" }
+], { spreadDeg: 14, activeIndex: 2, switchAt: [1.2, 2.4] })
 
-s6 = Scene(3.5, [
+s6 = Scene(3.2, [
   Backdrop("radial-spot", { vignette: true }),
-  CenterStack([outroHead, outroCta], { gap: "lg" })
-], { transition: "page-flip-3d", transitionDuration: 0.44, effects: ["film-halation"], effectRamp: "in", sfx: "chime_warm" })
+  CenterStack([outroTitle, outroSub, outroBadge], { gap: "md" })
+], { transition: "iris", transitionDuration: 0.42, sfx: "notif_bell_ding" })
 
-outroHead = KineticText("14 Spatial Modules. Zero Noise.", "title", { enter: "mask-rise", delay: 0.08 })
-outroCta = CTABanner("Explore v3.4.6 Next", "Swiss typography & editorial tools", {
-  icon: "ArrowRight",
-  gradient: "linear-gradient(135deg, #2563EB 0%, #3B82F6 60%, #60A5FA 100%)",
-  shimmerSpeed: 0.9,
-  sparkleCount: 4,
-  flipInAt: 0.16
-})
+outroTitle = KineticText("Built for quiet depth.", "hero", { enter: "mask-rise", delay: 0.08 })
+outroSub = KineticText("Dark base. Single accent. Controlled low glow.", "subtitle", { enter: "fade-blur", delay: 0.24 })
+outroBadge = Badge("MOTION · CALM", "neutral", { enter: "spring-scale", delay: 0.36 })

@@ -1,4 +1,5 @@
 import { isKnownIconName } from "./iconCatalog";
+import { auditBrandTokens } from "./brand";
 import { parseOpenUI } from "./parser";
 import { computeGridItemTiming, resolveTargetRef } from "./targets";
 import {
@@ -11,6 +12,7 @@ import {
   BackdropNode,
   BadgeNode,
   BentoGridNode,
+  BrandTokens,
   CalloutEdge,
   CalloutNode,
   CameraKeyframe,
@@ -46,6 +48,7 @@ import {
   MediaBgNode,
   MediaCutoutNode,
   MetricCounterNode,
+  MotionPreset,
   NodeFlowItem,
   NodeFlowNode,
   OverlayAnchor,
@@ -77,6 +80,7 @@ import {
   VALID_ENTER_ANIMS,
   VALID_EXIT_ANIMS,
   VALID_IDLE_ANIMS,
+  VALID_MOTION_PRESETS,
   VALID_SCENE_EFFECTS,
   VALID_SEMANTIC_POINTS,
   VALID_SURFACE_STYLES,
@@ -4328,6 +4332,8 @@ function compileSceneCall(
   );
   const bgAsset = asString(getArg(ctx, call, "bgAsset", undefined, visited));
   const accent = asString(getArg(ctx, call, "accent", undefined, visited));
+  const brandArg = getArg(ctx, call, "brand", undefined, visited);
+  const brand = parseBrandTokensArg(ctx, brandArg, visited);
   const effectsArg = getArg(ctx, call, "effects", undefined, visited);
   let effects: SceneEffect[] | undefined;
   if (effectsArg?.kind === "array") {
@@ -4562,6 +4568,7 @@ function compileSceneCall(
     bgAsset,
     bgAssetId,
     accent,
+    ...(brand ? { brand } : {}),
     effects,
     ...(effectRamp && effectRamp !== "none" ? { effectRamp } : {}),
     camera,
@@ -4580,6 +4587,57 @@ function compileSceneCall(
     _sfxDelay?: number;
   };
 }
+
+function parseBrandTokensArg(
+  ctx: CompilerContext,
+  arg: AstValue | undefined,
+  visited: Set<string> = new Set()
+): BrandTokens | undefined {
+  if (!arg || arg.kind !== "object") return undefined;
+  const bMap = new Map<string, AstValue>();
+  for (const prop of arg.properties) bMap.set(prop.key, prop.value);
+  const bg = asString(resolveRef(ctx, bMap.get("bg"), visited));
+  const ink = asString(resolveRef(ctx, bMap.get("ink"), visited));
+  const accent = asString(resolveRef(ctx, bMap.get("accent"), visited));
+  const secondary = asString(resolveRef(ctx, bMap.get("secondary"), visited));
+  const fontDisplay = asString(resolveRef(ctx, bMap.get("fontDisplay"), visited));
+  const fontBody = asString(resolveRef(ctx, bMap.get("fontBody"), visited));
+  const fontMono = asString(resolveRef(ctx, bMap.get("fontMono"), visited));
+  const radiusRaw = asNumber(resolveRef(ctx, bMap.get("radius"), visited));
+  const glowRaw = asNumber(resolveRef(ctx, bMap.get("glow"), visited));
+  const out: BrandTokens = {};
+  if (bg) out.bg = bg;
+  if (ink) out.ink = ink;
+  if (accent) out.accent = accent;
+  if (secondary) out.secondary = secondary;
+  if (fontDisplay) out.fontDisplay = fontDisplay;
+  if (fontBody) out.fontBody = fontBody;
+  if (fontMono) out.fontMono = fontMono;
+  if (radiusRaw !== undefined && Number.isFinite(radiusRaw)) {
+    out.radius = Math.max(0, Math.min(64, radiusRaw));
+  }
+  if (glowRaw !== undefined && Number.isFinite(glowRaw)) {
+    out.glow = glowRaw;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+const THEME_CONTRAST_BASELINES: Record<ThemeName, { bg: string; ink: string }> = {
+  "editorial-light": { bg: "#F7F5F0", ink: "#141413" },
+  "nothing-mono": { bg: "#F4F4F2", ink: "#0A0A0A" },
+  "midnight-saas": { bg: "#07090F", ink: "#F8FAFC" },
+  "poster-pop": { bg: "#FFFFFF", ink: "#0A0A0A" },
+  "katana-crimson": { bg: "#070608", ink: "#F8FAFC" },
+  "apple-keynote": { bg: "#050507", ink: "#F5F5F7" },
+  "cyber-terminal": { bg: "#040A07", ink: "#E4FCEC" },
+  "linear-obsidian": { bg: "#0B0B0D", ink: "#F4F4F6" },
+  "swiss-minimal": { bg: "#F7F7F5", ink: "#000000" },
+  "editorial-serif": { bg: "#FAF8F4", ink: "#181612" },
+  "bold-ad-pop": { bg: "#FDE047", ink: "#09090B" },
+  "luxury-gold": { bg: "#09090B", ink: "#FAF6EE" },
+  "blueprint-tech": { bg: "#0A1628", ink: "#F0F9FF" },
+  "retro-synth": { bg: "#120B16", ink: "#FEF3C7" },
+};
 
 /**
  * Compiles a ParsedProgram AST into a deterministic CompiledTimeline.
@@ -4657,6 +4715,8 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
 
   let aspect: AspectRatio = "16:9";
   let theme: ThemeName = "editorial-light";
+  let brand: BrandTokens | undefined;
+  let motion: MotionPreset | undefined;
   let fps = 30;
   let bpm: number | undefined;
   let title: string | undefined;
@@ -4706,6 +4766,24 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
       "editorial-light",
       "theme"
     );
+
+    const videoBrand = parseBrandTokensArg(ctx, getArg(ctx, videoCall, "brand"));
+    if (videoBrand) {
+      const basePair = THEME_CONTRAST_BASELINES[theme] ?? THEME_CONTRAST_BASELINES["editorial-light"];
+      const issues = auditBrandTokens(videoBrand, basePair.bg, basePair.ink, "Video");
+      for (const iss of issues) {
+        addWarning(ctx, iss.code, iss.message, videoCall);
+      }
+      if (videoBrand.glow !== undefined) {
+        videoBrand.glow = Math.max(0, Math.min(1, videoBrand.glow));
+      }
+      brand = videoBrand;
+    }
+
+    const motionArg = getArg(ctx, videoCall, "motion");
+    if (motionArg !== undefined) {
+      motion = asEnum(ctx, motionArg, VALID_MOTION_PRESETS, "snappy", "motion");
+    }
 
     const fpsRaw = asNumber(getArg(ctx, videoCall, "fps"));
     if (fpsRaw !== undefined) {
@@ -4934,6 +5012,22 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
       endTime,
     };
 
+    if (compiledScene.brand) {
+      const basePair = THEME_CONTRAST_BASELINES[theme] ?? THEME_CONTRAST_BASELINES["editorial-light"];
+      const issues = auditBrandTokens(
+        compiledScene.brand,
+        brand?.bg ?? basePair.bg,
+        brand?.ink ?? basePair.ink,
+        `Scene '${compiledScene.id}'`
+      );
+      for (const iss of issues) {
+        addWarning(ctx, iss.code, iss.message, undefined, compiledScene.id);
+      }
+      if (compiledScene.brand.glow !== undefined) {
+        compiledScene.brand.glow = Math.max(0, Math.min(1, compiledScene.brand.glow));
+      }
+    }
+
     scenes.push(compiledScene);
     prevEnd = endTime;
 
@@ -5135,6 +5229,8 @@ export function compileAst(program: ParsedProgram): CompiledTimeline {
     bpm,
     aspect,
     theme,
+    ...(brand ? { brand } : {}),
+    ...(motion ? { motion } : {}),
     title,
     bgm,
     bgmVolume,

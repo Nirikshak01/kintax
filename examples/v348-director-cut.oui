@@ -1,0 +1,155 @@
+// Kintax v3.4.8 — Director Cut (Same content in 3 distinct brands + calm/snappy/bouncy comparison)
+
+root = Video("16:9", "editorial-light", [s1, s2, s3, s4, s5, s6], {
+  fps: 60,
+  title: "v3.4.8 Director Cut",
+  motion: "calm",
+  brand: {
+    bg: "#F7F4EE",
+    ink: "#1A1614",
+    accent: "#C2410C",
+    fontDisplay: "Instrument Serif",
+    fontBody: "Inter",
+    radius: 14,
+    glow: 0
+  },
+  bgm: "3_am_west_end",
+  bgmVolume: 0.2,
+  autoSfx: true,
+  autoSfxIntensity: 0.45,
+  postFx: { vignette: 0.08, grain: 0.01 }
+})
+
+s1 = Scene(3.4, [
+  Backdrop("paper-grain", { vignette: false }),
+  CenterStack([introBadge, introHero, introSub], { gap: "md" })
+], { transition: "cut", sfx: "whoosh_crisp_short" })
+
+introBadge = Badge("KINTAX v3.4.8 · DIRECTOR CUT", "accent", { enter: "fade-blur", delay: 0.05 })
+introHero = KineticText("One script. Any brand.", "hero", { enter: "mask-rise", delay: 0.12 })
+introSub = KineticText("Theme tokens and motion presets across every component.", "subtitle", { enter: "fade-blur", delay: 0.26 })
+
+s2 = Scene(3.5, [
+  Backdrop("swiss-grid", { vignette: false }),
+  CenterStack([b1Tag, b1Title, b1Metric], { gap: "md" })
+], {
+  transition: "fade",
+  transitionDuration: 0.38,
+  brand: {
+    bg: "#F7F4EE",
+    ink: "#1A1614",
+    accent: "#C2410C",
+    fontDisplay: "Instrument Serif",
+    radius: 12,
+    glow: 0
+  },
+  sfx: "transition_soft_slide"
+})
+
+b1Tag = Badge("BRAND 01 · LIGHT EDITORIAL", "accent", { enter: "fade-blur", delay: 0.06 })
+b1Title = KineticText("Ship with clarity.", "hero", { enter: "mask-rise", delay: 0.12 })
+b1Metric = MetricCounter(100, "Theme Token Coverage", { from: 0, suffix: "%", delay: 0.22 })
+
+s3 = Scene(3.5, [
+  Backdrop("radial-spot", { vignette: true }),
+  CenterStack([b2Tag, b2Title, b2Metric], { gap: "md" })
+], {
+  transition: "wipe-left",
+  transitionDuration: 0.38,
+  brand: {
+    bg: "#14110F",
+    ink: "#F5EFE6",
+    accent: "#D4A34A",
+    fontDisplay: "Playfair Display",
+    radius: 8,
+    glow: 0
+  },
+  sfx: "whoosh_fast_air"
+})
+
+b2Tag = Badge("BRAND 02 · WARM LUXURY", "accent", { enter: "fade-blur", delay: 0.06 })
+b2Title = KineticText("Ship with clarity.", "hero", { enter: "mask-rise", delay: 0.12 })
+b2Metric = MetricCounter(100, "Theme Token Coverage", { from: 0, suffix: "%", delay: 0.22 })
+
+s4 = Scene(3.5, [
+  Backdrop("dot-grid", { vignette: true }),
+  CenterStack([b3Tag, b3Title, b3Metric], { gap: "md" })
+], {
+  transition: "morph-blur",
+  transitionDuration: 0.36,
+  brand: {
+    bg: "#0B1220",
+    ink: "#F1F5F9",
+    accent: "#38BDF8",
+    fontDisplay: "Space Grotesk",
+    radius: 16,
+    glow: 0
+  },
+  sfx: "ui_pop_button"
+})
+
+b3Tag = Badge("BRAND 03 · CLEAN DARK SAAS", "accent", { enter: "spring-scale", delay: 0.06 })
+b3Title = KineticText("Ship with clarity.", "hero", { enter: "mask-rise", delay: 0.12 })
+b3Metric = MetricCounter(100, "Theme Token Coverage", { from: 0, suffix: "%", delay: 0.22 })
+
+s5 = Scene(4.0, [
+  Backdrop("swiss-grid", { vignette: false }),
+  CenterStack([motionHeading, motionGrid], { gap: "lg" })
+], {
+  transition: "split-curtain",
+  transitionDuration: 0.36,
+  brand: {
+    bg: "#F7F4EE",
+    ink: "#1A1614",
+    accent: "#C2410C",
+    fontDisplay: "Instrument Serif",
+    radius: 14,
+    glow: 0
+  },
+  sfx: "ui_click_crisp"
+})
+
+motionHeading = KineticText("Three Motion Presets", "title", { enter: "mask-rise", delay: 0.06 })
+motionGrid = BentoGrid([mCalm, mSnappy, mBouncy], 3, { gap: "md", stagger: 0.12, surface: "glass" })
+mCalm = CenterStack([calmBadge, calmLabel, calmScale], { gap: "sm" })
+calmBadge = Badge("CALM", "neutral", { enter: "fade-blur" })
+calmLabel = KineticText("Editorial damped", "subtitle", { enter: "fade-blur" })
+calmScale = MetricCounter(1.25, "Duration Scale", { from: 1, decimals: 2, suffix: "x" })
+
+mSnappy = CenterStack([snappyBadge, snappyLabel, snappyScale], { gap: "sm" })
+snappyBadge = Badge("SNAPPY", "accent", { enter: "mask-rise" })
+snappyLabel = KineticText("Crisp & tight", "subtitle", { enter: "mask-rise" })
+snappyScale = MetricCounter(0.85, "Duration Scale", { from: 1, decimals: 2, suffix: "x" })
+
+mBouncy = CenterStack([bouncyBadge, bouncyLabel, bouncyScale], { gap: "sm" })
+bouncyBadge = Badge("BOUNCY", "neutral", { enter: "elastic-pop" })
+bouncyLabel = KineticText("Playful spring", "subtitle", { enter: "elastic-pop" })
+bouncyScale = MetricCounter(1.0, "Duration Scale", { from: 0.5, decimals: 2, suffix: "x" })
+
+s6 = Scene(3.4, [
+  Backdrop("radial-spot", { vignette: true }),
+  CenterStack([outroHead, outroCmd], { gap: "lg" })
+], {
+  transition: "iris",
+  transitionDuration: 0.38,
+  brand: {
+    bg: "#0B1220",
+    ink: "#F1F5F9",
+    accent: "#38BDF8",
+    fontDisplay: "Space Grotesk",
+    radius: 16,
+    glow: 0
+  },
+  sfx: "notif_bell_ding"
+})
+
+outroHead = KineticText("Built for every brand.", "hero", { enter: "mask-rise", delay: 0.08 })
+outroCmd = CommandPill("kintax render v348-director-cut.oui --motion-blur -o out.mp4", {
+  layout: "auto",
+  surface: "glass",
+  copyLabel: "Copy",
+  copiedLabel: "Copied!",
+  prefix: "$",
+  theme: "dark",
+  delay: 0.2
+})

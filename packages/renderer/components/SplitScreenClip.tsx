@@ -7,10 +7,10 @@ import { useSceneTime } from "./context";
 export const SplitScreenClipView: React.FC<{ node: SplitScreenClipNode }> = ({
   node,
 }) => {
-  const { localT, parentDelay, themeTokens, inGrid } = useSceneTime();
+  const { localT, parentDelay, themeTokens, inGrid, motionPreset } = useSceneTime();
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
-    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration)
+    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration, 120, motionPreset)
   );
   const isVertical = node.layout === "top-bottom";
   const ratio = clamp(node.ratio ?? 0.5, 0.25, 0.75);
@@ -28,8 +28,10 @@ export const SplitScreenClipView: React.FC<{ node: SplitScreenClipNode }> = ({
           zIndex: 4,
           padding: "3px 9px",
           borderRadius: "6px",
-          backgroundColor: "rgba(9, 10, 15, 0.76)",
-          color: "#FFFFFF",
+          backgroundColor: "color-mix(in srgb, var(--kx-code-bg) 78%, transparent)",
+          backdropFilter: "blur(10px)",
+          WebkitBackdropFilter: "blur(10px)",
+          color: "var(--kx-code-ink)",
           fontFamily: themeTokens.fonts.mono,
           fontSize: "clamp(9px, 1.15cqmin, 12px)",
           fontWeight: 700,
@@ -51,7 +53,7 @@ export const SplitScreenClipView: React.FC<{ node: SplitScreenClipNode }> = ({
         height: "clamp(220px, 56cqh, 580px)",
         display: "flex",
         flexDirection: isVertical ? "column" : "row",
-        borderRadius: "clamp(12px, 2cqmin, 20px)",
+        borderRadius: "var(--kx-radius, clamp(12px, 2cqmin, 20px))",
         overflow: "hidden",
         backgroundColor: themeTokens.colors.surface,
         borderWidth: "1px",
@@ -88,8 +90,8 @@ export const SplitScreenClipView: React.FC<{ node: SplitScreenClipNode }> = ({
                 ? themeTokens.colors.accent
                 : themeTokens.colors.surfaceBorder,
             boxShadow:
-              dividerStyle === "glow"
-                ? `0 0 18px ${themeTokens.colors.accent}`
+              dividerStyle === "glow" && (themeTokens.glow ?? 1) > 0
+                ? `0 0 ${Math.round(18 * (themeTokens.glow ?? 1))}px var(--kx-accent)`
                 : undefined,
             zIndex: 5,
           }}

@@ -88,12 +88,12 @@ const COMPONENT_REF = [
   {
     name: "Video",
     props: "Video(aspect?, theme?, scenes, opts?)",
-    role: "Root timeline container supporting 14 curated themes, 16:9 / 9:16 / 1:1 aspects, fps, bpm, bgm, postFx { bloom, chromatic, grain, vignette, letterbox, effects }, and global subtitles.",
+    role: "Root timeline container supporting 14 curated themes, optional brand token palette (bg, ink, accent, secondary, fontDisplay, fontBody, fontMono, radius, glow), motion presets (calm, snappy, bouncy), 16:9 / 9:16 / 1:1 aspects, fps, bpm, bgm, postFx, and global subtitles.",
   },
   {
     name: "Scene",
     props: "Scene(duration, children, opts?)",
-    role: "Time-bounded scene block supporting 22 deterministic transitions (cut, fade, wipe-up/left, iris, blinds, zoom-punch/in/out, crash-zoom-blur, morph-blur, whip-left/right/up/down, flash-slam, split-curtain, shutter-slice, diagonal-slash, rgb-glitch-cut, page-flip-3d, card-push) + 11 Pro effects with effectRamp.",
+    role: "Time-bounded scene block supporting per-scene brand/motion overrides, 32 deterministic transitions (incl. shared-morph) + 23 Pro effects with effectRamp and autoSfx.",
   },
   {
     name: "Camera / Backdrop / MediaBg",
@@ -123,7 +123,7 @@ const COMPONENT_REF = [
   {
     name: "KineticText / RichText / DepthStack",
     props: "KineticText(text, variant?, opts?) · RichText(text, opts?) · DepthStack(lines, opts?)",
-    role: "12 typography variants + 18 enter anims, inline **bold**/*italic-serif*/{{highlight}}/~~strike~~/[box] RichText, and 3D perspective DepthStack tunnels.",
+    role: "12 typography variants + 28 enter anims, inline **bold**/*italic-serif*/{{highlight}}/~~strike~~/[box] RichText, and 3D perspective DepthStack tunnels.",
   },
   {
     name: "Badge / Icon / LogoRow / Ticker",
@@ -201,7 +201,7 @@ https://kintax-mcp.kintax-mcp.workers.dev/mcp
 kintax doctor --json
 kintax setup monid`;
 
-  const skillLoadSnippet = `# Load SKILL.md v3.4 + compact OpenUI v3.4 prompt into any agent session:
+  const skillLoadSnippet = `# Load SKILL.md v3.4.8 + compact OpenUI prompt into any agent session:
 kintax schema --json
 
 # Programmatic streaming parse & compile via @openuidev/lang-core:
@@ -334,7 +334,7 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
             {/* Header */}
             <div className="border-b border-[#141413]/10 pb-8">
               <span className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#D97757]">
-                Kintax v3.4.2 Documentation
+                Kintax v3.4.8 Documentation
               </span>
               <h1
                 className="mt-2 text-4xl sm:text-5xl tracking-[-0.025em] text-[#141413]"
@@ -473,7 +473,7 @@ ffmpeg -y -f image2pipe -vcodec mjpeg -framerate 30 -i pipe:0 \\
                 </code>{" "}
                 positional signatures (<code className="font-mono text-xs text-[#141413]">Component(pos1, pos2, {"{ ...opts }"})</code>)
                 with <strong className="text-[#141413]">zero pixel coordinates on flow layouts</strong>.
-                All 41 components, 14 themes, 22 transitions, 18 enter animations, and 11 Pro scene effects
+                All 73 components, 14 themes, 32 transitions, 28 enter animations, 23 Pro scene effects, and 3 motion presets
                 resolve via CSS Container Queries (<code className="font-mono text-xs text-[#141413]">cqw</code> /{" "}
                 <code className="font-mono text-xs text-[#141413]">cqmin</code>) so
                 one script works across{" "}

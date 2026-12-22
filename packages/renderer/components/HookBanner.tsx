@@ -4,23 +4,24 @@ import { enterStyleToCss, getEnterStyle } from "../core/physics";
 import { useSceneTime } from "./context";
 
 export const HookBannerView: React.FC<{ node: HookBannerNode }> = ({ node }) => {
-  const { localT, parentDelay, themeTokens, inGrid } = useSceneTime();
+  const { localT, parentDelay, themeTokens, inGrid, motionPreset } = useSceneTime();
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
-    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration)
+    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration, 120, motionPreset)
   );
   const emphasis = node.emphasis ?? "urgent";
+  const glow = themeTokens.glow ?? 1;
   const accent =
     emphasis === "urgent"
-      ? "#EF4444"
+      ? themeTokens.colors.accent
       : emphasis === "neon"
-        ? "#00F5FF"
+        ? themeTokens.colors.highlight
         : themeTokens.colors.accent;
   const bg =
     emphasis === "urgent"
-      ? "rgba(239, 68, 68, 0.14)"
+      ? "color-mix(in srgb, var(--kx-accent) 12%, var(--kx-surface))"
       : emphasis === "neon"
-        ? "rgba(0, 245, 255, 0.12)"
+        ? "color-mix(in srgb, var(--kx-highlight) 12%, var(--kx-surface))"
         : themeTokens.colors.surface;
 
   return (
@@ -31,16 +32,19 @@ export const HookBannerView: React.FC<{ node: HookBannerNode }> = ({ node }) => 
         width: "100%",
         maxWidth: "min(90cqw, 920px)",
         margin: "0 auto",
-        padding: "clamp(12px, 2.2cqmin, 24px) clamp(16px, 2.8cqmin, 32px)",
-        borderRadius: "clamp(12px, 2cqmin, 20px)",
+        padding: "clamp(14px, 2.4cqmin, 28px) clamp(18px, 3.2cqmin, 36px)",
+        borderRadius: "var(--kx-radius, clamp(12px, 2cqmin, 20px))",
         backgroundColor: bg,
         borderWidth: emphasis === "neon" ? "1.5px" : "1px",
         borderStyle: "solid",
-        borderColor: `${accent}88`,
-        boxShadow:
+        borderColor:
           emphasis === "neon"
-            ? `0 0 32px ${accent}44`
-            : "0 14px 36px rgba(0, 0, 0, 0.22)",
+            ? "color-mix(in srgb, var(--kx-highlight) 58%, transparent)"
+            : "color-mix(in srgb, var(--kx-accent) 48%, var(--kx-surface-border))",
+        boxShadow:
+          emphasis === "neon" && glow > 0
+            ? `0 0 ${Math.round(32 * glow)}px color-mix(in srgb, var(--kx-highlight) ${Math.round(34 * glow)}%, transparent)`
+            : "0 14px 36px rgba(0, 0, 0, 0.14)",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -55,7 +59,7 @@ export const HookBannerView: React.FC<{ node: HookBannerNode }> = ({ node }) => 
             padding: "3px 10px",
             borderRadius: "999px",
             backgroundColor: accent,
-            color: emphasis === "neon" ? "#05070B" : "#FFFFFF",
+            color: themeTokens.colors.accentInk,
             fontFamily: themeTokens.fonts.mono,
             fontSize: "clamp(9px, 1.2cqmin, 12px)",
             fontWeight: 800,
@@ -71,9 +75,11 @@ export const HookBannerView: React.FC<{ node: HookBannerNode }> = ({ node }) => 
           fontFamily: themeTokens.fonts.display,
           fontSize: "clamp(20px, 4.1cqmin, 48px)",
           fontWeight: 900,
-          lineHeight: 1.06,
+          lineHeight: 1.08,
           letterSpacing: "-0.03em",
           color: themeTokens.colors.ink,
+          overflowWrap: "break-word",
+          maxWidth: "100%",
         }}
       >
         {node.text}

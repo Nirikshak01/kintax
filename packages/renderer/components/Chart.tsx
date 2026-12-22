@@ -107,8 +107,8 @@ const RingChartSvg: React.FC<{
   const palette = [
     "var(--kx-accent)",
     "var(--kx-secondary)",
-    "#F59E0B",
-    "#8B5CF6",
+    "var(--kx-warning)",
+    "color-mix(in srgb, var(--kx-accent) 60%, var(--kx-ink))",
   ];
 
   const primaryVal = data[0]?.value ?? 0;

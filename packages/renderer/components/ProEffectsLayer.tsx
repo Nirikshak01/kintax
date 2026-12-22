@@ -210,8 +210,8 @@ export const ProEffectsLayer: React.FC<ProEffectsLayerProps> = ({
             width: "14%",
             transform: "skewX(-18deg)",
             background:
-              "linear-gradient(90deg, transparent 0%, var(--kx-accent) 48%, rgba(255,255,255,0.85) 50%, var(--kx-accent) 52%, transparent 100%)",
-            opacity: Number((0.34 * ramp).toFixed(4)),
+              "linear-gradient(90deg, transparent 0%, var(--kx-accent) 48%, var(--kx-ink) 50%, var(--kx-accent) 52%, transparent 100%)",
+            opacity: `calc(${Number((0.34 * ramp).toFixed(4))} * var(--kx-glow, 1))`,
             filter: "blur(6px)",
             mixBlendMode: "screen",
           }}
@@ -225,7 +225,7 @@ export const ProEffectsLayer: React.FC<ProEffectsLayerProps> = ({
             position: "absolute",
             inset: 0,
             background:
-              "linear-gradient(90deg, rgba(255,0,76,0.12) 0%, transparent 14%, transparent 86%, rgba(0,228,255,0.12) 100%)",
+              "linear-gradient(90deg, color-mix(in srgb, var(--kx-accent) 14%, transparent) 0%, transparent 14%, transparent 86%, color-mix(in srgb, var(--kx-secondary) 14%, transparent) 100%)",
             opacity: Number((0.85 * ramp).toFixed(4)),
             mixBlendMode: "screen",
           }}
@@ -238,8 +238,8 @@ export const ProEffectsLayer: React.FC<ProEffectsLayerProps> = ({
           style={{
             position: "absolute",
             inset: 0,
-            background: `radial-gradient(circle at ${leakX.toFixed(1)}% ${leakY.toFixed(1)}%, rgba(255,146,72,0.34) 0%, rgba(255,94,98,0.16) 28%, transparent 62%), radial-gradient(circle at ${(100 - leakX).toFixed(1)}% ${(100 - leakY).toFixed(1)}%, rgba(168,85,247,0.22) 0%, transparent 52%)`,
-            opacity: Number((0.92 * ramp).toFixed(4)),
+            background: `radial-gradient(circle at ${leakX.toFixed(1)}% ${leakY.toFixed(1)}%, color-mix(in srgb, var(--kx-accent) 30%, transparent) 0%, color-mix(in srgb, var(--kx-accent) 14%, transparent) 28%, transparent 62%), radial-gradient(circle at ${(100 - leakX).toFixed(1)}% ${(100 - leakY).toFixed(1)}%, color-mix(in srgb, var(--kx-secondary) 22%, transparent) 0%, transparent 52%)`,
+            opacity: `calc(${Number((0.92 * ramp).toFixed(4))} * var(--kx-glow, 1))`,
             mixBlendMode: "screen",
           }}
         />
@@ -252,7 +252,7 @@ export const ProEffectsLayer: React.FC<ProEffectsLayerProps> = ({
             position: "absolute",
             inset: 0,
             backgroundImage:
-              "repeating-linear-gradient(0deg, rgba(0,0,0,0.24) 0px, rgba(0,0,0,0.24) 1px, transparent 1px, transparent 3px), repeating-linear-gradient(90deg, rgba(255,0,0,0.025) 0px, rgba(0,255,0,0.025) 1px, rgba(0,120,255,0.025) 2px, transparent 3px)",
+              "repeating-linear-gradient(0deg, color-mix(in srgb, var(--kx-bg) 42%, transparent) 0px, color-mix(in srgb, var(--kx-bg) 42%, transparent) 1px, transparent 1px, transparent 3px), repeating-linear-gradient(90deg, color-mix(in srgb, var(--kx-accent) 4%, transparent) 0px, color-mix(in srgb, var(--kx-secondary) 4%, transparent) 1px, transparent 3px)",
             opacity: Number((0.62 * crtFlicker * ramp).toFixed(4)),
           }}
         />
@@ -291,7 +291,7 @@ export const ProEffectsLayer: React.FC<ProEffectsLayerProps> = ({
                   top: `${sliceTop}%`,
                   height: `${sliceHeight}%`,
                   background:
-                    "linear-gradient(90deg, rgba(255,0,85,0.22), transparent 35%, rgba(0,240,255,0.22))",
+                    "linear-gradient(90deg, color-mix(in srgb, var(--kx-accent) 24%, transparent), transparent 35%, color-mix(in srgb, var(--kx-secondary) 24%, transparent))",
                   mixBlendMode: "screen",
                   transform: `translate3d(${(glitchPx * 1.4).toFixed(1)}px, 0, 0)`,
                 }}
@@ -301,7 +301,7 @@ export const ProEffectsLayer: React.FC<ProEffectsLayerProps> = ({
                   position: "absolute",
                   inset: 0,
                   backgroundImage:
-                    "repeating-linear-gradient(0deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 1px, transparent 1px, transparent 4px)",
+                    "repeating-linear-gradient(0deg, color-mix(in srgb, var(--kx-ink) 6%, transparent) 0px, color-mix(in srgb, var(--kx-ink) 6%, transparent) 1px, transparent 1px, transparent 4px)",
                 }}
               />
             </>
@@ -325,8 +325,8 @@ export const ProEffectsLayer: React.FC<ProEffectsLayerProps> = ({
             background:
               "radial-gradient(ellipse 64% 58% at 50% 50%, color-mix(in srgb, var(--kx-accent) 26%, transparent) 0%, color-mix(in srgb, var(--kx-secondary) 16%, transparent) 46%, transparent 80%)",
             boxShadow:
-              "inset 0 0 90px color-mix(in srgb, var(--kx-accent) 28%, transparent), inset 0 0 42px rgba(255,255,255,0.12)",
-            opacity: Number(((0.76 + 0.18 * Math.sin(activeT * 3.1)) * ramp).toFixed(4)),
+              "inset 0 0 90px color-mix(in srgb, var(--kx-accent) 28%, transparent), inset 0 0 42px color-mix(in srgb, var(--kx-ink) 12%, transparent)",
+            opacity: `calc(${Number(((0.76 + 0.18 * Math.sin(activeT * 3.1)) * ramp).toFixed(4))} * var(--kx-glow, 1))`,
             mixBlendMode: "screen",
           }}
         />
@@ -424,9 +424,9 @@ export const ProEffectsLayer: React.FC<ProEffectsLayerProps> = ({
             top: `${(36 + Math.sin(activeT * 0.95) * 14).toFixed(2)}%`,
             height: "clamp(10px, 2.4cqh, 28px)",
             background:
-              "linear-gradient(90deg, transparent 0%, rgba(56,189,248,0.42) 22%, rgba(255,255,255,0.92) 50%, rgba(251,191,36,0.42) 78%, transparent 100%)",
+              "linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--kx-accent) 42%, transparent) 22%, color-mix(in srgb, var(--kx-ink) 88%, transparent) 50%, color-mix(in srgb, var(--kx-secondary) 42%, transparent) 78%, transparent 100%)",
             filter: "blur(5px)",
-            opacity: Number((0.68 * ramp).toFixed(4)),
+            opacity: `calc(${Number((0.68 * ramp).toFixed(4))} * var(--kx-glow, 1))`,
             mixBlendMode: "screen",
           }}
         />
@@ -439,9 +439,9 @@ export const ProEffectsLayer: React.FC<ProEffectsLayerProps> = ({
             position: "absolute",
             inset: 0,
             background:
-              "radial-gradient(circle at 50% 42%, rgba(255,104,48,0.22) 0%, rgba(220,38,38,0.14) 36%, transparent 74%)",
-            boxShadow: "inset 0 0 110px rgba(255,90,40,0.22)",
-            opacity: Number((0.78 * ramp).toFixed(4)),
+              "radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--kx-accent) 22%, transparent) 0%, color-mix(in srgb, var(--kx-secondary) 14%, transparent) 36%, transparent 74%)",
+            boxShadow: "inset 0 0 110px color-mix(in srgb, var(--kx-accent) 20%, transparent)",
+            opacity: `calc(${Number((0.78 * ramp).toFixed(4))} * var(--kx-glow, 1))`,
             mixBlendMode: "screen",
           }}
         />
@@ -458,7 +458,7 @@ export const ProEffectsLayer: React.FC<ProEffectsLayerProps> = ({
             position: "absolute",
             inset: 0,
             backgroundImage:
-              "conic-gradient(rgba(0,0,0,0.24) 90deg, transparent 90deg 180deg, rgba(0,0,0,0.24) 180deg 270deg, transparent 270deg)",
+              "conic-gradient(color-mix(in srgb, var(--kx-ink) 20%, transparent) 90deg, transparent 90deg 180deg, color-mix(in srgb, var(--kx-ink) 20%, transparent) 180deg 270deg, transparent 270deg)",
             backgroundSize: "4px 4px",
             opacity: Number((0.28 * ramp).toFixed(4)),
             mixBlendMode: "overlay",
@@ -473,8 +473,8 @@ export const ProEffectsLayer: React.FC<ProEffectsLayerProps> = ({
             position: "absolute",
             inset: 0,
             background:
-              "linear-gradient(125deg, rgba(255,0,102,0.18) 0%, rgba(255,214,0,0.12) 14%, transparent 32%, transparent 68%, rgba(0,224,255,0.16) 86%, rgba(124,58,237,0.22) 100%)",
-            opacity: Number((0.88 * ramp).toFixed(4)),
+              "linear-gradient(125deg, color-mix(in srgb, var(--kx-accent) 20%, transparent) 0%, color-mix(in srgb, var(--kx-secondary) 14%, transparent) 18%, transparent 36%, transparent 64%, color-mix(in srgb, var(--kx-secondary) 16%, transparent) 84%, color-mix(in srgb, var(--kx-accent) 22%, transparent) 100%)",
+            opacity: `calc(${Number((0.88 * ramp).toFixed(4))} * var(--kx-glow, 1))`,
             mixBlendMode: "screen",
           }}
         />
@@ -487,9 +487,9 @@ export const ProEffectsLayer: React.FC<ProEffectsLayerProps> = ({
             position: "absolute",
             inset: 0,
             backgroundImage:
-              "linear-gradient(90deg, rgba(255,255,255,0.08) 1px, transparent 1px), linear-gradient(0deg, rgba(255,255,255,0.08) 1px, transparent 1px)",
+              "linear-gradient(90deg, var(--kx-pattern) 1px, transparent 1px), linear-gradient(0deg, var(--kx-pattern) 1px, transparent 1px)",
             backgroundSize: "25% 25%",
-            opacity: Number((0.4 * ramp).toFixed(4)),
+            opacity: Number((0.6 * ramp).toFixed(4)),
           }}
         />
       )}
@@ -501,7 +501,7 @@ export const ProEffectsLayer: React.FC<ProEffectsLayerProps> = ({
             position: "absolute",
             inset: 0,
             background:
-              "linear-gradient(180deg, rgba(251,146,60,0.18) 0%, transparent 45%, rgba(14,116,144,0.24) 100%)",
+              "linear-gradient(180deg, color-mix(in srgb, var(--kx-accent) 18%, transparent) 0%, transparent 45%, color-mix(in srgb, var(--kx-secondary) 22%, transparent) 100%)",
             opacity: Number((0.85 * ramp).toFixed(4)),
             mixBlendMode: "color",
           }}

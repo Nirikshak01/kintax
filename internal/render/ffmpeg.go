@@ -370,23 +370,73 @@ func BuildFFmpegArgs(fps int, outputPath string, audio AudioMixSpec) []string {
 	return BuildFFmpegArgsWithScale(fps, outputPath, audio, 1.0)
 }
 
-// BuildFFmpegArgsWithScale constructs the full single-pass FFmpeg command line with optional video scale.
-func BuildFFmpegArgsWithScale(fps int, outputPath string, audio AudioMixSpec, scale float64) []string {
+// ClampMotionBlurSamples normalizes requested sub-frames per output frame (0=off, else [2, 8]).
+func ClampMotionBlurSamples(samples int) int {
+	if samples < 2 {
+		return 0
+	}
+	if samples > 8 {
+		return 8
+	}
+	return samples
+}
+
+// BuildMotionBlurFilter returns an FFmpeg video filter fragment that averages N sequential
+// sub-frames with tmix and selects one output frame per N inputs (zero Go-side frame buffering).
+func BuildMotionBlurFilter(fps, samples int) string {
+	n := ClampMotionBlurSamples(samples)
+	if n < 2 {
+		return ""
+	}
 	if fps <= 0 {
 		fps = 30
+	}
+	weights := make([]string, n)
+	for i := range weights {
+		weights[i] = "1"
+	}
+	return fmt.Sprintf(
+		"tmix=frames=%d:weights=%s,select=eq(mod(n\\,%d)\\,%d),setpts=N/%d/TB",
+		n, strings.Join(weights, " "), n, n-1, fps,
+	)
+}
+
+// BuildFFmpegArgsWithScale constructs the full single-pass FFmpeg command line with optional video scale.
+func BuildFFmpegArgsWithScale(fps int, outputPath string, audio AudioMixSpec, scale float64) []string {
+	return BuildFFmpegArgsWithOptions(fps, outputPath, audio, scale, 0)
+}
+
+// BuildFFmpegArgsWithOptions constructs the single-pass FFmpeg command line with optional scale
+// and streaming sub-frame motion blur (0=off, 2..8 sub-frames per output frame).
+func BuildFFmpegArgsWithOptions(fps int, outputPath string, audio AudioMixSpec, scale float64, motionBlur int) []string {
+	if fps <= 0 {
+		fps = 30
+	}
+	nBlur := ClampMotionBlurSamples(motionBlur)
+	inputFPS := fps
+	if nBlur >= 2 {
+		inputFPS = fps * nBlur
 	}
 	args := []string{
 		"-y",
 		"-f", "image2pipe",
 		"-vcodec", "mjpeg",
-		"-framerate", fmt.Sprintf("%d", fps),
+		"-framerate", fmt.Sprintf("%d", inputFPS),
 		"-i", "pipe:0",
 	}
 	args = append(args, BuildAudioFilterArgs(audio)...)
+	var vfParts []string
+	if nBlur >= 2 {
+		vfParts = append(vfParts, BuildMotionBlurFilter(fps, nBlur))
+	}
 	if scale > 0 && math.Abs(scale-1.0) > 1e-4 {
-		args = append(args, "-vf", fmt.Sprintf("scale=trunc(iw*%.4f/2)*2:trunc(ih*%.4f/2)*2", scale, scale))
+		vfParts = append(vfParts, fmt.Sprintf("scale=trunc(iw*%.4f/2)*2:trunc(ih*%.4f/2)*2", scale, scale))
 	} else {
-		args = append(args, "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2")
+		vfParts = append(vfParts, "scale=trunc(iw/2)*2:trunc(ih/2)*2")
+	}
+	args = append(args, "-vf", strings.Join(vfParts, ","))
+	if nBlur >= 2 {
+		args = append(args, "-r", fmt.Sprintf("%d", fps))
 	}
 	args = append(args,
 		"-c:v", "libx264",
@@ -409,6 +459,12 @@ func BuildFFmpegVideoOnlyArgs(fps int, outputPath string, scale float64) []strin
 
 // StartFFmpegPipeWithScale spawns ffmpeg with stdin open for MJPEG frames and optional scale.
 func StartFFmpegPipeWithScale(fps int, outputPath string, audio AudioMixSpec, scale float64) (*FFmpegPipe, error) {
+	return StartFFmpegPipeWithOptions(fps, outputPath, audio, scale, 0)
+}
+
+// StartFFmpegPipeWithOptions spawns ffmpeg with stdin open for MJPEG frames, optional scale,
+// and optional streaming sub-frame motion blur.
+func StartFFmpegPipeWithOptions(fps int, outputPath string, audio AudioMixSpec, scale float64, motionBlur int) (*FFmpegPipe, error) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		return nil, fmt.Errorf("ffmpeg not found in PATH: %w", err)
 	}
@@ -416,7 +472,7 @@ func StartFFmpegPipeWithScale(fps int, outputPath string, audio AudioMixSpec, sc
 		outputPath += ".mp4"
 	}
 
-	args := BuildFFmpegArgsWithScale(fps, outputPath, audio, scale)
+	args := BuildFFmpegArgsWithOptions(fps, outputPath, audio, scale, motionBlur)
 	cmd := exec.Command("ffmpeg", args...)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

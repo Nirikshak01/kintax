@@ -5,12 +5,12 @@ import { clamp, easeOutCubic, enterStyleToCss, getEnterStyle, lerp } from "../co
 import { resolveAssetSrc, useSceneTime } from "./context";
 
 const DEFAULT_FAN_COLORS = [
-  "#0F172A",
-  "#1D4ED8",
-  "#7C3AED",
-  "#BE123C",
-  "#0F766E",
-  "#EA580C",
+  "var(--kx-surface)",
+  "color-mix(in srgb, var(--kx-surface) 82%, var(--kx-accent))",
+  "color-mix(in srgb, var(--kx-surface) 74%, var(--kx-highlight))",
+  "color-mix(in srgb, var(--kx-surface) 88%, var(--kx-ink))",
+  "color-mix(in srgb, var(--kx-surface) 68%, var(--kx-accent))",
+  "color-mix(in srgb, var(--kx-surface) 86%, var(--kx-muted))",
 ];
 
 /**
@@ -40,10 +40,10 @@ export function computeCardFanActiveIndex(
 }
 
 export const CardFan3DView: React.FC<{ node: CardFan3DNode }> = ({ node }) => {
-  const { localT, parentDelay, themeTokens, assets, inGrid } = useSceneTime();
+  const { localT, parentDelay, themeTokens, assets, inGrid, motionPreset } = useSceneTime();
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
-    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration)
+    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration, 120, motionPreset)
   );
   const elapsed = Math.max(0, localT - effectiveDelay);
 
@@ -92,14 +92,15 @@ export const CardFan3DView: React.FC<{ node: CardFan3DNode }> = ({ node }) => {
         const zIndex = Math.round(100 - absDist * 20);
         const resolvedImg = resolveAssetSrc(assets, { src: card.src ?? card.image });
         const bgColor = card.color ?? DEFAULT_FAN_COLORS[idx % DEFAULT_FAN_COLORS.length];
+        const hasCustomBg = Boolean(card.color || resolvedImg);
 
         const cardStyle: CSSProperties = {
           position: "absolute",
           width: "clamp(155px, 28cqmin, 290px)",
           height: "clamp(205px, 37cqmin, 380px)",
-          borderRadius: "clamp(14px, 2.2cqmin, 24px)",
+          borderRadius: "var(--kx-radius, clamp(14px, 2.2cqmin, 24px))",
           backgroundColor: bgColor,
-          color: "#FFFFFF",
+          color: hasCustomBg ? "#FFFFFF" : "var(--kx-ink)",
           overflow: "hidden",
           display: "flex",
           flexDirection: "column",
@@ -109,12 +110,12 @@ export const CardFan3DView: React.FC<{ node: CardFan3DNode }> = ({ node }) => {
           borderStyle: "solid",
           borderColor:
             absDist < 0.35
-              ? "rgba(255, 255, 255, 0.42)"
-              : "rgba(255, 255, 255, 0.16)",
+              ? "color-mix(in srgb, var(--kx-accent) 55%, var(--kx-surface-border))"
+              : "var(--kx-surface-border)",
           boxShadow:
             absDist < 0.35
-              ? "0 28px 64px rgba(0, 0, 0, 0.45), 0 8px 20px rgba(0, 0, 0, 0.2)"
-              : "0 14px 30px rgba(0, 0, 0, 0.28)",
+              ? "0 28px 64px rgba(0, 0, 0, 0.3), 0 8px 20px rgba(0, 0, 0, 0.14)"
+              : "0 14px 30px rgba(0, 0, 0, 0.18)",
           transformOrigin: "50% 92%",
           transform: `translate3d(${translateX.toFixed(1)}%, ${translateY.toFixed(
             1
@@ -149,8 +150,9 @@ export const CardFan3DView: React.FC<{ node: CardFan3DNode }> = ({ node }) => {
               style={{
                 position: "absolute",
                 inset: 0,
-                backgroundImage:
-                  "linear-gradient(180deg, rgba(15,23,42,0.06) 0%, rgba(15,23,42,0.72) 100%)",
+                backgroundImage: hasCustomBg
+                  ? "linear-gradient(180deg, rgba(0,0,0,0.04) 0%, rgba(0,0,0,0.7) 100%)"
+                  : "linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--kx-bg) 32%, transparent) 100%)",
                 pointerEvents: "none",
               }}
             />
@@ -174,8 +176,9 @@ export const CardFan3DView: React.FC<{ node: CardFan3DNode }> = ({ node }) => {
                   fontFamily: themeTokens.fonts.display,
                   fontSize: "clamp(16px, 2.5cqmin, 28px)",
                   fontWeight: 700,
-                  lineHeight: 1.08,
+                  lineHeight: 1.1,
                   letterSpacing: "-0.025em",
+                  overflowWrap: "break-word",
                 }}
               >
                 {card.title}

@@ -27,6 +27,7 @@ export const PiPFrameView: React.FC<{ node: PiPFrameNode }> = ({ node }) => {
     ? 1 + (0.5 + 0.5 * Math.sin(elapsed * 8.5)) * 0.14
     : 1;
   const accent = themeTokens.colors.accent;
+  const glow = themeTokens.glow ?? 1;
   const isVideo = /\.(mp4|webm|mov)(\?|$)/i.test(node.src);
 
   return (
@@ -69,13 +70,14 @@ export const PiPFrameView: React.FC<{ node: PiPFrameNode }> = ({ node }) => {
           height: "100%",
           borderRadius: radius,
           overflow: "hidden",
-          backgroundColor: "#0F172A",
+          backgroundColor: "var(--kx-code-bg)",
           borderWidth: "2.5px",
           borderStyle: "solid",
-          borderColor: node.borderGlow ? accent : "rgba(255,255,255,0.65)",
-          boxShadow: node.borderGlow
-            ? `0 0 28px ${accent}77, 0 18px 40px rgba(0,0,0,0.45)`
-            : "0 18px 40px rgba(0,0,0,0.45)",
+          borderColor: node.borderGlow ? accent : "var(--kx-surface-border)",
+          boxShadow:
+            node.borderGlow && glow > 0
+              ? `0 0 ${Math.round(28 * glow)}px color-mix(in srgb, var(--kx-accent) ${Math.round(47 * glow)}%, transparent), 0 18px 40px rgba(0,0,0,0.32)`
+              : "0 18px 40px rgba(0,0,0,0.28)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -101,7 +103,7 @@ export const PiPFrameView: React.FC<{ node: PiPFrameNode }> = ({ node }) => {
               fontFamily: themeTokens.fonts.mono,
               fontSize: "clamp(10px, 1.3cqmin, 13px)",
               fontWeight: 700,
-              color: "rgba(255,255,255,0.7)",
+              color: "color-mix(in srgb, var(--kx-code-ink) 74%, transparent)",
               letterSpacing: "0.08em",
             }}
           >

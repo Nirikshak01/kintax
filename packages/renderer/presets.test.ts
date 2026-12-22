@@ -40,7 +40,7 @@ test("all 12 showcase presets pass Rule 5 and compile with zero errors and zero 
   const v344ExampleSource = readFileSync(v344ExamplePath, "utf8").trim();
   const tenth = PRESETS[9];
   assert.equal(tenth.id, "v344-neon-spatial");
-  assert.equal(tenth.name, "v3.4.4 Neon & 3D Lab");
+  assert.equal(tenth.name, "v3.4.4 Glass & 3D Lab");
   assert.equal(tenth.source.trim(), v344ExampleSource);
 
   const v346ExamplePath = resolve(process.cwd(), "examples/v346-kinetic-editor.oui");
@@ -50,12 +50,12 @@ test("all 12 showcase presets pass Rule 5 and compile with zero errors and zero 
   assert.equal(eleventh.name, "v3.4.6 Kinetic & Editor");
   assert.equal(eleventh.source.trim(), v346ExampleSource);
 
-  const v347ExamplePath = resolve(process.cwd(), "examples/v347-director-cut.oui");
-  const v347ExampleSource = readFileSync(v347ExamplePath, "utf8").trim();
+  const v348ExamplePath = resolve(process.cwd(), "examples/v348-director-cut.oui");
+  const v348ExampleSource = readFileSync(v348ExamplePath, "utf8").trim();
   const twelfth = PRESETS[11];
-  assert.equal(twelfth.id, "v347-director-cut");
-  assert.equal(twelfth.name, "v3.4.7 Director Cut");
-  assert.equal(twelfth.source.trim(), v347ExampleSource);
+  assert.equal(twelfth.id, "v348-director-cut");
+  assert.equal(twelfth.name, "v3.4.8 Director Cut");
+  assert.equal(twelfth.source.trim(), v348ExampleSource);
 
   for (const preset of PRESETS) {
     const { coreResult, program } = parseOpenUIWithCore(preset.source);

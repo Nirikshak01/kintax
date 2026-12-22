@@ -11,24 +11,28 @@ export const ChecklistCardView: React.FC<{ node: ChecklistCardNode }> = ({ node 
     getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration)
   );
 
-  const isDark =
+  // Explicit cardTheme prop overrides theme polarity while staying aligned to brand tokens
+  const invertCard =
     node.cardTheme === "dark"
-      ? true
+      ? !themeTokens.isDark
       : node.cardTheme === "light"
-        ? false
-        : themeTokens.isDark;
+        ? themeTokens.isDark
+        : false;
+  const cardBg = invertCard ? "var(--kx-ink)" : "var(--kx-surface)";
+  const cardInk = invertCard ? "var(--kx-bg)" : "var(--kx-ink)";
+  const cardBorder = invertCard
+    ? "1px solid color-mix(in srgb, var(--kx-bg) 16%, transparent)"
+    : "1px solid var(--kx-surface-border)";
 
   const cardStyle: CSSProperties = {
     width: "min(62cqw, 100%)",
     margin: "0 auto",
-    borderRadius: "clamp(18px, 2.8cqmin, 32px)",
-    backgroundColor: isDark ? "rgba(18, 19, 24, 0.94)" : "#FFFFFF",
-    border: isDark
-      ? "1px solid rgba(255, 255, 255, 0.1)"
-      : "1px solid rgba(15, 23, 42, 0.08)",
-    boxShadow: isDark
-      ? "0 24px 64px rgba(0, 0, 0, 0.52)"
-      : "0 20px 54px rgba(15, 23, 42, 0.08)",
+    borderRadius: "var(--kx-radius-card)",
+    backgroundColor: cardBg,
+    border: cardBorder,
+    boxShadow: "var(--kx-shadow-elevated)",
+    backdropFilter: "blur(18px)",
+    WebkitBackdropFilter: "blur(18px)",
     padding: "clamp(14px, 2.6cqmin, 32px)",
     display: "flex",
     flexDirection: "column",
@@ -41,14 +45,12 @@ export const ChecklistCardView: React.FC<{ node: ChecklistCardNode }> = ({ node 
       {node.title && (
         <div
           style={{
-            fontFamily: "var(--kx-font-sans)",
+            fontFamily: "var(--kx-font-body)",
             fontWeight: 700,
             fontSize: "clamp(14px, 2cqmin, 24px)",
-            color: isDark ? "#F8FAFC" : "#0F172A",
+            color: cardInk,
             paddingBottom: "clamp(6px, 1cqmin, 12px)",
-            borderBottom: isDark
-              ? "1px solid rgba(255, 255, 255, 0.08)"
-              : "1px solid rgba(15, 23, 42, 0.08)",
+            borderBottom: cardBorder,
           }}
         >
           {node.title}
@@ -78,17 +80,17 @@ export const ChecklistCardView: React.FC<{ node: ChecklistCardNode }> = ({ node 
                 alignItems: "center",
                 gap: "clamp(10px, 1.8cqmin, 20px)",
                 padding: "clamp(8px, 1.5cqmin, 18px) clamp(10px, 1.8cqmin, 20px)",
-                borderRadius: "clamp(10px, 1.6cqmin, 18px)",
+                borderRadius: "calc(var(--kx-radius-card) * 0.65)",
                 backgroundColor: isChecked
-                  ? isDark
-                    ? "rgba(255, 255, 255, 0.05)"
-                    : "rgba(15, 23, 42, 0.04)"
+                  ? invertCard
+                    ? "color-mix(in srgb, var(--kx-bg) 8%, transparent)"
+                    : "color-mix(in srgb, var(--kx-ink) 5%, transparent)"
                   : "transparent",
                 borderBottom:
                   idx < node.items.length - 1
-                    ? isDark
-                      ? "1px dashed rgba(255, 255, 255, 0.1)"
-                      : "1px dashed rgba(15, 23, 42, 0.1)"
+                    ? invertCard
+                      ? "1px dashed color-mix(in srgb, var(--kx-bg) 18%, transparent)"
+                      : "1px dashed var(--kx-surface-border)"
                     : "none",
               }}
             >
@@ -101,9 +103,7 @@ export const ChecklistCardView: React.FC<{ node: ChecklistCardNode }> = ({ node 
                   borderRadius: "clamp(5px, 0.8cqmin, 9px)",
                   border: isChecked
                     ? "2px solid var(--kx-accent)"
-                    : isDark
-                      ? "2px dashed rgba(255, 255, 255, 0.34)"
-                      : "2px dashed rgba(15, 23, 42, 0.28)",
+                    : `2px dashed color-mix(in srgb, ${cardInk} 34%, transparent)`,
                   backgroundColor: isChecked ? "var(--kx-accent)" : "transparent",
                   display: "flex",
                   alignItems: "center",
@@ -117,7 +117,7 @@ export const ChecklistCardView: React.FC<{ node: ChecklistCardNode }> = ({ node 
                     <path
                       d="M5 13l4 4L19 7"
                       fill="none"
-                      stroke="#FFFFFF"
+                      stroke="var(--kx-accent-ink)"
                       strokeWidth="3.2"
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -135,10 +135,10 @@ export const ChecklistCardView: React.FC<{ node: ChecklistCardNode }> = ({ node 
                   position: "relative",
                   display: "inline-flex",
                   alignItems: "center",
-                  fontFamily: "var(--kx-font-sans)",
+                  fontFamily: "var(--kx-font-body)",
                   fontWeight: 600,
                   fontSize: "clamp(15px, 2.4cqmin, 30px)",
-                  color: isDark ? "#F8FAFC" : "#111827",
+                  color: cardInk,
                   opacity: Number((1 - strikeP * 0.42).toFixed(3)),
                 }}
               >
@@ -152,8 +152,8 @@ export const ChecklistCardView: React.FC<{ node: ChecklistCardNode }> = ({ node 
                       top: "52%",
                       height: "clamp(2px, 0.26cqmin, 3px)",
                       width: `${(strikeP * 100).toFixed(1)}%`,
-                      backgroundColor: isDark ? "#F8FAFC" : "#111827",
-                      borderRadius: "999px",
+                      backgroundColor: cardInk,
+                      borderRadius: "var(--kx-radius-pill)",
                     }}
                   />
                 )}

@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { EnterAnim } from "../../lang/types";
+import type { EnterAnim, MotionPreset } from "../../lang/types";
 
 export type EasingFn = (t: number) => number;
 
@@ -22,6 +22,24 @@ export const SPRING_PRESETS: Record<
   editorial: { stiffness: 200, damping: 24, mass: 1.1 },
   heavy: { stiffness: 160, damping: 22, mass: 1.8 },
 };
+
+export interface MotionPresetConfig {
+  defaultSpring: SpringPresetName;
+  durationScale: number;
+  staggerScale: number;
+}
+
+export const MOTION_PRESETS: Record<MotionPreset, MotionPresetConfig> = {
+  calm: { defaultSpring: "editorial", durationScale: 1.25, staggerScale: 1.3 },
+  snappy: { defaultSpring: "snappy", durationScale: 0.85, staggerScale: 0.8 },
+  bouncy: { defaultSpring: "bouncy", durationScale: 1.0, staggerScale: 0.95 },
+};
+
+export function resolveMotionPreset(
+  preset?: MotionPreset
+): MotionPresetConfig | undefined {
+  return preset ? MOTION_PRESETS[preset] : undefined;
+}
 
 /* ============================================================================
  * Scalar & Interpolation Helpers
@@ -201,9 +219,13 @@ export function getEnterStyle(
   localT: number,
   delay = 0,
   duration = 0.6,
-  bpm = 120
+  bpm = 120,
+  motionPreset?: MotionPreset
 ): EnterStyleResult {
-  const safeDuration = Math.max(0.05, duration);
+  const mCfg = resolveMotionPreset(motionPreset);
+  const safeDuration = Math.max(0.05, duration * (mCfg?.durationScale ?? 1));
+  const springFor = (fallback: SpringPresetName): SpringPresetName =>
+    mCfg ? mCfg.defaultSpring : fallback;
   const elapsed = localT - delay;
 
   if (anim === "none") {
@@ -408,8 +430,8 @@ export function getEnterStyle(
 
   switch (anim) {
     case "spring-up": {
-      const s = spring(localT, { preset: "snappy", delay });
-      const opacity = clamp(remap(elapsed, 0, 0.22, 0, 1, easeOutCubic), 0, 1);
+      const s = spring(localT, { preset: springFor("snappy"), delay });
+      const opacity = clamp(remap(elapsed, 0, 0.22 * (mCfg?.durationScale ?? 1), 0, 1, easeOutCubic), 0, 1);
       const y = lerp(4, 0, s);
       return {
         opacity,
@@ -420,8 +442,8 @@ export function getEnterStyle(
     }
 
     case "spring-scale": {
-      const s = spring(localT, { preset: "bouncy", delay });
-      const opacity = clamp(remap(elapsed, 0, 0.18, 0, 1, easeOutCubic), 0, 1);
+      const s = spring(localT, { preset: springFor("bouncy"), delay });
+      const opacity = clamp(remap(elapsed, 0, 0.18 * (mCfg?.durationScale ?? 1), 0, 1, easeOutCubic), 0, 1);
       const scale = lerp(0.84, 1, s);
       return {
         opacity,
@@ -461,8 +483,8 @@ export function getEnterStyle(
     }
 
     case "slide-left": {
-      const s = spring(localT, { preset: "editorial", delay });
-      const opacity = clamp(remap(elapsed, 0, 0.22, 0, 1, easeOutCubic), 0, 1);
+      const s = spring(localT, { preset: springFor("editorial"), delay });
+      const opacity = clamp(remap(elapsed, 0, 0.22 * (mCfg?.durationScale ?? 1), 0, 1, easeOutCubic), 0, 1);
       const x = lerp(8, 0, s);
       return {
         opacity,
@@ -473,8 +495,8 @@ export function getEnterStyle(
     }
 
     case "slide-right": {
-      const s = spring(localT, { preset: "editorial", delay });
-      const opacity = clamp(remap(elapsed, 0, 0.22, 0, 1, easeOutCubic), 0, 1);
+      const s = spring(localT, { preset: springFor("editorial"), delay });
+      const opacity = clamp(remap(elapsed, 0, 0.22 * (mCfg?.durationScale ?? 1), 0, 1, easeOutCubic), 0, 1);
       const x = lerp(-8, 0, s);
       return {
         opacity,
@@ -485,8 +507,8 @@ export function getEnterStyle(
     }
 
     case "pop-tilt": {
-      const s = spring(localT, { preset: "bouncy", delay });
-      const opacity = clamp(remap(elapsed, 0, 0.18, 0, 1, easeOutCubic), 0, 1);
+      const s = spring(localT, { preset: springFor("bouncy"), delay });
+      const opacity = clamp(remap(elapsed, 0, 0.18 * (mCfg?.durationScale ?? 1), 0, 1, easeOutCubic), 0, 1);
       const scale = lerp(0.75, 1, s);
       const rot = lerp(-5, 0, s);
       return {
@@ -509,8 +531,8 @@ export function getEnterStyle(
     }
 
     case "stretch-x": {
-      const s = spring(localT, { preset: "snappy", delay });
-      const opacity = clamp(remap(elapsed, 0, 0.14, 0, 1, easeOutCubic), 0, 1);
+      const s = spring(localT, { preset: springFor("snappy"), delay });
+      const opacity = clamp(remap(elapsed, 0, 0.14 * (mCfg?.durationScale ?? 1), 0, 1, easeOutCubic), 0, 1);
       const sx = lerp(2.4, 1, s);
       return {
         opacity,
@@ -535,8 +557,8 @@ export function getEnterStyle(
     }
 
     case "flip-3d": {
-      const s = spring(localT, { preset: "snappy", delay });
-      const opacity = clamp(remap(elapsed, 0, 0.16, 0, 1, easeOutCubic), 0, 1);
+      const s = spring(localT, { preset: springFor("snappy"), delay });
+      const opacity = clamp(remap(elapsed, 0, 0.16 * (mCfg?.durationScale ?? 1), 0, 1, easeOutCubic), 0, 1);
       const rot = lerp(-75, 0, s);
       return {
         opacity,
@@ -583,8 +605,8 @@ export function getEnterStyle(
     }
 
     case "letter-stretch": {
-      const s = spring(localT, { preset: "bouncy", delay });
-      const opacity = clamp(remap(elapsed, 0, 0.14, 0, 1, easeOutCubic), 0, 1);
+      const s = spring(localT, { preset: springFor("bouncy"), delay });
+      const opacity = clamp(remap(elapsed, 0, 0.14 * (mCfg?.durationScale ?? 1), 0, 1, easeOutCubic), 0, 1);
       const sx = lerp(2.15, 1, s);
       const sy = lerp(0.76, 1, s);
       const settled = Math.abs(sx - 1) < 0.0005 && Math.abs(sy - 1) < 0.0005;
@@ -599,8 +621,8 @@ export function getEnterStyle(
     }
 
     case "word-stagger-pop": {
-      const s = spring(localT, { preset: "bouncy", delay });
-      const opacity = clamp(remap(elapsed, 0, 0.15, 0, 1, easeOutCubic), 0, 1);
+      const s = spring(localT, { preset: springFor("bouncy"), delay });
+      const opacity = clamp(remap(elapsed, 0, 0.15 * (mCfg?.durationScale ?? 1), 0, 1, easeOutCubic), 0, 1);
       const scale = lerp(0.68, 1, s);
       const y = lerp(2.4, 0, s);
       const settled = Math.abs(scale - 1) < 0.0005 && Math.abs(y) < 0.002;
@@ -665,8 +687,8 @@ export function getEnterStyle(
     }
 
     case "spring-drop": {
-      const s = spring(localT, { preset: "bouncy", delay });
-      const opacity = clamp(remap(elapsed, 0, 0.18, 0, 1, easeOutCubic), 0, 1);
+      const s = spring(localT, { preset: springFor("bouncy"), delay });
+      const opacity = clamp(remap(elapsed, 0, 0.18 * (mCfg?.durationScale ?? 1), 0, 1, easeOutCubic), 0, 1);
       const y = lerp(-10, 0, s);
       const scale = lerp(0.96, 1, s);
       return {
@@ -678,8 +700,8 @@ export function getEnterStyle(
     }
 
     case "elastic-pop": {
-      const s = spring(localT, { preset: "bouncy", delay });
-      const opacity = clamp(remap(elapsed, 0, 0.14, 0, 1, easeOutCubic), 0, 1);
+      const s = spring(localT, { preset: springFor("bouncy"), delay });
+      const opacity = clamp(remap(elapsed, 0, 0.14 * (mCfg?.durationScale ?? 1), 0, 1, easeOutCubic), 0, 1);
       const scale = lerp(0.45, 1, s);
       return {
         opacity,
@@ -725,8 +747,8 @@ export function getEnterStyle(
     }
 
     case "card-deal": {
-      const s = spring(localT, { preset: "snappy", delay });
-      const opacity = clamp(remap(elapsed, 0, 0.2, 0, 1, easeOutCubic), 0, 1);
+      const s = spring(localT, { preset: springFor("snappy"), delay });
+      const opacity = clamp(remap(elapsed, 0, 0.2 * (mCfg?.durationScale ?? 1), 0, 1, easeOutCubic), 0, 1);
       const x = lerp(-12, 0, s);
       const y = lerp(6, 0, s);
       const rot = lerp(-14, 0, s);
@@ -756,8 +778,8 @@ export function getEnterStyle(
     }
 
     case "kinetic-skew": {
-      const s = spring(localT, { preset: "snappy", delay });
-      const opacity = clamp(remap(elapsed, 0, 0.16, 0, 1, easeOutCubic), 0, 1);
+      const s = spring(localT, { preset: springFor("snappy"), delay });
+      const opacity = clamp(remap(elapsed, 0, 0.16 * (mCfg?.durationScale ?? 1), 0, 1, easeOutCubic), 0, 1);
       const x = lerp(-6, 0, s);
       const skew = lerp(-22, 0, s);
       const settled = Math.abs(x) < 0.01 && Math.abs(skew) < 0.08;

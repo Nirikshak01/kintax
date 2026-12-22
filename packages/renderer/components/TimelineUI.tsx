@@ -20,8 +20,8 @@ export function computeTimelinePlayhead(
 const TRACK_PALETTE = [
   "var(--kx-accent)",
   "var(--kx-secondary)",
-  "#38BDF8",
-  "#A855F7",
+  "color-mix(in srgb, var(--kx-accent) 65%, var(--kx-ink))",
+  "var(--kx-warning)",
 ];
 
 export const TimelineUIView: React.FC<{ node: TimelineUINode }> = ({ node }) => {
@@ -82,7 +82,7 @@ export const TimelineUIView: React.FC<{ node: TimelineUINode }> = ({ node }) => 
               height: "1cqmin",
               borderRadius: "999px",
               backgroundColor: "var(--kx-accent)",
-              boxShadow: "0 0 0.8cqmin var(--kx-accent)",
+              boxShadow: "0 0 calc(0.8cqmin * var(--kx-glow, 1)) var(--kx-accent)",
               flexShrink: 0,
             }}
           />
@@ -241,9 +241,11 @@ export const TimelineUIView: React.FC<{ node: TimelineUINode }> = ({ node }) => 
                           top: "50%",
                           width: "1.15cqmin",
                           height: "1.15cqmin",
-                          backgroundColor: hit ? "#FFFFFF" : barColor,
+                          backgroundColor: hit ? "var(--kx-bg-elevated)" : barColor,
                           border: `1.5px solid ${barColor}`,
-                          boxShadow: hit ? `0 0 0.8cqmin ${barColor}` : "none",
+                          boxShadow: hit
+                            ? `0 0 calc(0.8cqmin * var(--kx-glow, 1)) ${barColor}`
+                            : "none",
                           transform: "translate(-50%, -50%) rotate(45deg)",
                         }}
                       />
@@ -273,7 +275,7 @@ export const TimelineUIView: React.FC<{ node: TimelineUINode }> = ({ node }) => 
                 bottom: 0,
                 width: "max(1.5px, 0.22cqmin)",
                 backgroundColor: "var(--kx-accent)",
-                boxShadow: "0 0 1.1cqmin var(--kx-accent)",
+                boxShadow: "0 0 calc(1.1cqmin * var(--kx-glow, 1)) var(--kx-accent)",
                 transform: "translateX(-50%)",
               }}
             >

@@ -6,11 +6,10 @@ import { ComponentListRenderer } from "./ComponentRenderer";
 import { useSceneTime } from "./context";
 
 const DEFAULT_NEON_COLORS = [
-  "#60A5FA",
-  "#3B82F6",
-  "#93C5FD",
-  "#64748B",
-  "#3B82F6",
+  "var(--kx-accent)",
+  "var(--kx-secondary)",
+  "var(--kx-surface-border)",
+  "var(--kx-accent)",
 ];
 
 /**
@@ -44,6 +43,7 @@ export function computeNeonBorderState(
 
 export const NeonBorderBoxView: React.FC<{ node: NeonBorderBoxNode }> = ({ node }) => {
   const { localT, parentDelay, themeTokens, inGrid } = useSceneTime();
+  const glowScale = themeTokens.glow ?? 1;
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
     getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration)
@@ -63,20 +63,19 @@ export const NeonBorderBoxView: React.FC<{ node: NeonBorderBoxNode }> = ({ node 
     ...enterCss,
   };
 
-  const conicBg = `conic-gradient(from ${state.angleDeg}deg, ${colorStops})`;
+  const conicBg =
+    glowScale > 0
+      ? `conic-gradient(from ${state.angleDeg}deg, ${colorStops})`
+      : "var(--kx-surface-border)";
 
   const innerStyle: CSSProperties = {
     position: "relative",
     zIndex: 2,
     borderRadius: `${Math.max(2, radius - 1.5)}px`,
-    background: themeTokens.isDark
-      ? "linear-gradient(160deg, rgba(20, 22, 29, 0.9) 0%, rgba(12, 13, 18, 0.94) 100%)"
-      : "linear-gradient(160deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.96) 100%)",
-    backdropFilter: "blur(20px) saturate(150%)",
-    WebkitBackdropFilter: "blur(20px) saturate(150%)",
-    boxShadow: themeTokens.isDark
-      ? "inset 0 1px 0 rgba(255,255,255,0.14), 0 20px 48px rgba(0,0,0,0.42)"
-      : "inset 0 1px 0 rgba(255,255,255,0.92), 0 18px 42px rgba(15,23,42,0.08)",
+    background: "var(--kx-surface)",
+    backdropFilter: "blur(20px) saturate(140%)",
+    WebkitBackdropFilter: "blur(20px) saturate(140%)",
+    boxShadow: "var(--kx-shadow-card)",
     padding: "clamp(16px, 2.8cqmin, 36px)",
     display: "flex",
     flexDirection: "column",
@@ -91,33 +90,37 @@ export const NeonBorderBoxView: React.FC<{ node: NeonBorderBoxNode }> = ({ node 
       data-angle={state.angleDeg}
       style={outerStyle}
     >
-      {/* Dual-layer soft outer optical rim sheen */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: "absolute",
-          inset: "-4px",
-          borderRadius: `${radius + 4}px`,
-          background: conicBg,
-          filter: "blur(18px)",
-          opacity: Number((state.glowOpacity * (themeTokens.isDark ? 0.22 : 0.14)).toFixed(3)),
-          pointerEvents: "none",
-          zIndex: 0,
-        }}
-      />
-      <div
-        aria-hidden="true"
-        style={{
-          position: "absolute",
-          inset: "-1px",
-          borderRadius: `${radius + 1}px`,
-          background: conicBg,
-          filter: "blur(6px)",
-          opacity: Number((state.glowOpacity * (themeTokens.isDark ? 0.34 : 0.2)).toFixed(3)),
-          pointerEvents: "none",
-          zIndex: 0,
-        }}
-      />
+      {/* Dual-layer soft outer optical rim sheen scaled by brand glow */}
+      {glowScale > 0 && (
+        <>
+          <div
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              inset: "-4px",
+              borderRadius: `${radius + 4}px`,
+              background: conicBg,
+              filter: "blur(18px)",
+              opacity: Number((state.glowOpacity * glowScale * (themeTokens.isDark ? 0.24 : 0.14)).toFixed(3)),
+              pointerEvents: "none",
+              zIndex: 0,
+            }}
+          />
+          <div
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              inset: "-1px",
+              borderRadius: `${radius + 1}px`,
+              background: conicBg,
+              filter: "blur(6px)",
+              opacity: Number((state.glowOpacity * glowScale * (themeTokens.isDark ? 0.34 : 0.2)).toFixed(3)),
+              pointerEvents: "none",
+              zIndex: 0,
+            }}
+          />
+        </>
+      )}
 
       {/* Crisp traveling conic perimeter stroke */}
       <div

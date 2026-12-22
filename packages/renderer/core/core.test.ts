@@ -262,7 +262,7 @@ test("getOpenUISchemaCatalog includes all 73 components and version metadata", (
   const cat = getOpenUISchemaCatalog();
   assert.equal(cat.componentCount, 73);
   assert.equal(cat.components.length, 73);
-  assert.equal(cat.schemaVersion, "3.4.7");
+  assert.equal(cat.schemaVersion, "3.4.8");
   assert.ok(cat.minVersion.length > 0);
   assert.ok(cat.themes.includes("cyber-terminal"));
 });

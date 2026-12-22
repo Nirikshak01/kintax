@@ -35,13 +35,13 @@ export function computeAIGlowPromptState(
 
 export const AIGlowPromptView: React.FC<{ node: AIGlowPromptNode }> = ({ node }) => {
   const { localT, parentDelay, themeTokens, inGrid } = useSceneTime();
-  const isDark = themeTokens.isDark;
+  const glowScale = themeTokens.glow ?? 1;
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
     getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration)
   );
   const state = computeAIGlowPromptState(node, localT, inGrid ? parentDelay : 0);
-  const glowColor = node.glowColor ?? "#3B82F6";
+  const glowColor = node.glowColor ?? "var(--kx-accent)";
   const lastChar = state.typed.slice(-1);
   const prefixText = state.typed.slice(0, -1);
 
@@ -49,18 +49,15 @@ export const AIGlowPromptView: React.FC<{ node: AIGlowPromptNode }> = ({ node })
     position: "relative",
     width: "min(76cqw, 100%)",
     margin: "0 auto",
-    borderRadius: "clamp(16px, 2.4cqmin, 28px)",
-    background: isDark
-      ? "linear-gradient(160deg, rgba(20, 22, 29, 0.9) 0%, rgba(12, 13, 18, 0.94) 100%)"
-      : "linear-gradient(160deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.98) 100%)",
-    backdropFilter: "blur(20px) saturate(150%)",
-    WebkitBackdropFilter: "blur(20px) saturate(150%)",
-    border: isDark
-      ? "1px solid rgba(255, 255, 255, 0.12)"
-      : "1px solid rgba(15, 23, 42, 0.09)",
-    boxShadow: isDark
-      ? `0 22px 54px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255,255,255,0.12), 0 0 28px ${glowColor}16`
-      : `0 20px 46px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255,255,255,0.95)`,
+    borderRadius: "var(--kx-radius-card)",
+    background: "var(--kx-surface)",
+    backdropFilter: "blur(20px) saturate(140%)",
+    WebkitBackdropFilter: "blur(20px) saturate(140%)",
+    border: "1px solid var(--kx-surface-border)",
+    boxShadow:
+      glowScale > 0
+        ? `var(--kx-shadow-elevated), 0 0 ${Math.round(28 * glowScale)}px color-mix(in srgb, ${glowColor} ${Math.round(22 * glowScale)}%, transparent)`
+        : "var(--kx-shadow-elevated)",
     padding: "clamp(16px, 2.8cqmin, 34px)",
     display: "flex",
     flexDirection: "column",
@@ -76,20 +73,22 @@ export const AIGlowPromptView: React.FC<{ node: AIGlowPromptNode }> = ({ node })
       data-typing={state.isTyping ? "true" : "false"}
       style={cardStyle}
     >
-      {/* Subtle top-edge optical reflection */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: "absolute",
-          top: "-28%",
-          left: `${20 + state.progress * 45}%`,
-          width: "48%",
-          height: "75%",
-          background: `radial-gradient(circle, ${glowColor}${isDark ? "22" : "14"} 0%, transparent 72%)`,
-          filter: "blur(26px)",
-          pointerEvents: "none",
-        }}
-      />
+      {/* Subtle top-edge optical reflection scaled by brand glow */}
+      {glowScale > 0 && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            top: "-28%",
+            left: `${20 + state.progress * 45}%`,
+            width: "48%",
+            height: "75%",
+            background: `radial-gradient(circle, color-mix(in srgb, ${glowColor} ${Math.round(24 * glowScale)}%, transparent) 0%, transparent 72%)`,
+            filter: "blur(26px)",
+            pointerEvents: "none",
+          }}
+        />
+      )}
 
       {/* Active typed line with soft focus halo */}
       <div
@@ -99,12 +98,12 @@ export const AIGlowPromptView: React.FC<{ node: AIGlowPromptNode }> = ({ node })
           minHeight: "clamp(28px, 4.4cqmin, 56px)",
           display: "flex",
           alignItems: "center",
-          fontFamily: "var(--kx-font-sans)",
+          fontFamily: "var(--kx-font-body)",
           fontSize: "clamp(18px, 3.2cqmin, 40px)",
           fontWeight: 500,
           lineHeight: 1.25,
           letterSpacing: "-0.025em",
-          color: isDark ? "#F8FAFC" : "#0F172A",
+          color: "var(--kx-ink)",
           whiteSpace: "pre-wrap",
           wordBreak: "break-word",
         }}
@@ -114,8 +113,11 @@ export const AIGlowPromptView: React.FC<{ node: AIGlowPromptNode }> = ({ node })
           {lastChar && (
             <span
               style={{
-                color: isDark ? "#FFFFFF" : "#0F172A",
-                textShadow: isDark ? `0 0 12px ${glowColor}66` : "none",
+                color: "var(--kx-ink)",
+                textShadow:
+                  glowScale > 0
+                    ? `0 0 ${Math.round(12 * glowScale)}px color-mix(in srgb, ${glowColor} ${Math.round(45 * glowScale)}%, transparent)`
+                    : "none",
               }}
             >
               {lastChar}
@@ -131,7 +133,10 @@ export const AIGlowPromptView: React.FC<{ node: AIGlowPromptNode }> = ({ node })
               verticalAlign: "-0.14em",
               borderRadius: "2px",
               backgroundColor: glowColor,
-              boxShadow: isDark ? `0 0 8px ${glowColor}88` : "none",
+              boxShadow:
+                glowScale > 0
+                  ? `0 0 ${Math.round(8 * glowScale)}px color-mix(in srgb, ${glowColor} ${Math.round(55 * glowScale)}%, transparent)`
+                  : "none",
               opacity: state.caretOpacity,
             }}
           />
@@ -148,9 +153,7 @@ export const AIGlowPromptView: React.FC<{ node: AIGlowPromptNode }> = ({ node })
             justifyContent: "space-between",
             gap: "clamp(8px, 1.4cqmin, 16px)",
             paddingTop: "clamp(8px, 1.2cqmin, 14px)",
-            borderTop: isDark
-              ? "1px solid rgba(255, 255, 255, 0.08)"
-              : "1px solid rgba(15, 23, 42, 0.07)",
+            borderTop: "1px solid var(--kx-surface-border)",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "clamp(6px, 1cqmin, 12px)", flexWrap: "wrap" }}>
@@ -160,11 +163,11 @@ export const AIGlowPromptView: React.FC<{ node: AIGlowPromptNode }> = ({ node })
                 alignItems: "center",
                 gap: "0.45em",
                 padding: "0.38em 0.72em",
-                borderRadius: "999px",
-                backgroundColor: isDark ? "rgba(255, 255, 255, 0.07)" : "rgba(15, 23, 42, 0.04)",
-                border: isDark ? "1px solid rgba(255, 255, 255, 0.12)" : "1px solid rgba(15, 23, 42, 0.08)",
-                color: isDark ? "#CBD5E1" : "#475569",
-                fontFamily: "var(--kx-font-sans)",
+                borderRadius: "var(--kx-radius-pill)",
+                backgroundColor: "color-mix(in srgb, var(--kx-ink) 6%, transparent)",
+                border: "1px solid var(--kx-surface-border)",
+                color: "var(--kx-muted)",
+                fontFamily: "var(--kx-font-body)",
                 fontSize: "max(12px, 1.55cqmin)",
               }}
             >
@@ -178,11 +181,11 @@ export const AIGlowPromptView: React.FC<{ node: AIGlowPromptNode }> = ({ node })
                   alignItems: "center",
                   gap: "0.35em",
                   padding: "0.35em 0.78em",
-                  borderRadius: "999px",
-                  backgroundColor: isDark ? "rgba(255, 255, 255, 0.06)" : "rgba(15, 23, 42, 0.04)",
-                  border: isDark ? "1px solid rgba(255, 255, 255, 0.11)" : "1px solid rgba(15, 23, 42, 0.08)",
-                  color: isDark ? "#E2E8F0" : "#1E293B",
-                  fontFamily: "var(--kx-font-sans)",
+                  borderRadius: "var(--kx-radius-pill)",
+                  backgroundColor: "color-mix(in srgb, var(--kx-ink) 6%, transparent)",
+                  border: "1px solid var(--kx-surface-border)",
+                  color: "var(--kx-ink)",
+                  fontFamily: "var(--kx-font-body)",
                   fontSize: "max(12px, 1.55cqmin)",
                   fontWeight: 500,
                 }}
@@ -198,10 +201,10 @@ export const AIGlowPromptView: React.FC<{ node: AIGlowPromptNode }> = ({ node })
                 justifyContent: "center",
                 width: "clamp(24px, 3cqmin, 34px)",
                 height: "clamp(24px, 3cqmin, 34px)",
-                borderRadius: "999px",
-                backgroundColor: isDark ? "rgba(255, 255, 255, 0.06)" : "rgba(15, 23, 42, 0.04)",
-                border: isDark ? "1px solid rgba(255, 255, 255, 0.11)" : "1px solid rgba(15, 23, 42, 0.08)",
-                color: isDark ? "#CBD5E1" : "#475569",
+                borderRadius: "var(--kx-radius-pill)",
+                backgroundColor: "color-mix(in srgb, var(--kx-ink) 6%, transparent)",
+                border: "1px solid var(--kx-surface-border)",
+                color: "var(--kx-muted)",
               }}
             >
               <Plus size={14} strokeWidth={2} />
@@ -215,14 +218,16 @@ export const AIGlowPromptView: React.FC<{ node: AIGlowPromptNode }> = ({ node })
               justifyContent: "center",
               width: "clamp(28px, 3.6cqmin, 42px)",
               height: "clamp(28px, 3.6cqmin, 42px)",
-              borderRadius: "999px",
-              background: state.progress >= 1
-                ? glowColor
-                : isDark
-                  ? "rgba(255, 255, 255, 0.14)"
-                  : "rgba(15, 23, 42, 0.12)",
-              color: "#FFFFFF",
-              boxShadow: state.progress >= 1 ? `0 6px 18px ${glowColor}44` : "none",
+              borderRadius: "var(--kx-radius-pill)",
+              background:
+                state.progress >= 1
+                  ? glowColor
+                  : "color-mix(in srgb, var(--kx-ink) 14%, transparent)",
+              color: state.progress >= 1 ? "var(--kx-accent-ink)" : "var(--kx-ink)",
+              boxShadow:
+                state.progress >= 1 && glowScale > 0
+                  ? `0 6px 18px color-mix(in srgb, ${glowColor} ${Math.round(35 * glowScale)}%, transparent)`
+                  : "none",
               flexShrink: 0,
             }}
           >

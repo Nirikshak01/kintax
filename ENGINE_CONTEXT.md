@@ -1,4 +1,4 @@
-# Kintax v3.4.7 — Ground-Truth Engine Context (`ENGINE_CONTEXT.md`)
+# Kintax v3.4.8 — Ground-Truth Engine Context (`ENGINE_CONTEXT.md`)
 
 Authoritative technical blueprint derived directly from the repository source files for Go CLI + MCP Server integration (`kintax mcp`, `kintax render`, `kintax inspect`) and `go:embed` bundling.
 
@@ -44,12 +44,13 @@ Authoritative technical blueprint derived directly from the repository source fi
 - `/index.html` — HTML entry point with Google Fonts preload and `/src/main.tsx` script tag.
 - `/metadata.json` — Application metadata and capability declarations.
 - `/public/_redirects` — Preserved SPA rewrite rule (`/* /index.html 200`).
-- `/SKILL.md` — Kintax v3.4.2 Agentic Motion Director guide (closed-loop verify workflow, 41 components, 14 themes, 22 transitions, 18 enters, 11 effects, 19 backdrops, verified SFX/BGM IDs, VO/BGM loudness rule, and 6 CI-verified Golden Recipes).
+- `/SKILL.md` — Kintax v3.4.8 Agentic Motion Director guide (73 components, 14 themes, 32 transitions, 28 enters, 23 effects, 3 motion presets, 19 backdrops, brand tokens, verified SFX/BGM IDs, VO/BGM loudness rule, and 6 CI-verified recipes; synced with `skill-sync.test.ts`).
 - `/CLI_MCP_CONTRACT.md` — Reference worker architecture (Chromium flags, `Page.captureScreenshot` → FFmpeg `image2pipe`, `adelay` + `amix` audio filter graph, CLI/MCP schemas).
 - `/ENGINE_CONTEXT.md` — Ground-truth architecture and Go handoff specification.
+- `/docs/color-audit.md` — Complete Phase 0 audit of hardcoded colors replaced with `--kx-*` tokens.
 - `/V2_5_UPGRADE_MANIFEST.md` — Archived v2.5 merge log (superseded by `README.md` and `ENGINE_CONTEXT.md`).
 - `/MERGE_NOTES.md` — Archived v3.0.0/v3.0.1 bugfix log (superseded by `README.md` and `ENGINE_CONTEXT.md`).
-- `/README.md` — Repository overview highlighting Kintax v3.4.2 capabilities and commands.
+- `/README.md` — Repository overview highlighting Kintax v3.4.8 capabilities and commands.
 
 ### App Entry (`src/`)
 - `/src/main.tsx` — Mounts React `createRoot` on `#root` and imports `./index.css`.
@@ -63,13 +64,14 @@ Authoritative technical blueprint derived directly from the repository source fi
 - `/packages/lang/library.ts` — Official `@openuidev/lang-core` positional Zod definitions for all 41 components (`kintaxLibrary`).
 - `/packages/lang/parser.ts` — Exports `tokenize`, `parseOpenUI`, and `Token`; deterministic, non-throwing streaming parser that auto-recovers broken lines and ignores incomplete trailing statements (`isStreamingPartial`).
 - `/packages/lang/compiler.ts` — Exports `compileAst` and `compileOpenUI`; resolves identifier references, validates semantic sub-targets (`INVALID_TARGET_PART`), unifies grid timing via `computeGridItemTiming`, detects circular refs and forbidden coordinate props, clamps transition overlaps to `<= 50%`, and collects sorted `audioCues` and `imageAssets`.
-- `/packages/lang/prompt.ts` — Exports `getOpenUISystemPrompt` and `getOpenUISchemaCatalog` (`schemaVersion: "3.4.2"`), library-generated directly from `kintaxLibrary`.
+- `/packages/lang/brand.ts` — v3.4.8 brand token resolution, derived palette synthesis, WCAG 4.5:1 / 3:1 contrast auto-correction + warning diagnostics, offline font validation, and `glow` scaling (defaults to `0` when `brand` is provided).
+- `/packages/lang/prompt.ts` — Exports `getOpenUISystemPrompt` and `getOpenUISchemaCatalog` (`schemaVersion: "3.4.8"`, incl. `motionPresets`), library-generated directly from `kintaxLibrary`.
 - `/packages/lang/index.ts` — Barrel re-exporting `./types`, `./parser`, `./compiler`, `./prompt`, `./library`, `./targets`, and sample programs.
-- `/packages/lang/lang.test.ts` — Node `test` suite verifying v3.4.2 compilation, sub-target validation, `SKILL.md` Golden Recipes, error recovery, and `getOpenUISystemPrompt`.
+- `/packages/lang/lang.test.ts` — Node `test` suite verifying compilation, sub-target validation, `SKILL.md` recipes, error recovery, and `getOpenUISystemPrompt`.
 
 ### Renderer Core (`packages/renderer/core/`)
-- `/packages/renderer/core/physics.ts` — Exports analytical damped harmonic `spring()` (`SPRING_PRESETS`: `snappy`, `bouncy`, `editorial`, `heavy`), easings (`linear`, `easeOutCubic`, `easeOutExpo`, `easeInOutQuint`, `easeOutBack`), `clamp`, `lerp`, `remap`, `stagger`, `seededRandom` / `deterministicUnit`, `getEnterStyle` / `enterStyleToCss` (all 14 enters incl. `stretch-x`, `slam-blur`, `flip-3d`, `glitch-cut`), `getImpactShake` (`ImpactShakeResult`), `getVelocityBlur`, `getTypewriterText`, and `getScrambleText`.
-- `/packages/renderer/core/themes.ts` — Exports `ThemeTokens`, `THEMES`, `getTheme`, and `ensureThemeFonts` for all 14 curated themes with `--kx-bloom` support.
+- `/packages/renderer/core/physics.ts` — Exports analytical damped harmonic `spring()` (`SPRING_PRESETS`), `MOTION_PRESETS` (`calm`, `snappy`, `bouncy`), `resolveMotionPreset`, easings, `clamp`, `lerp`, `remap`, `stagger`, `seededRandom` / `deterministicUnit`, `getEnterStyle` (motion-preset aware), `getImpactShake`, `getVelocityBlur`, `getTypewriterText`, and `getScrambleText`.
+- `/packages/renderer/core/themes.ts` — Exports `ThemeTokens`, `THEMES`, `getTheme`, `resolveBrandTheme`, and `ensureThemeFonts` for all 14 curated themes with `--kx-glow`, semantic status vars, and `--kx-bloom` support.
 - `/packages/renderer/core/clock.tsx` — Exports `StageClockProvider`, `useClock`, `getAspectDimensions`, `getAspectClassName`, `KintaxStageMeta`, `KintaxLoadResult`, `ClockContextValue`, and attaches `window.__KINTAX_LOAD__`, `window.__KINTAX_SEEK__`, and `window.__KINTAX_META__`.
 - `/packages/renderer/core/stage.css` — Container-query motion CSS (`container-type: size` on `.kintax-stage`, fluid `--kx-text-*`, `--kx-pad-*`, `--kx-gap-*` tokens, `.kx-letterbox-bar`, backdrop pattern classes). Zero `@keyframes` or CSS transitions.
 - `/packages/renderer/core/index.ts` — Barrel re-exporting `./physics`, `./themes`, and `./clock`.
@@ -116,7 +118,7 @@ Authoritative technical blueprint derived directly from the repository source fi
 
 ---
 
-## 3. OpenUI Lang v3.4.7 Specification (Exact Truth)
+## 3. OpenUI Lang v3.4.8 Specification (Exact Truth)
 
 ### Grammar & Streaming Rules (`packages/lang/parser.ts` & `compiler.ts`)
 - **Statements:** Declarations `ident = Expr(...)` and expressions. Root composition defines `root = Video(..., scenes=[s1, s2, ...])`.
@@ -133,6 +135,7 @@ Authoritative technical blueprint derived directly from the repository source fi
 - **`SceneEffect` (`VALID_SCENE_EFFECTS`, 23):** Base 11 + `neon-bloom`, `directional-motion-blur`, `liquid-glass`, `anamorphic-flare`, `film-halation`, `film-gate-weave`, `dither-bitmap`, `prism-refract`, `grid-stagger-mask`, `split-tone-grade`, `lens-vignette-breathe`, `radial-zoom-blur`
 - **`BackdropVariant` (19):** `"solid" | "grid" | "swiss-grid" | "dots" | "dot-grid" | "gradient" | "halftone" | "noise" | "paper-grain" | "aurora" | "mesh-glow" | "radial-spot" | "scanlines" | "paper" | "image" | "perspective-grid" | "bokeh-particles" | "spotlight-sweep" | "flash-strobe"`
 - **`SemanticPoint` (`VALID_SEMANTIC_POINTS`, 9):** `"top-left" | "top-center" | "top-right" | "center-left" | "center" | "center-right" | "bottom-left" | "bottom-center" | "bottom-right"`
+- **`MotionPreset` (`VALID_MOTION_PRESETS`, 3):** `"calm" | "snappy" | "bouncy"`
 - **`SpacingToken`:** `"none" | "xs" | "sm" | "md" | "lg" | "xl"`
 
 ### Sub-Target Registry (`PART_MAP` in `packages/lang/targets.ts`)
@@ -177,11 +180,13 @@ window.__KINTAX_INSPECT__(): KintaxInspectResult // includes elements[].subTarge
 
 ---
 
-## 5. Build & Test Commands
+## 5. Build, Render & Test Commands
+
+- Go render pipeline (`internal/render/ffmpeg.go`, `internal/render/pipeline.go`, `cmd/kintax/main.go`) supports optional `--motion-blur` (`2..8`, default `4` when bare flag passed) streaming shutter-angle sub-frames through FFmpeg `tmix`.
 
 ```bash
 npm install
-npm test        # runs all 6 node:test suites via tsx (43 tests)
+npm test        # runs all 20 node:test suites via tsx (incl. brand, no-hardcoded-colors, motion-presets, skill-sync)
 npm run lint    # tsc --noEmit
 npm run build   # Vite build -> dist/ (with _redirects & dist/src/assets/)
 ```

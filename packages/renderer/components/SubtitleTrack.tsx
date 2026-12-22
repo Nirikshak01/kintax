@@ -43,13 +43,10 @@ export const SubtitleTrackView: React.FC<SubtitleTrackViewProps> = ({
         ? { top: "50%", transform: "translate(-50%, -50%)" }
         : { bottom: "3.0cqh" };
 
-  const isDarkTheme = globalClock.themeTokens.isDark;
   const pillBg =
     node.style === "minimal"
       ? "transparent"
-      : isDarkTheme
-        ? "rgba(10, 12, 18, 0.82)"
-        : "rgba(20, 20, 19, 0.86)";
+      : "color-mix(in srgb, var(--kx-code-bg) 84%, transparent)";
 
   const containerStyle: CSSProperties = {
     position: "absolute",
@@ -84,7 +81,7 @@ export const SubtitleTrackView: React.FC<SubtitleTrackViewProps> = ({
     border:
       node.style === "minimal"
         ? "none"
-        : "1px solid rgba(255, 255, 255, 0.14)",
+        : "1px solid color-mix(in srgb, var(--kx-code-ink) 14%, transparent)",
     boxShadow:
       node.style === "minimal" ? "none" : "0 1.0cqmin 2.6cqmin rgba(0, 0, 0, 0.25)",
     fontFamily:
@@ -93,9 +90,9 @@ export const SubtitleTrackView: React.FC<SubtitleTrackViewProps> = ({
     fontWeight: 600,
     lineHeight: 1.25,
     textAlign: "center",
-    color: "#F8FAFC",
+    color: node.style === "minimal" ? "var(--kx-ink)" : "var(--kx-code-ink)",
     textShadow:
-      node.style === "minimal" ? "0 2px 10px rgba(0,0,0,0.65)" : undefined,
+      node.style === "minimal" ? "0 2px 10px rgba(0,0,0,0.45)" : undefined,
   };
 
   return (
@@ -113,6 +110,8 @@ export const SubtitleTrackView: React.FC<SubtitleTrackViewProps> = ({
             node.style === "karaoke" && idx === activeWordIdx;
           const isKaraokePast =
             node.style === "karaoke" && idx < activeWordIdx;
+          const baseInk =
+            node.style === "minimal" ? "var(--kx-ink)" : "var(--kx-code-ink)";
 
           return (
             <span
@@ -121,8 +120,8 @@ export const SubtitleTrackView: React.FC<SubtitleTrackViewProps> = ({
                 color: isExplicitHighlight || isKaraokeActive
                   ? "var(--kx-accent)"
                   : isKaraokePast
-                    ? "#FFFFFF"
-                    : "rgba(255, 255, 255, 0.72)",
+                    ? baseInk
+                    : `color-mix(in srgb, ${baseInk} 72%, transparent)`,
                 transform: isKaraokeActive ? "scale(1.06)" : "scale(1)",
                 margin: isKaraokeActive ? "0 0.04em" : undefined,
                 display: "inline-block",

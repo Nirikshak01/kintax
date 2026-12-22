@@ -24,6 +24,21 @@ export type ThemeName =
   | "blueprint-tech"
   | "retro-synth";
 
+export type MotionPreset = "calm" | "snappy" | "bouncy";
+
+export interface BrandTokens {
+  bg?: string;
+  ink?: string;
+  accent?: string;
+  secondary?: string;
+  fontDisplay?: string;
+  fontBody?: string;
+  fontMono?: string;
+  radius?: number;
+  /** 0..1 scalar for glow, bloom, and neon effects. Defaults to 0 when brand is specified. */
+  glow?: number;
+}
+
 export type TransitionType =
   | "cut"
   | "fade"
@@ -312,6 +327,12 @@ export const VALID_THEMES: readonly ThemeName[] = [
   "luxury-gold",
   "blueprint-tech",
   "retro-synth",
+] as const;
+
+export const VALID_MOTION_PRESETS: readonly MotionPreset[] = [
+  "calm",
+  "snappy",
+  "bouncy",
 ] as const;
 
 export const VALID_TRANSITIONS: readonly TransitionType[] = [
@@ -1737,6 +1758,7 @@ export interface CompiledScene {
   bgAsset?: string;
   bgAssetId?: string;
   accent?: string;
+  brand?: BrandTokens;
   effects?: SceneEffect[];
   effectRamp?: EffectRamp;
   camera?: CameraNode;
@@ -1805,6 +1827,8 @@ export interface CompiledTimeline {
   bpm?: number;
   aspect: AspectRatio;
   theme: ThemeName;
+  brand?: BrandTokens;
+  motion?: MotionPreset;
   title?: string;
   bgm?: string;
   bgmVolume: number;

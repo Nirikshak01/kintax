@@ -3,13 +3,14 @@ import {
   SUPPORTED_COMPONENTS,
   VALID_ASPECT_RATIOS,
   VALID_ENTER_ANIMS,
+  VALID_MOTION_PRESETS,
   VALID_SCENE_EFFECTS,
   VALID_THEMES,
   VALID_TRANSITIONS,
 } from "./types";
 
 /**
- * Kintax v3.4.7 — Library-Generated OpenUI Lang System Prompt
+ * Kintax v3.4.8 — Library-Generated OpenUI Lang System Prompt
  */
 
 export interface OpenUIPromptOptions {
@@ -86,8 +87,9 @@ export function getOpenUISystemPrompt(
       "Motion direction profiles: Editorial/Keynote uses 2.2-4.0s scenes, `wipe-up`/`morph-blur`/`split-curtain`, max 6-8 words per hero; Hyper-Kinetic (`katana-crimson`) uses 0.5-1.8s cuts, `whip-left`/`flash-slam`, `poster-slam` + `stretch-x` + `Camera(..., { shakeAt })`.",
       "Transitions & Pacing: keep non-cut `transitionDuration` in `0.25-0.45`s, keep max 3-4 visual components per scene, grid card entrances within `0.7`s total, `MetricCounter` counting <= `0.8`s, and an anchor visual visible by `0.25`s.",
       "Safe Area & Scale: keep main content `60-80%` width inside a `6%` safe area, reserve the bottom `14%` strictly for captions when active, and keep all body/label/code text legible (>= `2.6cqmin`).",
-      `Catalog coverage: ${SUPPORTED_COMPONENTS.length} components, ${VALID_SCENE_EFFECTS.length} SceneEffects, ${VALID_TRANSITIONS.length} transitions, and ${VALID_ENTER_ANIMS.length} enter animations.`,
-      "v3.4.7 Pro features: Camera v2 supports `keyframes`, `follow` (`\"cursor\"` or nodeId), `deadZone`, `damping`, and `spotlight`; consecutive scenes share element morphs via `morphId` + `transition: \"shared-morph\"`; VideoClip v2 supports `speedRamp`, `freezeAt`, `crop`, `maskShape`, `pip`, and `volume`; enable `autoSfx: true` (and `autoSfxIntensity`) on Video or Scene to synthesize deduplicated micro-foley cues.",
+      `Catalog coverage: ${SUPPORTED_COMPONENTS.length} components, ${VALID_THEMES.length} themes, ${VALID_SCENE_EFFECTS.length} SceneEffects, ${VALID_TRANSITIONS.length} transitions, ${VALID_ENTER_ANIMS.length} enter animations, and ${VALID_MOTION_PRESETS.length} motion presets (${VALID_MOTION_PRESETS.join(", ")}).`,
+      "v3.4.8 Brand & Motion: pass optional `brand: { bg, ink, accent, secondary, fontDisplay, fontBody, fontMono, radius, glow }` on `Video` or override per `Scene` (keep `Scene.accent` working). `glow` is `0..1` and defaults to `0` when `brand` is provided. Use `motion: \"calm\" | \"snappy\" | \"bouncy\"` on `Video` or `Scene` to scale spring physics, enter durations, and stagger cadence.",
+      "v3.4.7+ Pro features: Camera v2 supports `keyframes`, `follow` (`\"cursor\"` or nodeId), `deadZone`, `damping`, and `spotlight`; consecutive scenes share element morphs via `morphId` + `transition: \"shared-morph\"`; VideoClip v2 supports `speedRamp`, `freezeAt`, `crop`, `maskShape`, `pip`, and `volume`; enable `autoSfx: true` (and `autoSfxIntensity`) on Video or Scene to synthesize deduplicated micro-foley cues.",
       `Available SFX & BGM tags: ${resolvedSfx}.`,
     ],
     examples: [CANONICAL_EXAMPLE],
@@ -107,6 +109,7 @@ export interface OpenUISchemaCatalog {
   transitions: readonly string[];
   enterAnims: readonly string[];
   sceneEffects: readonly string[];
+  motionPresets: readonly string[];
 }
 
 /**
@@ -127,8 +130,8 @@ export function getOpenUISchemaCatalog(): OpenUISchemaCatalog {
   }));
 
   return {
-    schemaVersion: "3.4.7",
-    minVersion: "3.4.7",
+    schemaVersion: "3.4.8",
+    minVersion: "3.4.8",
     componentCount: components.length,
     components,
     groups,
@@ -137,5 +140,6 @@ export function getOpenUISchemaCatalog(): OpenUISchemaCatalog {
     transitions: VALID_TRANSITIONS,
     enterAnims: VALID_ENTER_ANIMS,
     sceneEffects: VALID_SCENE_EFFECTS,
+    motionPresets: VALID_MOTION_PRESETS,
   };
 }

@@ -42,6 +42,7 @@ export const WordHighlightCaptionsView: React.FC<{
 
   const isBottom = (node.position ?? "bottom") === "bottom";
   const accent = themeTokens.colors.accent;
+  const glow = themeTokens.glow ?? 1;
 
   const wrapperStyle: CSSProperties = {
     width: "100%",
@@ -57,8 +58,10 @@ export const WordHighlightCaptionsView: React.FC<{
     borderRadius: capStyle === "clean-pill" ? "999px" : undefined,
     backgroundColor:
       capStyle === "clean-pill"
-        ? "rgba(9, 10, 15, 0.82)"
+        ? "color-mix(in srgb, var(--kx-surface) 88%, transparent)"
         : undefined,
+    border:
+      capStyle === "clean-pill" ? "1px solid var(--kx-surface-border)" : undefined,
     marginTop: isBottom ? "auto" : undefined,
     marginBottom: isBottom ? "clamp(10px, 3cqh, 32px)" : undefined,
     ...enterCss,
@@ -85,25 +88,31 @@ export const WordHighlightCaptionsView: React.FC<{
           : 1;
 
         const baseColor =
-          capStyle === "hormozi"
+          capStyle === "karaoke-bar"
             ? isActive
-              ? w.emphasis
-                ? "#FACC15"
-                : accent
-              : "#FFFFFF"
-            : capStyle === "neon-pop"
+              ? "var(--kx-accent-ink)"
+              : isPast
+                ? "var(--kx-ink)"
+                : "var(--kx-muted)"
+            : capStyle === "hormozi"
               ? isActive
-                ? "#00F5FF"
-                : "#E2E8F0"
-              : capStyle === "editorial"
+                ? w.emphasis
+                  ? "var(--kx-highlight)"
+                  : accent
+                : "var(--kx-ink)"
+              : capStyle === "neon-pop"
                 ? isActive
                   ? accent
-                  : themeTokens.colors.ink
-                : isActive
-                  ? "#FFFFFF"
-                  : isPast
-                    ? "rgba(255,255,255,0.9)"
-                    : "rgba(255,255,255,0.52)";
+                  : "var(--kx-ink)"
+                : capStyle === "editorial"
+                  ? isActive
+                    ? accent
+                    : "var(--kx-ink)"
+                  : isActive
+                    ? "var(--kx-ink)"
+                    : isPast
+                      ? "color-mix(in srgb, var(--kx-ink) 88%, transparent)"
+                      : "var(--kx-muted)";
 
         return (
           <span
@@ -136,10 +145,12 @@ export const WordHighlightCaptionsView: React.FC<{
               backgroundColor:
                 capStyle === "karaoke-bar" && isActive ? accent : undefined,
               textShadow:
-                capStyle === "neon-pop" && isActive
-                  ? "0 0 18px rgba(0, 245, 255, 0.78)"
+                capStyle === "neon-pop" && isActive && glow > 0
+                  ? `0 0 18px color-mix(in srgb, var(--kx-accent) ${Math.round(78 * glow)}%, transparent)`
                   : capStyle === "hormozi"
-                    ? "0 4px 0 rgba(0,0,0,0.85), 0 8px 20px rgba(0,0,0,0.5)"
+                    ? themeTokens.isDark
+                      ? "0 4px 0 rgba(0,0,0,0.72), 0 8px 20px rgba(0,0,0,0.42)"
+                      : "0 2px 0 color-mix(in srgb, var(--kx-ink) 14%, transparent)"
                     : undefined,
               transform: `scale(${scale.toFixed(3)})`,
             }}

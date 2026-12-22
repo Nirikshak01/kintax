@@ -4,10 +4,10 @@ import { enterStyleToCss, getEnterStyle } from "../core/physics";
 import { useSceneTime } from "./context";
 
 export const ChapterCardView: React.FC<{ node: ChapterCardNode }> = ({ node }) => {
-  const { localT, parentDelay, themeTokens, inGrid } = useSceneTime();
+  const { localT, parentDelay, themeTokens, inGrid, motionPreset } = useSceneTime();
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
-    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration)
+    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration, 120, motionPreset)
   );
   const style = node.cardStyle ?? "bold";
   const accent = themeTokens.colors.accent;
@@ -21,19 +21,26 @@ export const ChapterCardView: React.FC<{ node: ChapterCardNode }> = ({ node }) =
         width: "100%",
         maxWidth: "min(86cqw, 920px)",
         margin: "0 auto",
-        padding: "clamp(18px, 3.2cqmin, 42px)",
-        borderRadius: isTerminal ? "10px" : "clamp(14px, 2.4cqmin, 24px)",
+        padding:
+          style === "minimal"
+            ? "clamp(8px, 1.4cqmin, 16px) 0 clamp(8px, 1.4cqmin, 16px) clamp(18px, 2.6cqmin, 28px)"
+            : "clamp(20px, 3.4cqmin, 44px)",
+        borderRadius: isTerminal ? "10px" : style === "minimal" ? "0px" : "var(--kx-radius, clamp(14px, 2.4cqmin, 24px))",
         backgroundColor: isTerminal
-          ? "#070B12"
+          ? "var(--kx-code-bg)"
           : style === "minimal"
             ? "transparent"
             : themeTokens.colors.surface,
-        borderWidth: style === "minimal" ? "0px" : "1px",
+        borderWidth: style === "minimal" ? "0px 0px 0px 3px" : "1px",
         borderStyle: "solid",
-        borderColor: isTerminal ? `${accent}55` : themeTokens.colors.surfaceBorder,
+        borderColor: isTerminal
+          ? "color-mix(in srgb, var(--kx-accent) 36%, var(--kx-surface-border))"
+          : style === "minimal"
+            ? accent
+            : themeTokens.colors.surfaceBorder,
         display: "flex",
         flexDirection: "column",
-        gap: "clamp(6px, 1.2cqmin, 14px)",
+        gap: "clamp(8px, 1.3cqmin, 16px)",
         textAlign: "left",
         ...enterCss,
       }}
@@ -66,10 +73,12 @@ export const ChapterCardView: React.FC<{ node: ChapterCardNode }> = ({ node }) =
               fontVariantNumeric: "tabular-nums",
               padding: "3px 10px",
               borderRadius: "999px",
-              backgroundColor: themeTokens.isDark
-                ? "rgba(255,255,255,0.08)"
-                : "rgba(15,23,42,0.08)",
-              color: isTerminal ? "#CBD5E1" : themeTokens.colors.muted,
+              backgroundColor: isTerminal
+                ? "color-mix(in srgb, var(--kx-code-ink) 10%, transparent)"
+                : "color-mix(in srgb, var(--kx-ink) 8%, transparent)",
+              color: isTerminal
+                ? "color-mix(in srgb, var(--kx-code-ink) 78%, transparent)"
+                : themeTokens.colors.muted,
             }}
           >
             {node.durationLabel}
@@ -82,9 +91,10 @@ export const ChapterCardView: React.FC<{ node: ChapterCardNode }> = ({ node }) =
           fontFamily: isTerminal ? themeTokens.fonts.mono : themeTokens.fonts.display,
           fontSize: "clamp(26px, 5.4cqmin, 66px)",
           fontWeight: 800,
-          lineHeight: 1.04,
+          lineHeight: 1.06,
           letterSpacing: "-0.03em",
-          color: isTerminal ? "#F8FAFC" : themeTokens.colors.ink,
+          color: isTerminal ? "var(--kx-code-ink)" : themeTokens.colors.ink,
+          overflowWrap: "break-word",
         }}
       >
         {node.title}
@@ -96,7 +106,9 @@ export const ChapterCardView: React.FC<{ node: ChapterCardNode }> = ({ node }) =
             fontFamily: themeTokens.fonts.body,
             fontSize: "clamp(13px, 2cqmin, 22px)",
             lineHeight: 1.4,
-            color: isTerminal ? "#94A3B8" : themeTokens.colors.muted,
+            color: isTerminal
+              ? "color-mix(in srgb, var(--kx-code-ink) 66%, transparent)"
+              : themeTokens.colors.muted,
           }}
         >
           {node.subtitle}

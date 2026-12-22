@@ -4,19 +4,19 @@ import { enterStyleToCss, getEnterStyle } from "../core/physics";
 import { resolveAssetSrc, useSceneTime } from "./context";
 
 const PLATFORM_META: Record<SocialProofCardNode["platform"], { label: string; color: string }> = {
-  x: { label: "X / TWITTER", color: "#E2E8F0" },
-  youtube: { label: "YOUTUBE", color: "#EF4444" },
-  producthunt: { label: "PRODUCT HUNT", color: "#F97316" },
-  review: { label: "VERIFIED REVIEW", color: "#FACC15" },
+  x: { label: "X / TWITTER", color: "var(--kx-ink)" },
+  youtube: { label: "YOUTUBE", color: "var(--kx-accent)" },
+  producthunt: { label: "PRODUCT HUNT", color: "var(--kx-accent)" },
+  review: { label: "VERIFIED REVIEW", color: "var(--kx-highlight)" },
 };
 
 export const SocialProofCardView: React.FC<{ node: SocialProofCardNode }> = ({
   node,
 }) => {
-  const { localT, parentDelay, themeTokens, assets, inGrid } = useSceneTime();
+  const { localT, parentDelay, themeTokens, assets, inGrid, motionPreset } = useSceneTime();
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
-    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration)
+    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration, 120, motionPreset)
   );
   const meta = PLATFORM_META[node.platform] ?? PLATFORM_META.review;
   const resolvedAvatar = resolveAssetSrc(assets, { src: node.avatar });
@@ -30,15 +30,13 @@ export const SocialProofCardView: React.FC<{ node: SocialProofCardNode }> = ({
         width: "100%",
         maxWidth: "min(82cqw, 560px)",
         margin: "0 auto",
-        padding: "clamp(16px, 2.6cqmin, 28px)",
-        borderRadius: "clamp(14px, 2.2cqmin, 22px)",
-        backgroundColor: themeTokens.isDark
-          ? "rgba(17, 20, 28, 0.94)"
-          : "rgba(255, 255, 255, 0.97)",
+        padding: "clamp(18px, 2.8cqmin, 30px)",
+        borderRadius: "var(--kx-radius, clamp(14px, 2.2cqmin, 22px))",
+        backgroundColor: "color-mix(in srgb, var(--kx-surface) 95%, transparent)",
         borderWidth: "1px",
         borderStyle: "solid",
         borderColor: themeTokens.colors.surfaceBorder,
-        boxShadow: "0 20px 50px rgba(0, 0, 0, 0.24)",
+        boxShadow: "0 20px 50px rgba(0, 0, 0, 0.16)",
         display: "flex",
         flexDirection: "column",
         gap: "clamp(10px, 1.6cqmin, 16px)",
@@ -46,7 +44,7 @@ export const SocialProofCardView: React.FC<{ node: SocialProofCardNode }> = ({
         ...enterCss,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
           <div
             style={{
@@ -55,7 +53,7 @@ export const SocialProofCardView: React.FC<{ node: SocialProofCardNode }> = ({
               borderRadius: "999px",
               overflow: "hidden",
               backgroundColor: themeTokens.colors.accent,
-              color: "#FFFFFF",
+              color: themeTokens.colors.accentInk,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -106,7 +104,7 @@ export const SocialProofCardView: React.FC<{ node: SocialProofCardNode }> = ({
             fontSize: "clamp(9px, 1.05cqmin, 11px)",
             fontWeight: 700,
             letterSpacing: "0.08em",
-            color: node.platform === "x" && !themeTokens.isDark ? "#0F172A" : meta.color,
+            color: meta.color,
           }}
         >
           {meta.label}
@@ -114,7 +112,7 @@ export const SocialProofCardView: React.FC<{ node: SocialProofCardNode }> = ({
       </div>
 
       {stars > 0 && (
-        <div style={{ color: "#FACC15", fontSize: "clamp(14px, 2cqmin, 18px)", letterSpacing: "2px" }}>
+        <div style={{ color: "var(--kx-accent)", fontSize: "clamp(14px, 2cqmin, 18px)", letterSpacing: "2px" }}>
           {"★".repeat(stars)}
           <span style={{ opacity: 0.25 }}>{"★".repeat(5 - stars)}</span>
         </div>
@@ -123,9 +121,11 @@ export const SocialProofCardView: React.FC<{ node: SocialProofCardNode }> = ({
       <div
         style={{
           fontFamily: themeTokens.fonts.body,
-          fontSize: "clamp(14px, 2.2cqmin, 22px)",
-          lineHeight: 1.42,
+          fontSize: "clamp(14px, 2.15cqmin, 21px)",
+          lineHeight: 1.46,
+          letterSpacing: "-0.005em",
           color: themeTokens.colors.ink,
+          overflowWrap: "break-word",
         }}
       >
         “{node.quote}”

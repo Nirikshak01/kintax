@@ -89,12 +89,14 @@ export const ChatBubbleView: React.FC<{ node: ChatBubbleNode }> = ({ node }) => 
     margin: "0 auto",
     padding: "2.2cqmin",
     borderRadius: "var(--kx-radius-card)",
-    backgroundColor: isDarkCard ? "rgba(12, 13, 18, 0.88)" : "rgba(255, 255, 255, 0.92)",
+    backgroundColor: isDarkCard
+      ? "color-mix(in srgb, var(--kx-code-bg) 90%, transparent)"
+      : "color-mix(in srgb, var(--kx-bg-elevated) 92%, transparent)",
     border: isDarkCard
-      ? "1px solid rgba(255, 255, 255, 0.14)"
-      : "1px solid rgba(20, 20, 19, 0.12)",
+      ? "1px solid color-mix(in srgb, var(--kx-code-ink) 14%, transparent)"
+      : "1px solid var(--kx-surface-border)",
     boxShadow: "var(--kx-shadow-elevated)",
-    color: isDarkCard ? "#F8FAFC" : "#141413",
+    color: isDarkCard ? "var(--kx-code-ink)" : "var(--kx-ink)",
     ...getSurfaceStyle(node.surface, isDarkCard),
     ...enterCss,
   };
@@ -121,7 +123,9 @@ export const ChatBubbleView: React.FC<{ node: ChatBubbleNode }> = ({ node }) => 
             style={{
               fontFamily: "var(--kx-font-mono)",
               fontSize: "var(--kx-text-caption)",
-              color: isDarkCard ? "#94A3B8" : "#6B6860",
+              color: isDarkCard
+                ? "color-mix(in srgb, var(--kx-code-ink) 64%, transparent)"
+                : "var(--kx-muted)",
               letterSpacing: "0.06em",
               textTransform: "uppercase",
             }}
@@ -173,8 +177,8 @@ export const ChatBubbleView: React.FC<{ node: ChatBubbleNode }> = ({ node }) => 
             padding: "1.1cqmin 1.6cqmin",
             borderRadius: "1.5cqmin",
             backgroundColor: isDarkCard
-              ? "rgba(255, 255, 255, 0.08)"
-              : "rgba(20, 20, 19, 0.06)",
+              ? "color-mix(in srgb, var(--kx-code-ink) 8%, transparent)"
+              : "color-mix(in srgb, var(--kx-ink) 6%, transparent)",
           }}
         >
           {state.thinkingDots.map((dot, idx) => (
@@ -226,11 +230,11 @@ export const ChatBubbleView: React.FC<{ node: ChatBubbleNode }> = ({ node }) => 
               padding: "1.35cqmin 1.8cqmin",
               borderRadius: "1.6cqmin 1.6cqmin 1.6cqmin 0.4cqmin",
               backgroundColor: isDarkCard
-                ? "rgba(255, 255, 255, 0.07)"
-                : "rgba(20, 20, 19, 0.05)",
+                ? "color-mix(in srgb, var(--kx-code-ink) 7%, transparent)"
+                : "color-mix(in srgb, var(--kx-ink) 5%, transparent)",
               border: isDarkCard
-                ? "1px solid rgba(255, 255, 255, 0.12)"
-                : "1px solid rgba(20, 20, 19, 0.1)",
+                ? "1px solid color-mix(in srgb, var(--kx-code-ink) 12%, transparent)"
+                : "1px solid var(--kx-surface-border)",
               fontFamily: "var(--kx-font-body)",
               fontSize: "var(--kx-text-body)",
               fontWeight: 500,

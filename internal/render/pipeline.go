@@ -299,6 +299,7 @@ type RenderOptions struct {
 	Range         string
 	Draft         bool
 	Scale         float64
+	MotionBlur    int
 	CacheDir      string
 	Chunked       bool
 	Resume        bool
@@ -323,6 +324,7 @@ type RenderResult struct {
 	FitPolicy       string               `json:"fitPolicy,omitempty"`
 	AudioFitWarning string               `json:"audioFitWarning,omitempty"`
 	Scale           float64              `json:"scale,omitempty"`
+	MotionBlur      int                  `json:"motionBlur,omitempty"`
 	Draft           bool                 `json:"draft,omitempty"`
 	RangeStartSec   float64              `json:"rangeStartSec,omitempty"`
 	RangeEndSec     float64              `json:"rangeEndSec,omitempty"`
@@ -357,6 +359,7 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 	if effScale == 0 {
 		effScale = 1.0
 	}
+	nBlur := ClampMotionBlurSamples(opts.MotionBlur)
 
 	reqFPS := opts.FPS
 	if opts.Draft && reqFPS <= 0 {
@@ -598,24 +601,13 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 			}
 
 			tmpChunk := chunkPath + ".tmp.mp4"
-			pipe, err := StartFFmpegPipeWithScale(fps, tmpChunk, AudioMixSpec{}, effScale)
+			pipe, err := StartFFmpegPipeWithOptions(fps, tmpChunk, AudioMixSpec{}, effScale, nBlur)
 			if err != nil {
 				return nil, err
 			}
 			for f := 0; f < seg.FrameCount; f++ {
 				t := float64(seg.StartFrame+f) / float64(fps)
-				if _, err := b.Seek(t); err != nil {
-					pipe.Abort()
-					_ = os.Remove(tmpChunk)
-					return nil, fmt.Errorf("scene %s frame %d: %w", seg.SceneID, f+1, err)
-				}
-				jpegBytes, err := b.CaptureJPEG(92)
-				if err != nil {
-					pipe.Abort()
-					_ = os.Remove(tmpChunk)
-					return nil, fmt.Errorf("scene %s frame %d: %w", seg.SceneID, f+1, err)
-				}
-				if err := pipe.WriteFrame(jpegBytes); err != nil {
+				if err := captureAndStreamFrame(b, pipe, t, fps, targetDur, nBlur); err != nil {
 					pipe.Abort()
 					_ = os.Remove(tmpChunk)
 					return nil, fmt.Errorf("scene %s frame %d: %w", seg.SceneID, f+1, err)
@@ -660,22 +652,13 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 		}
 
 		// 5. Spawn single-pass FFmpeg encoder reading MJPEG from stdin (pipe:0)
-		pipe, err := StartFFmpegPipeWithScale(fps, opts.OutputPath, audioSpec, effScale)
+		pipe, err := StartFFmpegPipeWithOptions(fps, opts.OutputPath, audioSpec, effScale, nBlur)
 		if err != nil {
 			return nil, err
 		}
 
 		for i, t := range timestamps {
-			if _, err := b.Seek(t); err != nil {
-				pipe.Abort()
-				return nil, fmt.Errorf("frame %d/%d: %w", i+1, totalFrames, err)
-			}
-			jpegBytes, err := b.CaptureJPEG(92)
-			if err != nil {
-				pipe.Abort()
-				return nil, fmt.Errorf("frame %d/%d: %w", i+1, totalFrames, err)
-			}
-			if err := pipe.WriteFrame(jpegBytes); err != nil {
+			if err := captureAndStreamFrame(b, pipe, t, fps, targetDur, nBlur); err != nil {
 				pipe.Abort()
 				return nil, fmt.Errorf("frame %d/%d: %w", i+1, totalFrames, err)
 			}
@@ -712,6 +695,7 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 		FitPolicy:       string(policy),
 		AudioFitWarning: fitWarn,
 		Scale:           effScale,
+		MotionBlur:      nBlur,
 		Draft:           opts.Draft,
 		RangeStartSec:   math.Round(winStart*1000) / 1000,
 		RangeEndSec:     math.Round(winEnd*1000) / 1000,
@@ -724,6 +708,42 @@ func (e *Engine) Render(opts RenderOptions) (*RenderResult, error) {
 		BrowserPath:     b.ExecPath(),
 		Warnings:        res.Warnings,
 	}, nil
+}
+
+// captureAndStreamFrame renders one output frame (or N shutter-angle sub-frames when
+// motionBlur >= 2) sequentially directly into ffmpeg stdin without buffering frames in RAM.
+func captureAndStreamFrame(b *Browser, pipe *FFmpegPipe, t float64, fps int, maxDur float64, motionBlur int) error {
+	if motionBlur < 2 {
+		if _, err := b.Seek(t); err != nil {
+			return err
+		}
+		jpegBytes, err := b.CaptureJPEG(92)
+		if err != nil {
+			return err
+		}
+		return pipe.WriteFrame(jpegBytes)
+	}
+	shutter := 0.5 / float64(fps) // 180-degree shutter
+	for k := 0; k < motionBlur; k++ {
+		offset := ((float64(k) - float64(motionBlur-1)/2.0) / float64(motionBlur)) * shutter
+		subT := t + offset
+		if subT < 0 {
+			subT = 0
+		} else if maxDur > 0 && subT > maxDur {
+			subT = maxDur
+		}
+		if _, err := b.Seek(subT); err != nil {
+			return err
+		}
+		jpegBytes, err := b.CaptureJPEG(92)
+		if err != nil {
+			return err
+		}
+		if err := pipe.WriteFrame(jpegBytes); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (e *Engine) resolveAssetMap(refs []ImageAssetRef, videoClips []VideoClipRef, userAssets map[string]string) map[string]string {

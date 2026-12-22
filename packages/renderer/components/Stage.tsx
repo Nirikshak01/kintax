@@ -307,6 +307,7 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
       ref={stageRef}
       data-kintax-stage=""
       data-theme={theme}
+      data-glow={String(themeTokens.glow ?? 1)}
       data-aspect={aspect}
       data-letterbox={hasLetterbox ? "true" : "false"}
       data-has-captions={hasGlobalSubtitles ? "true" : "false"}
@@ -429,7 +430,7 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
         zIndexBase={37}
         scope="stage"
       />
-      {bloomIntensity > 0 && (
+      {bloomIntensity * (themeTokens.glow ?? 1) > 0 && (
         <div
           data-postfx-bloom="true"
           data-audit-ignore="true"
@@ -440,7 +441,7 @@ export const Stage: React.FC<StageProps> = ({ className = "" }) => {
             pointerEvents: "none",
             zIndex: 38,
             mixBlendMode: "screen",
-            opacity: Number((bloomIntensity * 0.45).toFixed(3)),
+            opacity: Number((bloomIntensity * (themeTokens.glow ?? 1) * 0.45).toFixed(3)),
             background:
               "radial-gradient(ellipse 75% 65% at 50% 48%, var(--kx-bloom, var(--kx-highlight)) 0%, transparent 72%)",
           }}

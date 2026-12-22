@@ -10,6 +10,7 @@ import {
   SUPPORTED_COMPONENTS,
   VALID_ASPECT_RATIOS,
   VALID_ENTER_ANIMS,
+  VALID_MOTION_PRESETS,
   VALID_SCENE_EFFECTS,
   VALID_SEMANTIC_POINTS,
   VALID_THEMES,
@@ -29,6 +30,24 @@ export const ThemeNameSchema = z.enum(
   VALID_THEMES as unknown as [string, ...string[]]
 );
 tagSchemaId(ThemeNameSchema, "ThemeName");
+
+export const MotionPresetSchema = z.enum(
+  VALID_MOTION_PRESETS as unknown as [string, ...string[]]
+);
+tagSchemaId(MotionPresetSchema, "MotionPreset");
+
+export const BrandTokensSchema = z.object({
+  bg: z.string().optional(),
+  ink: z.string().optional(),
+  accent: z.string().optional(),
+  secondary: z.string().optional(),
+  fontDisplay: z.string().optional(),
+  fontBody: z.string().optional(),
+  fontMono: z.string().optional(),
+  radius: z.number().optional(),
+  glow: z.number().optional(),
+});
+tagSchemaId(BrandTokensSchema, "BrandTokens");
 
 export const TransitionTypeSchema = z.enum(
   VALID_TRANSITIONS as unknown as [string, ...string[]]
@@ -1954,6 +1973,7 @@ export const SceneDef = defineComponent({
         flashColor: z.string().optional(),
         bgAsset: z.string().optional(),
         accent: z.string().optional(),
+        brand: BrandTokensSchema.optional(),
         effects: z.array(SceneEffectSchema).optional(),
         effectRamp: EffectRampSchema.optional(),
         sfx: z.string().optional(),
@@ -1981,6 +2001,8 @@ export const VideoDef = defineComponent({
         fps: z.number().optional(),
         bpm: z.number().optional(),
         title: z.string().optional(),
+        brand: BrandTokensSchema.optional(),
+        motion: MotionPresetSchema.optional(),
         bgm: z.string().optional(),
         bgmVolume: z.number().optional(),
         autoSfx: z.boolean().optional(),

@@ -93,12 +93,14 @@ export const BackdropRenderer: React.FC<BackdropRendererProps> = ({ node }) => {
     transform: isStaticLayer ? "none" : driftTransform,
   };
 
+  const glow = themeTokens.glow ?? 1;
+
   if (variant === "gradient") {
-    layerStyle.backgroundImage = `linear-gradient(135deg, ${baseBg} 0%, ${themeTokens.colors.bgElevated} 55%, ${accent}22 100%)`;
+    layerStyle.backgroundImage = `linear-gradient(135deg, ${baseBg} 0%, ${themeTokens.colors.bgElevated} 55%, color-mix(in srgb, ${accent} 14%, transparent) 100%)`;
   } else if (variant === "radial-spot") {
-    layerStyle.backgroundImage = `radial-gradient(circle 58cqmax at 50% 42%, ${accent}38 0%, transparent 72%)`;
+    layerStyle.backgroundImage = `radial-gradient(circle 58cqmax at 50% 42%, color-mix(in srgb, ${accent} 22%, transparent) 0%, transparent 72%)`;
   } else if (variant === "noise") {
-    layerStyle.backgroundImage = `radial-gradient(at 30% 25%, ${accent}1f 0%, transparent 55%), radial-gradient(at 75% 75%, ${themeTokens.colors.secondary}1a 0%, transparent 60%)`;
+    layerStyle.backgroundImage = `radial-gradient(at 30% 25%, color-mix(in srgb, ${accent} 12%, transparent) 0%, transparent 55%), radial-gradient(at 75% 75%, color-mix(in srgb, ${themeTokens.colors.secondary} 10%, transparent) 0%, transparent 60%)`;
   }
 
   // Flash-strobe rhythmic contrast pulse synced purely to localT
@@ -150,7 +152,7 @@ export const BackdropRenderer: React.FC<BackdropRendererProps> = ({ node }) => {
                 right: "-10%",
                 top: "26%",
                 height: "34%",
-                background: `radial-gradient(ellipse 68% 55% at 50% 60%, ${accent}38 0%, transparent 75%)`,
+                background: `radial-gradient(ellipse 68% 55% at 50% 60%, color-mix(in srgb, ${accent} ${Math.round(22 * Math.max(0.25, glow))}%, transparent) 0%, transparent 75%)`,
                 filter: "blur(24px)",
               }}
             />
@@ -165,8 +167,8 @@ export const BackdropRenderer: React.FC<BackdropRendererProps> = ({ node }) => {
                 transform: "perspective(700px) rotateX(68deg)",
                 transformOrigin: "center top",
                 backgroundImage: `
-                  linear-gradient(to right, var(--kx-pattern, rgba(255,42,59,0.28)) 1.5px, transparent 1.5px),
-                  linear-gradient(to bottom, var(--kx-pattern, rgba(255,42,59,0.28)) 1.5px, transparent 1.5px)
+                  linear-gradient(to right, var(--kx-pattern) 1.5px, transparent 1.5px),
+                  linear-gradient(to bottom, var(--kx-pattern) 1.5px, transparent 1.5px)
                 `,
                 backgroundSize: "48px 48px",
                 backgroundPosition: `0px ${((localT * 112) % 48).toFixed(2)}px`,
@@ -245,9 +247,10 @@ export const BackdropRenderer: React.FC<BackdropRendererProps> = ({ node }) => {
                 height: "160%",
                 transformOrigin: "50% 0%",
                 transform: `translate3d(-50%, 0, 0) rotate(${(Math.sin(localT * 0.95) * 30).toFixed(2)}deg)`,
-                background: `conic-gradient(from 162deg at 50% 0%, transparent 0deg, ${accent}33 14deg, rgba(255,255,255,0.16) 18deg, ${accent}33 22deg, transparent 36deg)`,
+                background: `conic-gradient(from 162deg at 50% 0%, transparent 0deg, color-mix(in srgb, ${accent} 20%, transparent) 14deg, rgba(255,255,255,0.16) 18deg, color-mix(in srgb, ${accent} 20%, transparent) 22deg, transparent 36deg)`,
                 filter: "blur(18px)",
-                mixBlendMode: "screen",
+                mixBlendMode: themeTokens.isDark ? "screen" : "multiply",
+                opacity: clamp(0.35 + glow * 0.65, 0, 1),
               }}
             />
           </div>
@@ -261,8 +264,8 @@ export const BackdropRenderer: React.FC<BackdropRendererProps> = ({ node }) => {
               inset: 0,
               pointerEvents: "none",
               background: `radial-gradient(circle 75cqmax at 50% 50%, ${accent} 0%, transparent 80%)`,
-              opacity: Number((0.05 + strobeBeat * 0.28).toFixed(3)),
-              mixBlendMode: "screen",
+              opacity: Number(((0.05 + strobeBeat * 0.28) * Math.max(0.25, glow)).toFixed(3)),
+              mixBlendMode: themeTokens.isDark ? "screen" : "multiply",
             }}
           />
         )}

@@ -9,6 +9,7 @@ import {
   getEnterStyle,
   getScrambleText,
   getTypewriterText,
+  resolveMotionPreset,
 } from "../core/physics";
 import { useAutoFitText, useSceneTime } from "./context";
 
@@ -279,7 +280,8 @@ function renderHighlightWrapper(
 export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
   node,
 }) => {
-  const { localT, parentDelay, aspect, inGrid, bpm } = useSceneTime();
+  const { localT, parentDelay, aspect, inGrid, bpm, motionPreset } = useSceneTime();
+  const mCfg = resolveMotionPreset(motionPreset);
   const textRef = useRef<HTMLDivElement>(null);
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const effectiveEnter = inGrid ? "none" : node.enter;
@@ -374,7 +376,7 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
   // Special text-content animations: typewriter & scramble
   if (effectiveEnter === "typewriter") {
     const enterCss = enterStyleToCss(
-      getEnterStyle("typewriter", localT, effectiveDelay, node.duration)
+      getEnterStyle("typewriter", localT, effectiveDelay, node.duration, bpm, motionPreset)
     );
     const revealed = getTypewriterText(
       node.text,
@@ -428,7 +430,7 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
 
   if (effectiveEnter === "scramble") {
     const enterCss = enterStyleToCss(
-      getEnterStyle("scramble", localT, effectiveDelay, node.duration)
+      getEnterStyle("scramble", localT, effectiveDelay, node.duration, bpm, motionPreset)
     );
     const scrambled = getScrambleText(
       node.text,
@@ -476,7 +478,7 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
     effectiveEnter === "beat-pulse"
   ) {
     const enterCss = enterStyleToCss(
-      getEnterStyle(effectiveEnter, localT, effectiveDelay, node.duration, bpm)
+      getEnterStyle(effectiveEnter, localT, effectiveDelay, node.duration, bpm, motionPreset)
     );
     const segments = splitTextByHighlight(node.text, node.highlight);
     return wrapWithViewfinder(
@@ -508,7 +510,7 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
 
   // Word-by-word or char-by-char staggered reveal
   const segments = splitTextByHighlight(node.text, node.highlight);
-  const unitStep = node.stagger === "char" ? 0.018 : 0.048;
+  const unitStep = (node.stagger === "char" ? 0.018 : 0.048) * (mCfg?.staggerScale ?? 1);
   let tokenCounter = 0;
 
   return wrapWithViewfinder(
@@ -546,7 +548,8 @@ export const KineticTextView: React.FC<{ node: KineticTextNode }> = ({
               localT,
               myDelay,
               Math.min(node.duration, 0.5),
-              bpm
+              bpm,
+              motionPreset
             )
           );
 

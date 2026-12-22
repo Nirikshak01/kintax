@@ -8,7 +8,7 @@ import type {
   PosterGridNode,
   SplitNode,
 } from "../../lang/types";
-import { enterStyleToCss, getEnterStyle } from "../core/physics";
+import { enterStyleToCss, getEnterStyle, resolveMotionPreset } from "../core/physics";
 import { ComponentListRenderer, ComponentNodeRenderer } from "./ComponentRenderer";
 import { SceneContext, useSceneTime } from "./context";
 import { getSurfaceStyle } from "./surface";
@@ -65,7 +65,9 @@ export const CenterStackView: React.FC<{ node: CenterStackNode }> = ({
       sceneCtx.inGrid ? "none" : node.enter,
       sceneCtx.localT,
       effectiveDelay,
-      Math.min(node.duration, 0.45)
+      Math.min(node.duration, 0.45),
+      120,
+      sceneCtx.motionPreset
     )
   );
 
@@ -109,6 +111,7 @@ export const CenterStackView: React.FC<{ node: CenterStackNode }> = ({
         parentDelay: effectiveDelay,
         inGrid: false,
         inSplit: sceneCtx.inSplit,
+        motionPreset: sceneCtx.motionPreset,
       }}
     >
       <div data-component="CenterStack" style={style}>
@@ -126,7 +129,9 @@ export const SplitView: React.FC<{ node: SplitNode }> = ({ node }) => {
       sceneCtx.inGrid ? "none" : node.enter,
       sceneCtx.localT,
       effectiveDelay,
-      Math.min(node.duration, 0.45)
+      Math.min(node.duration, 0.45),
+      120,
+      sceneCtx.motionPreset
     )
   );
 
@@ -201,6 +206,7 @@ export const SplitView: React.FC<{ node: SplitNode }> = ({ node }) => {
         parentDelay: effectiveDelay,
         inGrid: false,
         inSplit: true,
+        motionPreset: sceneCtx.motionPreset,
       }}
     >
       <div
@@ -228,9 +234,12 @@ export const BentoGridView: React.FC<{ node: BentoGridNode }> = ({ node }) => {
       node.enter === "none" ? "none" : "fade-blur",
       sceneCtx.localT,
       effectiveDelay,
-      Math.min(node.duration, 0.35)
+      Math.min(node.duration, 0.35),
+      120,
+      sceneCtx.motionPreset
     )
   );
+  const mCfg = resolveMotionPreset(sceneCtx.motionPreset);
 
   const isPortrait = sceneCtx.aspect === "9:16";
   const effectiveCols = isPortrait ? Math.min(node.columns, 2) : node.columns;
@@ -258,12 +267,12 @@ export const BentoGridView: React.FC<{ node: BentoGridNode }> = ({ node }) => {
         const { cardDelay, cardDuration } = computeGridCardTiming(
           idx,
           node.children.length,
-          node.stagger,
+          node.stagger * (mCfg?.staggerScale ?? 1),
           effectiveDelay,
-          0.7
+          0.7 * (mCfg?.staggerScale ?? 1)
         );
         const cardEnter = enterStyleToCss(
-          getEnterStyle("spring-up", sceneCtx.localT, cardDelay, cardDuration)
+          getEnterStyle("spring-up", sceneCtx.localT, cardDelay, cardDuration, 120, sceneCtx.motionPreset)
         );
         const selfFramed =
           child.kind === "MediaCutout" ||
@@ -286,6 +295,7 @@ export const BentoGridView: React.FC<{ node: BentoGridNode }> = ({ node }) => {
               hasSubtitles: sceneCtx.hasSubtitles,
               parentDelay: cardDelay,
               inGrid: true,
+              motionPreset: sceneCtx.motionPreset,
             }}
           >
             <div
@@ -332,9 +342,12 @@ export const PosterGridView: React.FC<{ node: PosterGridNode }> = ({
       node.enter === "none" ? "none" : "fade-blur",
       sceneCtx.localT,
       effectiveDelay,
-      Math.min(node.duration, 0.35)
+      Math.min(node.duration, 0.35),
+      120,
+      sceneCtx.motionPreset
     )
   );
+  const mCfg = resolveMotionPreset(sceneCtx.motionPreset);
 
   const isPortrait = sceneCtx.aspect === "9:16";
   const effectiveCols = isPortrait ? Math.min(node.columns, 2) : node.columns;
@@ -363,12 +376,12 @@ export const PosterGridView: React.FC<{ node: PosterGridNode }> = ({
           computeGridCardTiming(
             idx,
             node.children.length,
-            node.stagger,
+            node.stagger * (mCfg?.staggerScale ?? 1),
             effectiveDelay,
-            0.7
+            0.7 * (mCfg?.staggerScale ?? 1)
           );
         const panelEnter = enterStyleToCss(
-          getEnterStyle("spring-scale", sceneCtx.localT, panelDelay, panelDuration)
+          getEnterStyle("spring-scale", sceneCtx.localT, panelDelay, panelDuration, 120, sceneCtx.motionPreset)
         );
         const tiltDeg =
           node.tilt !== 0 ? (idx % 2 === 0 ? -node.tilt : node.tilt) : 0;
@@ -383,6 +396,7 @@ export const PosterGridView: React.FC<{ node: PosterGridNode }> = ({
               hasSubtitles: sceneCtx.hasSubtitles,
               parentDelay: panelDelay,
               inGrid: true,
+              motionPreset: sceneCtx.motionPreset,
             }}
           >
             <div

@@ -13,8 +13,8 @@
   height: 100%;
   overflow: hidden;
   box-sizing: border-box;
-  background-color: var(--kx-bg, #F7F5F0);
-  color: var(--kx-ink, #141413);
+  background-color: var(--kx-bg);
+  color: var(--kx-ink);
   font-family: var(--kx-font-body, sans-serif);
   font-weight: var(--kx-body-weight, 500);
   letter-spacing: var(--kx-body-tracking, 0em);
@@ -30,6 +30,9 @@
   --kx-text-caption: clamp(18px, 2.6cqmin, 44px);
   --kx-text-mono: clamp(18px, 2.6cqmin, 44px);
   --kx-text-metric: clamp(48px, min(9.2cqw, 10.5cqh), 180px);
+
+  /* Glow scaling token (1 = theme default, 0 = clean flat when brand is set) */
+  --kx-glow: 1;
 
   /* Fluid Container-Query Spacing Tokens */
   --kx-pad-none: 0px;
@@ -166,8 +169,8 @@
 /* Swiss Hairline Grid */
 .kx-pattern-grid {
   background-image:
-    linear-gradient(to right, var(--kx-pattern, rgba(0, 0, 0, 0.08)) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--kx-pattern, rgba(0, 0, 0, 0.08)) 1px, transparent 1px);
+    linear-gradient(to right, var(--kx-pattern, color-mix(in srgb, var(--kx-ink) 8%, transparent)) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--kx-pattern, color-mix(in srgb, var(--kx-ink) 8%, transparent)) 1px, transparent 1px);
   background-size: clamp(6px, 4.5cqw, 72px) clamp(6px, 4.5cqw, 72px);
 }
 
@@ -175,7 +178,7 @@
 .kx-pattern-dots {
   background-image: radial-gradient(
     circle,
-    var(--kx-pattern, rgba(10, 10, 10, 0.18)) max(0.5px, 0.14cqmin),
+    var(--kx-pattern, color-mix(in srgb, var(--kx-ink) 16%, transparent)) max(0.5px, 0.14cqmin),
     transparent max(0.6px, 0.15cqmin)
   );
   background-size: clamp(4px, 2.2cqmin, 32px) clamp(4px, 2.2cqmin, 32px);
@@ -185,7 +188,7 @@
 .kx-pattern-halftone {
   background-image: radial-gradient(
     circle,
-    var(--kx-pattern, rgba(10, 10, 10, 0.15)) 22%,
+    var(--kx-pattern, color-mix(in srgb, var(--kx-ink) 15%, transparent)) 22%,
     transparent 24%
   );
   background-size: clamp(3px, 1.8cqmin, 24px) clamp(3px, 1.8cqmin, 24px);
@@ -197,20 +200,20 @@
     to bottom,
     transparent 0px,
     transparent clamp(1.5px, 0.5cqh, 6px),
-    var(--kx-pattern, rgba(0, 0, 0, 0.07)) clamp(1.5px, 0.5cqh, 6px),
-    var(--kx-pattern, rgba(0, 0, 0, 0.07)) clamp(2px, 0.65cqh, 8px)
+    var(--kx-pattern, color-mix(in srgb, var(--kx-ink) 7%, transparent)) clamp(1.5px, 0.5cqh, 6px),
+    var(--kx-pattern, color-mix(in srgb, var(--kx-ink) 7%, transparent)) clamp(2px, 0.65cqh, 8px)
   );
 }
 
 /* Editorial Warm Paper Texture */
 .kx-pattern-paper {
   background-image:
-    radial-gradient(at 20% 25%, rgba(255, 255, 255, 0.55) 0%, transparent 55%),
-    radial-gradient(at 80% 75%, rgba(217, 119, 87, 0.08) 0%, transparent 50%),
+    radial-gradient(at 20% 25%, rgba(255, 255, 255, 0.48) 0%, transparent 55%),
+    radial-gradient(at 80% 75%, color-mix(in srgb, var(--kx-accent) 8%, transparent) 0%, transparent 50%),
     repeating-linear-gradient(
       0deg,
-      rgba(20, 20, 19, 0.015) 0px,
-      rgba(20, 20, 19, 0.015) 1px,
+      color-mix(in srgb, var(--kx-ink) 2%, transparent) 0px,
+      color-mix(in srgb, var(--kx-ink) 2%, transparent) 1px,
       transparent 1px,
       transparent 4px
     );
@@ -219,9 +222,9 @@
 /* Ambient Radial Mesh (Aurora) */
 .kx-pattern-aurora {
   background-image:
-    radial-gradient(ellipse 68% 58% at 18% 22%, var(--kx-accent, #22D3EE) 0%, transparent 65%),
-    radial-gradient(ellipse 62% 54% at 84% 78%, var(--kx-secondary, #10B981) 0%, transparent 62%),
-    radial-gradient(ellipse 50% 45% at 50% 50%, var(--kx-highlight, rgba(34, 211, 238, 0.15)) 0%, transparent 70%);
+    radial-gradient(ellipse 68% 58% at 18% 22%, var(--kx-accent) 0%, transparent 65%),
+    radial-gradient(ellipse 62% 54% at 84% 78%, var(--kx-secondary) 0%, transparent 62%),
+    radial-gradient(ellipse 50% 45% at 50% 50%, var(--kx-highlight) 0%, transparent 70%);
 }
 
 /* Crisp Vignette */
@@ -275,7 +278,7 @@
   text-transform: uppercase;
   color: transparent;
   -webkit-text-fill-color: transparent;
-  -webkit-text-stroke: max(1px, 0.16cqmin) var(--kx-ink, #F8FAFC);
+  -webkit-text-stroke: max(1px, 0.16cqmin) var(--kx-ink);
 }
 
 /* Camera Viewfinder Corner Brackets */
@@ -290,23 +293,23 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  border-color: var(--kx-accent, #FF2A3B);
+  border-color: var(--kx-accent);
 }
 
 .kx-viewfinder::before {
   background:
-    linear-gradient(to right, var(--kx-accent, #FF2A3B) 100%, transparent 0) top left / clamp(6px, 2.4cqw, 36px) max(1.5px, 0.22cqmin) no-repeat,
-    linear-gradient(to bottom, var(--kx-accent, #FF2A3B) 100%, transparent 0) top left / max(1.5px, 0.22cqmin) clamp(6px, 2.4cqh, 36px) no-repeat,
-    linear-gradient(to left, var(--kx-accent, #FF2A3B) 100%, transparent 0) top right / clamp(6px, 2.4cqw, 36px) max(1.5px, 0.22cqmin) no-repeat,
-    linear-gradient(to bottom, var(--kx-accent, #FF2A3B) 100%, transparent 0) top right / max(1.5px, 0.22cqmin) clamp(6px, 2.4cqh, 36px) no-repeat;
+    linear-gradient(to right, var(--kx-accent) 100%, transparent 0) top left / clamp(6px, 2.4cqw, 36px) max(1.5px, 0.22cqmin) no-repeat,
+    linear-gradient(to bottom, var(--kx-accent) 100%, transparent 0) top left / max(1.5px, 0.22cqmin) clamp(6px, 2.4cqh, 36px) no-repeat,
+    linear-gradient(to left, var(--kx-accent) 100%, transparent 0) top right / clamp(6px, 2.4cqw, 36px) max(1.5px, 0.22cqmin) no-repeat,
+    linear-gradient(to bottom, var(--kx-accent) 100%, transparent 0) top right / max(1.5px, 0.22cqmin) clamp(6px, 2.4cqh, 36px) no-repeat;
 }
 
 .kx-viewfinder::after {
   background:
-    linear-gradient(to right, var(--kx-accent, #FF2A3B) 100%, transparent 0) bottom left / clamp(6px, 2.4cqw, 36px) max(1.5px, 0.22cqmin) no-repeat,
-    linear-gradient(to top, var(--kx-accent, #FF2A3B) 100%, transparent 0) bottom left / max(1.5px, 0.22cqmin) clamp(6px, 2.4cqh, 36px) no-repeat,
-    linear-gradient(to left, var(--kx-accent, #FF2A3B) 100%, transparent 0) bottom right / clamp(6px, 2.4cqw, 36px) max(1.5px, 0.22cqmin) no-repeat,
-    linear-gradient(to top, var(--kx-accent, #FF2A3B) 100%, transparent 0) bottom right / max(1.5px, 0.22cqmin) clamp(6px, 2.4cqh, 36px) no-repeat;
+    linear-gradient(to right, var(--kx-accent) 100%, transparent 0) bottom left / clamp(6px, 2.4cqw, 36px) max(1.5px, 0.22cqmin) no-repeat,
+    linear-gradient(to top, var(--kx-accent) 100%, transparent 0) bottom left / max(1.5px, 0.22cqmin) clamp(6px, 2.4cqh, 36px) no-repeat,
+    linear-gradient(to left, var(--kx-accent) 100%, transparent 0) bottom right / clamp(6px, 2.4cqw, 36px) max(1.5px, 0.22cqmin) no-repeat,
+    linear-gradient(to top, var(--kx-accent) 100%, transparent 0) bottom right / max(1.5px, 0.22cqmin) clamp(6px, 2.4cqh, 36px) no-repeat;
 }
 
 /* Cinematic 2.39:1 Anamorphic Letterbox Bars */
@@ -325,11 +328,11 @@
   background-image:
     linear-gradient(
       to bottom,
-      var(--kx-bg, #070608) 0%,
+      var(--kx-bg) 0%,
       transparent 48%
     ),
-    linear-gradient(to right, var(--kx-pattern, rgba(255, 42, 59, 0.2)) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--kx-pattern, rgba(255, 42, 59, 0.2)) 1px, transparent 1px);
+    linear-gradient(to right, var(--kx-pattern) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--kx-pattern) 1px, transparent 1px);
   background-size:
     100% 100%,
     clamp(8px, 6.2cqw, 96px) clamp(8px, 6.2cqw, 96px),

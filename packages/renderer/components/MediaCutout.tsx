@@ -239,13 +239,13 @@ export const MediaCutoutView: React.FC<{ node: MediaCutoutNode }> = ({
             isCutout || isRaw
               ? "transparent"
               : isPolaroid
-                ? "#FFFFFF"
+                ? "var(--kx-bg-elevated)"
                 : "var(--kx-bg-elevated)",
           border:
             isCutout || isRaw
               ? "none"
               : isPolaroid
-                ? "1px solid rgba(20, 20, 19, 0.12)"
+                ? "1px solid var(--kx-surface-border)"
                 : node.frame === "border" || node.frame === "sticker"
                   ? "max(2px, 0.25cqmin) solid var(--kx-surface-border)"
                   : "1px solid var(--kx-surface-border)",
@@ -318,7 +318,7 @@ export const MediaCutoutView: React.FC<{ node: MediaCutoutNode }> = ({
             textAlign: "center",
             fontFamily: "var(--kx-font-mono)",
             fontSize: "var(--kx-text-caption)",
-            color: "#141413",
+            color: "var(--kx-ink)",
             padding: "0 1.5cqmin",
             whiteSpace: "nowrap",
             overflow: "hidden",

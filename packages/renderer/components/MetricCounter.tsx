@@ -51,10 +51,9 @@ export const MetricCounterView: React.FC<{ node: MetricCounterNode }> = ({
     maximumFractionDigits: node.decimals,
   });
 
-  const isDark = themeTokens.isDark;
   const trendColors: Record<MetricCounterNode["trendTone"], string> = {
-    up: isDark ? "#34D399" : "#047857",
-    down: isDark ? "#FDA4AF" : "#DC2626",
+    up: "var(--kx-success)",
+    down: "var(--kx-danger)",
     neutral: "var(--kx-ink)",
   };
 
@@ -98,23 +97,15 @@ export const MetricCounterView: React.FC<{ node: MetricCounterNode }> = ({
               color: trendColors[node.trendTone],
               backgroundColor:
                 node.trendTone === "up"
-                  ? isDark
-                    ? "rgba(16, 185, 129, 0.22)"
-                    : "rgba(16, 185, 129, 0.14)"
+                  ? "color-mix(in srgb, var(--kx-success) 16%, transparent)"
                   : node.trendTone === "down"
-                    ? isDark
-                      ? "rgba(244, 63, 94, 0.22)"
-                      : "rgba(239, 68, 68, 0.14)"
+                    ? "color-mix(in srgb, var(--kx-danger) 16%, transparent)"
                     : "var(--kx-surface)",
               border:
                 node.trendTone === "up"
-                  ? isDark
-                    ? "1px solid rgba(52, 211, 153, 0.45)"
-                    : "1px solid rgba(5, 150, 105, 0.3)"
+                  ? "1px solid color-mix(in srgb, var(--kx-success) 38%, transparent)"
                   : node.trendTone === "down"
-                    ? isDark
-                      ? "1px solid rgba(253, 164, 175, 0.45)"
-                      : "1px solid rgba(220, 38, 38, 0.3)"
+                    ? "1px solid color-mix(in srgb, var(--kx-danger) 38%, transparent)"
                     : "1px solid var(--kx-surface-border)",
               padding: "0.2em 0.6em",
               borderRadius: "var(--kx-radius-pill)",
@@ -131,7 +122,7 @@ export const MetricCounterView: React.FC<{ node: MetricCounterNode }> = ({
         style={{
           fontFamily: "var(--kx-font-body)",
           fontSize: "var(--kx-text-body)",
-          color: isDark ? "#CBD5E1" : "var(--kx-muted)",
+          color: "var(--kx-muted)",
           fontWeight: 600,
           lineHeight: 1.25,
           maxWidth: "78cqw",

@@ -1,34 +1,29 @@
 import React from "react";
 import type { LowerThirdNode } from "../../lang/types";
-import { clamp, easeOutExpo, enterStyleToCss, getEnterStyle, lerp } from "../core/physics";
+import { clamp, easeOutExpo, enterStyleToCss, getEnterStyle, lerp, resolveMotionPreset } from "../core/physics";
 import { useSceneTime } from "./context";
 
 export const LowerThirdView: React.FC<{ node: LowerThirdNode }> = ({ node }) => {
-  const { localT, parentDelay, themeTokens, inGrid } = useSceneTime();
+  const { localT, parentDelay, themeTokens, inGrid, motionPreset } = useSceneTime();
   const effectiveDelay = parentDelay + (inGrid ? 0 : node.delay);
   const enterCss = enterStyleToCss(
-    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration)
+    getEnterStyle(inGrid ? "none" : node.enter, localT, effectiveDelay, node.duration, 120, motionPreset)
   );
   const elapsed = Math.max(0, localT - effectiveDelay);
-  const slideP = easeOutExpo(clamp(elapsed / 0.48, 0, 1));
+  const durScale = resolveMotionPreset(motionPreset)?.durationScale ?? 1;
+  const slideP = easeOutExpo(clamp(elapsed / (0.48 * durScale), 0, 1));
   const style = node.ltStyle ?? "broadcast";
   const accent = node.accentColor ?? themeTokens.colors.accent;
   const isRight = node.align === "right";
 
   const bg =
     style === "glass"
-      ? themeTokens.isDark
-        ? "rgba(15, 23, 42, 0.65)"
-        : "rgba(255, 255, 255, 0.72)"
+      ? "color-mix(in srgb, var(--kx-surface) 72%, transparent)"
       : style === "minimal"
         ? "transparent"
         : style === "editorial"
-          ? themeTokens.isDark
-            ? "#0B0E14"
-            : "#FAF9F6"
-          : themeTokens.isDark
-            ? "rgba(15, 17, 23, 0.94)"
-            : "rgba(255, 255, 255, 0.96)";
+          ? "var(--kx-bg)"
+          : "color-mix(in srgb, var(--kx-surface) 95%, transparent)";
 
   return (
     <div
@@ -46,19 +41,22 @@ export const LowerThirdView: React.FC<{ node: LowerThirdNode }> = ({ node }) => 
           display: "inline-flex",
           flexDirection: isRight ? "row-reverse" : "row",
           alignItems: "stretch",
+          maxWidth: "min(86cqw, 720px)",
           gap: "clamp(10px, 1.5cqmin, 16px)",
           padding:
             style === "minimal"
               ? "4px 0"
               : "clamp(10px, 1.6cqmin, 16px) clamp(14px, 2.2cqmin, 24px)",
           backgroundColor: bg,
+          border:
+            style === "minimal" ? "none" : "1px solid var(--kx-surface-border)",
           backdropFilter: style === "glass" ? "blur(16px)" : undefined,
           WebkitBackdropFilter: style === "glass" ? "blur(16px)" : undefined,
-          borderRadius: style === "editorial" ? "0px" : "clamp(8px, 1.3cqmin, 14px)",
+          borderRadius: style === "editorial" ? "0px" : "var(--kx-radius, clamp(8px, 1.3cqmin, 14px))",
           boxShadow:
             style === "minimal"
               ? "none"
-              : "0 16px 38px rgba(0, 0, 0, 0.28)",
+              : "0 16px 38px rgba(0, 0, 0, 0.16)",
           transform: `translate3d(${((isRight ? 1 : -1) * lerp(28, 0, slideP)).toFixed(1)}px, 0, 0)`,
           opacity: slideP,
           textAlign: isRight ? "right" : "left",

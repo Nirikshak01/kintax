@@ -25,32 +25,38 @@ export const InspectorPanelView: React.FC<{ node: InspectorPanelNode }> = ({
   );
   const elapsed = Math.max(0, localT - effectiveDelay);
 
-  const isDark =
+  const invertCard =
     node.cardTheme === "dark"
-      ? true
+      ? !themeTokens.isDark
       : node.cardTheme === "light"
-        ? false
-        : themeTokens.isDark;
+        ? themeTokens.isDark
+        : false;
 
-  const panelBg = isDark ? "rgba(17, 19, 24, 0.96)" : "rgba(255, 255, 255, 0.97)";
-  const panelBorder = isDark ? "rgba(255, 255, 255, 0.1)" : "rgba(15, 23, 42, 0.1)";
-  const textPrimary = isDark ? "#F3F4F6" : "#0F172A";
-  const textMuted = isDark ? "rgba(203, 213, 225, 0.62)" : "rgba(51, 65, 85, 0.65)";
-  const trackBg = isDark ? "rgba(255, 255, 255, 0.1)" : "rgba(15, 23, 42, 0.1)";
-  const accent = themeTokens.colors.accent;
+  const panelBg = invertCard ? "var(--kx-ink)" : "var(--kx-surface)";
+  const panelBorder = invertCard
+    ? "color-mix(in srgb, var(--kx-bg) 16%, transparent)"
+    : "var(--kx-surface-border)";
+  const textPrimary = invertCard ? "var(--kx-bg)" : "var(--kx-ink)";
+  const textMuted = invertCard
+    ? "color-mix(in srgb, var(--kx-bg) 68%, transparent)"
+    : "var(--kx-muted)";
+  const trackBg = invertCard
+    ? "color-mix(in srgb, var(--kx-bg) 16%, transparent)"
+    : "color-mix(in srgb, var(--kx-ink) 10%, transparent)";
+  const accent = "var(--kx-accent)";
 
   const containerStyle: CSSProperties = {
     width: "100%",
     maxWidth: "clamp(260px, 38cqmin, 420px)",
     margin: "0 auto",
-    borderRadius: "clamp(12px, 2cqmin, 20px)",
+    borderRadius: "var(--kx-radius-card)",
     backgroundColor: panelBg,
+    backdropFilter: "blur(18px)",
+    WebkitBackdropFilter: "blur(18px)",
     borderWidth: "1px",
     borderStyle: "solid",
     borderColor: panelBorder,
-    boxShadow: isDark
-      ? "0 24px 60px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255,255,255,0.08)"
-      : "0 20px 44px rgba(15, 23, 42, 0.12)",
+    boxShadow: "var(--kx-shadow-elevated)",
     overflow: "hidden",
     fontFamily: themeTokens.fonts.body,
     color: textPrimary,
@@ -85,16 +91,16 @@ export const InspectorPanelView: React.FC<{ node: InspectorPanelNode }> = ({
             style={{
               width: "7px",
               height: "7px",
-              borderRadius: "999px",
-              backgroundColor: isDark ? "rgba(255,255,255,0.2)" : "rgba(15,23,42,0.18)",
+              borderRadius: "var(--kx-radius-pill)",
+              backgroundColor: trackBg,
             }}
           />
           <span
             style={{
               width: "7px",
               height: "7px",
-              borderRadius: "999px",
-              backgroundColor: isDark ? "rgba(255,255,255,0.2)" : "rgba(15,23,42,0.18)",
+              borderRadius: "var(--kx-radius-pill)",
+              backgroundColor: trackBg,
             }}
           />
         </div>
@@ -171,7 +177,7 @@ export const InspectorPanelView: React.FC<{ node: InspectorPanelNode }> = ({
                       style={{
                         position: "relative",
                         height: "6px",
-                        borderRadius: "999px",
+                        borderRadius: "var(--kx-radius-pill)",
                         backgroundColor: trackBg,
                       }}
                     >
@@ -182,7 +188,7 @@ export const InspectorPanelView: React.FC<{ node: InspectorPanelNode }> = ({
                           top: 0,
                           bottom: 0,
                           width: `${pct.toFixed(2)}%`,
-                          borderRadius: "999px",
+                          borderRadius: "var(--kx-radius-pill)",
                           backgroundColor: accent,
                         }}
                       />
@@ -193,9 +199,10 @@ export const InspectorPanelView: React.FC<{ node: InspectorPanelNode }> = ({
                           left: `${pct.toFixed(2)}%`,
                           width: "12px",
                           height: "12px",
-                          borderRadius: "999px",
-                          backgroundColor: "#FFFFFF",
-                          boxShadow: "0 1px 4px rgba(0,0,0,0.45)",
+                          borderRadius: "var(--kx-radius-pill)",
+                          backgroundColor: "var(--kx-accent-ink)",
+                          border: "2px solid var(--kx-accent)",
+                          boxShadow: "var(--kx-shadow-card)",
                           transform: "translate(-50%, -50%)",
                         }}
                       />
@@ -218,7 +225,7 @@ export const InspectorPanelView: React.FC<{ node: InspectorPanelNode }> = ({
                         position: "relative",
                         width: "34px",
                         height: "18px",
-                        borderRadius: "999px",
+                        borderRadius: "var(--kx-radius-pill)",
                         backgroundColor: isActive ? accent : trackBg,
                         flexShrink: 0,
                       }}
@@ -230,9 +237,9 @@ export const InspectorPanelView: React.FC<{ node: InspectorPanelNode }> = ({
                           left: `${(2 + activeRatio * 16).toFixed(2)}px`,
                           width: "14px",
                           height: "14px",
-                          borderRadius: "999px",
-                          backgroundColor: "#FFFFFF",
-                          boxShadow: "0 1px 3px rgba(0,0,0,0.35)",
+                          borderRadius: "var(--kx-radius-pill)",
+                          backgroundColor: "var(--kx-accent-ink)",
+                          boxShadow: "var(--kx-shadow-card)",
                         }}
                       />
                     </div>

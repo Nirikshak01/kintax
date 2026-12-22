@@ -30,8 +30,8 @@ const OfflineVideoPoster: React.FC<{
         width: "100%",
         height: "100%",
         background:
-          "linear-gradient(145deg, #1E1D1B 0%, #141413 60%, #26211D 100%)",
-        color: "#F7F5F0",
+          "linear-gradient(145deg, var(--kx-code-bg) 0%, color-mix(in srgb, var(--kx-code-bg) 86%, var(--kx-accent)) 100%)",
+        color: "var(--kx-code-ink)",
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
@@ -57,7 +57,7 @@ const OfflineVideoPoster: React.FC<{
           cx={120 + Math.sin(playhead * 0.9) * 35}
           cy={90 + Math.cos(playhead * 0.7) * 20}
           r="72"
-          fill="#D97757"
+          fill="var(--kx-accent)"
           fillOpacity="0.24"
         />
         <line
@@ -65,7 +65,7 @@ const OfflineVideoPoster: React.FC<{
           y1="186"
           x2="372"
           y2="186"
-          stroke="#F7F5F0"
+          stroke="var(--kx-code-ink)"
           strokeOpacity="0.22"
           strokeWidth="2"
         />
@@ -74,7 +74,7 @@ const OfflineVideoPoster: React.FC<{
           y1="186"
           x2={28 + 344 * progressPhase}
           y2="186"
-          stroke="#D97757"
+          stroke="var(--kx-accent)"
           strokeWidth="3"
         />
       </svg>
